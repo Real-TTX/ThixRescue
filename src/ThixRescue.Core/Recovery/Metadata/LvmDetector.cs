@@ -40,14 +40,14 @@ internal static class LvmDetector
             return [];
         }
 
-        var group = label.Areas.Select(location => ReadGroup(area, location)).OfType<LvmVolumeGroup>().MaxBy(candidate => candidate.Sequence)
-            ?? label.Areas.SelectMany(location => SearchGroups(area, location, label.VolumeId)).MaxBy(candidate => candidate.Sequence);
-        if (group is not null)
+        var group = label.Areas.Select(location => ReadGroup(area, location)).OfType<LvmVolumeGroup>().MaxBy(candidate => candidate.Sequence);
+        if (group is null && label.IsInUse == false)
         {
-            return [Describe(area, label, group)];
+            return []; // taken out of its group on purpose: the old texts in the ring no longer count
         }
 
-        return label.IsInUse == false ? [] : [DescribeWithoutGroup(area, label)];
+        group ??= label.Areas.SelectMany(location => SearchGroups(area, location, label.VolumeId)).MaxBy(candidate => candidate.Sequence);
+        return [group is null ? DescribeWithoutGroup(area, label) : Describe(area, label, group)];
     }
 
     // ---- Label -----------------------------------------------------------------------------------------------------

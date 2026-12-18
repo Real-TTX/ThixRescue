@@ -223,7 +223,14 @@ public sealed class MetadataTests
     {
         var used = Only(Scan(Lvm.Volume(1, 5, hasText: false)));
         Assert.Equal((Lvm.VolumeIds[1], MemberRole.Unknown, -1), (used.MemberId, used.Role, used.Place));
-        Assert.Empty(Scan(Lvm.Volume(1, 5, hasText: false, isInUse: false)));
+    }
+
+    [Fact]
+    public void A_volume_taken_out_of_its_group_is_no_member_anymore()
+    {
+        var disk = Lvm.Volume(1, 5, hasText: false, isInUse: false);
+        Lvm.WriteText(disk, 5, 512); // what is left in the ring
+        Assert.Empty(Scan(disk));
     }
 
     [Fact]

@@ -167,6 +167,25 @@ public sealed class RecoveryTests
     }
 
     [Fact]
+    public void A_pool_without_redundancy_is_one_array_and_a_volume_that_lost_its_group_is_named_by_the_others()
+    {
+        var pool = Enumerable.Range(1, 3).Select(index => Known($"zfs{index}", null) with
+        {
+            Memberships = [Member("tank", RaidLevel.Raid0, 1, 0, 1_000_000, 9) with { Kind = MetadataKind.Zfs, ArrayId = $"77:{index}" }],
+        }).ToList();
+        var striped = Assert.Single(ArrayFinder.Find(pool));
+        Assert.Equal((RaidLevel.Raid0, 3, 0), (striped.Level, striped.Members.Count, striped.Places));
+
+        Membership Volume(string id) => Member("vg", RaidLevel.Pool, 2, 0, 1_000_000, 4) with { Kind = MetadataKind.Lvm, MemberId = id, MemberIds = ["pv-a", "pv-b"] };
+        var group = Assert.Single(ArrayFinder.Find(
+        [
+            Known("a", null) with { Memberships = [Volume("pv-a")] },
+            Known("b", null) with { Memberships = [Volume("pv-b") with { ArrayId = "pv:pv-b", ArrayName = "", Places = 0, Place = -1, MemberIds = [], Events = 0, Role = MemberRole.Unknown }] },
+        ]));
+        Assert.Equal(("vg", 2, 1), (group.Name, group.Active, group.Members[1].Place));
+    }
+
+    [Fact]
     public void A_striped_pair_is_found_by_the_two_ends_of_its_partition_table()
     {
         const long size = Arrays.DiskSize;

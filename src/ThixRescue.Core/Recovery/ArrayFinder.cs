@@ -33,7 +33,7 @@ public static class ArrayFinder
     private static List<FoundArray> FromMetadata(IReadOnlyList<KnownDisk> disks)
     {
         var parts = disks
-            .SelectMany(disk => Outer(disk.Memberships).Select(membership => (Disk: disk, Membership: membership)))
+            .SelectMany(disk => Outer(disk.Memberships).Select(membership => (Disk: disk, Membership: Complete(membership, disks))))
             .GroupBy(member => (member.Membership.Kind, member.Membership.ArrayId))
             .Select(group => new Part(group.Key.Kind, group.Key.ArrayId, [.. group]))
             .ToList();
@@ -65,6 +65,29 @@ public static class ArrayFinder
         !IsInnerKind(membership.Kind) || !memberships.Any(other => !IsInnerKind(other.Kind)
             && other.AreaStart <= membership.AreaStart && other.AreaStart + other.AreaLength >= membership.AreaStart + membership.AreaLength));
 
+    /// <summary>
+    /// Memberships that say less than another disk knows: a physical volume that lost its volume group is named by the others of the group, and the disks of a
+    /// ZFS pool without redundancy, each a vdev of its own, are one striped array.
+    /// </summary>
+    private static Membership Complete(Membership membership, IReadOnlyList<KnownDisk> disks)
+    {
+        if (membership is { Kind: MetadataKind.Zfs, Level: RaidLevel.Raid0, Places: 1 })
+        {
+            return membership with { ArrayId = membership.ArrayId.Split(':')[0], Places = 0, Place = -1 };
+        }
+
+        if (membership is not { Kind: MetadataKind.Lvm, Role: MemberRole.Unknown, MemberId.Length: > 0 })
+        {
+            return membership;
+        }
+
+        var group = disks.SelectMany(disk => disk.Memberships).Where(other => other is { Kind: MetadataKind.Lvm, Role: MemberRole.Active } && other.MemberIds.Contains(membership.MemberId)).MaxBy(other => other.Events);
+        return group is null ? membership : membership with
+        {
+            ArrayId = group.ArrayId, ArrayName = group.ArrayName, Level = group.Level, Places = group.Places, Place = group.MemberIds.ToList().IndexOf(membership.MemberId), Role = MemberRole.Active,
+        };
+    }
+
     private static bool IsInnerKind(MetadataKind kind) =>
         kind is MetadataKind.Lvm or MetadataKind.Zfs or MetadataKind.Btrfs or MetadataKind.StorageSpaces or MetadataKind.DynamicDisk;
 
@@ -88,8 +111,9 @@ public static class ArrayFinder
         // disks that only take part in another part (a Synology Hybrid RAID whose larger disks have one more partition)
         members.AddRange(ids.Except(members.Select(member => member.DiskId)).Select(id => new ArrayMember { DiskId = id, Role = MemberRole.Unknown, Certainty = Certainty.Sure, Evidence = EvidenceKind.Metadata }));
 
-        // the newest member tells the truth about the array
-        var best = main.Members.Select(member => member.Membership).OrderByDescending(membership => membership.Events).ThenByDescending(membership => membership.Places).First();
+        // the newest member tells the truth about the array; a member of a Btrfs that cannot see the profile only says "pool"
+        var best = main.Members.Select(member => member.Membership).OrderByDescending(membership => membership.Events).ThenBy(membership => membership.Level is RaidLevel.Pool or RaidLevel.Unknown)
+            .ThenByDescending(membership => membership.Places).First();
         return new FoundArray
         {
             Key = $"{main.Kind}:{main.ArrayId}",

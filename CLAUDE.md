@@ -69,7 +69,8 @@ src/ThixRescue          pages DisksPage, DiskPage, ArraysPage, ArrayPage, Labels
 **The places of the samples (`Fingerprint.OffsetsFor`) must never change:** stored fingerprints would be worthless. `RecoveryTests` pins them.
 
 Known gaps: the order of the disks without metadata (stage 3), members whose data begins at different places and without metadata, two mirrored disks without metadata in a dock
-that reports one serial number, a copy of a member as an image (it looks like one more disk).
+that reports one serial number, a copy of a member as an image (it looks like one more disk), a stale signature of an old controller that hides a newer LVM, ZFS or Btrfs on the same
+disk. Never checked against real data: the levels and places of DDF, dynamic disks, Storage Spaces, and the old controllers beyond one RAID 0 sample each.
 
 ## Conventions
 

@@ -12,6 +12,7 @@
 #   sudo tests/fixtures/build-fixtures.sh [<out>]
 #
 set -euo pipefail
+shopt -s inherit_errexit
 
 readonly self=$(readlink -f "$0")
 readonly sections=(md-raid1-090 md-raid1-10 md-raid1-12 md-raid5 md-raid6 md-raid10 ddf-raid5 imsm-raid5 lvm nas zfs-raidz1 btrfs-raid1)
@@ -34,7 +35,7 @@ build_all() {
   mkdir -p "$out"
   for name in "${sections[@]}"; do
     echo "== $name"
-    if "$BASH" "$self" --section "$name" "$out"; then
+    if timeout --kill-after=60 300 "$BASH" "$self" --section "$name" "$out"; then
       made+=("$name")
     else
       echo "::warning::fixture $name could not be made"
@@ -60,14 +61,16 @@ disks=()    # the loop devices
 images=()   # the files behind them
 arrays=()   # md devices, the outermost last
 
+# LVM waits for udev, so its volumes go while udev still works.
 cleanup() {
   set +e
-  udevadm control --stop-exec-queue
+  udevadm control --start-exec-queue
   mountpoint -q "$work/mnt" && umount "$work/mnt"
   if vgs "${lvm_options[@]}" "$volume_group"; then
     vgchange "${lvm_options[@]}" -an "$volume_group"
   fi
   zpool list "$pool" && zpool export -f "$pool"
+  hold_udev
   stop_arrays
   detach
   udevadm control --start-exec-queue
@@ -91,7 +94,8 @@ detach() {
   disks=()
 }
 
-# From here on nobody but this script touches the disks: udev would put an array together again as soon as it is stopped.
+# From here on nobody but this script touches the disks: udev would put an array together again as soon as it is stopped. No command of LVM that activates
+# or deactivates something may follow.
 hold_udev() {
   udevadm settle || true
   udevadm control --stop-exec-queue || true
@@ -118,7 +122,7 @@ attach() {
 
 # fill <device or empty> : a file system with about 8 MB of files, and their checksums. Little of it is random, so that the images stay small when packed.
 fill() {
-  local folder=$work/mnt
+  local folder=$work/mnt index file
   mkdir -p "$folder"
   if [[ -n $1 ]]; then
     mount -o noatime "$1" "$folder"
@@ -276,17 +280,18 @@ create_md() {
 stop_md() {
   local array
   for array in "${arrays[@]}"; do
-    mdadm --wait "$array" || true
-    mdadm --wait-clean "$array" || true
+    timeout 60 mdadm --wait "$array" || true
+    timeout 30 mdadm --wait-clean "$array" || true
   done
   hold_udev
   stop_arrays
 }
 
 save_md() {
-  local index
+  local index entry
   for index in "${!disks[@]}"; do
-    member "$index" "" "$(md_membership "$index" "${disks[index]}" 0)"
+    entry=$(md_membership "$index" "${disks[index]}" 0)
+    member "$index" "" "$entry"
   done
   save '[]'
 }
@@ -333,7 +338,7 @@ build_container() {
   mdadm --create "/dev/md/$2" --run --level=5 --chunk=64 --raid-devices=4 /dev/md/container </dev/null
   arrays+=("/dev/md/$2")
   udevadm settle || true
-  mdadm --wait "/dev/md/$2" || true
+  timeout 60 mdadm --wait "/dev/md/$2" || true
   make_ext4 "/dev/md/$2"
   report "mdadm --detail --export" mdadm --detail --export "/dev/md/$2" >/dev/null
   stop_md
@@ -341,7 +346,7 @@ build_container() {
 
 build_ddf() {
   build_container ddf data
-  local index text number reference place sectors
+  local index text number reference place sectors guid sequence entry
   for index in "${!disks[@]}"; do
     text=$(report "mdadm --examine $index" mdadm --examine "${disks[index]}")
     # the table of the physical disks: number, reference, size, device, type/state
@@ -350,18 +355,18 @@ build_ddf() {
     place=$(field 'Raid Devices\[0\]' "$text" | sed 's/^[^(]*(//; s/).*//' | tr ' ' '\n' | sed 's/@.*//' | awk -v number="$number" '$1 == number { print NR - 1 }')
     sectors=$(field 'Chunk Size\[0\]' "$text")
     sectors=${sectors%% *}
-    local guid sequence
     guid=$(field 'VD GUID\[0\]' "$text")
     sequence=$(field Seq "$text")
-    member "$index" "" "$(membership kind=Ddf "arrayId=${guid%% *}" "name=$(field 'Name\[0\]' "$text" | sed 's/ *$//')" "memberId=$reference" \
-      "level=$(level_name "$(field 'Raid Level\[0\]' "$text")")" places=4 "place=$place" role=Active "chunk=$((sectors * 512))" "events=$((16#${sequence%% *}))")"
+    entry=$(membership kind=Ddf "arrayId=${guid%% *}" "name=$(field 'Name\[0\]' "$text" | sed 's/ *$//')" "memberId=$reference" \
+      "level=$(level_name "$(field 'Raid Level\[0\]' "$text")")" places=4 "place=$place" role=Active "chunk=$((sectors * 512))" "events=$((16#${sequence%% *}))")
+    member "$index" "" "$entry"
   done
   save '[]'
 }
 
 build_imsm() {
   build_container imsm Volume1
-  local index text volume generation chunk slot offset
+  local index text volume generation chunk slot offset entry
   for index in "${!disks[@]}"; do
     text=$(report "mdadm --examine $index" mdadm --examine "${disks[index]}")
     volume=$(sed '1,/^\[/d' <<<"$text") # the lines behind "[Volume1]:"; before them stands the container
@@ -369,9 +374,10 @@ build_imsm() {
     chunk=$(field 'Chunk Size' "$volume")
     slot=$(field 'This Slot' "$volume")
     offset=$(field 'Sector Offset' "$volume")
-    member "$index" "${disks[index]}" "$(membership kind=IntelRst "arrayId=$(field UUID "$volume")" name=Volume1 "memberId=${disks[index]}" \
+    entry=$(membership kind=IntelRst "arrayId=$(field UUID "$volume")" name=Volume1 "memberId=${disks[index]}" \
       "level=$(level_name "$(field 'RAID Level' "$volume")")" "places=$(field Members "$volume")" "place=${slot%% *}" role=Active "chunk=$((${chunk%% *} * 1024))" \
-      "events=$((16#$generation))" "dataStart=$((offset * 512))")"
+      "events=$((16#$generation))" "dataStart=$((offset * 512))")
+    member "$index" "${disks[index]}" "$entry"
   done
   save '[]'
 }
@@ -391,7 +397,10 @@ build_lvm() {
   udevadm settle || true
   make_ext4 "/dev/$volume_group/data"
 
-  local index uuid start place group
+  vgchange "${lvm_options[@]}" --activate n "$volume_group"
+  hold_udev
+
+  local index uuid start place group group_uuid sequence count entry
   group=$(report "vgs" vgs "${lvm_options[@]}" --noheadings --options vg_uuid,vg_seqno,pv_count "$volume_group")
   read -r group_uuid sequence count <<<"$group"
   vgcfgbackup "${lvm_options[@]}" --file "$work/group.txt" "$volume_group"
@@ -399,11 +408,10 @@ build_lvm() {
   for index in "${!disks[@]}"; do
     read -r uuid start < <(report "pvs $index" pvs "${lvm_options[@]}" --noheadings --nosuffix --units b --options pv_uuid,pe_start "${disks[index]}")
     place=$(awk -v uuid="$uuid" '/^[ \t]*pv[0-9]+ \{/ { number++ } index($0, uuid) { print number - 1; exit }' "$work/group.txt")
-    member "$index" "" "$(membership kind=Lvm format=LVM2 "arrayId=$group_uuid" "name=$volume_group" "memberId=$uuid" level=Pool "places=$count" "place=$place" role=Active \
-      "events=$sequence" "dataStart=$start")"
+    entry=$(membership kind=Lvm format=LVM2 "arrayId=$group_uuid" "name=$volume_group" "memberId=$uuid" level=Pool "places=$count" "place=$place" role=Active \
+      "events=$sequence" "dataStart=$start")
+    member "$index" "" "$entry"
   done
-  hold_udev
-  vgchange "${lvm_options[@]}" --activate n "$volume_group"
   save '[]'
 }
 
@@ -412,7 +420,7 @@ build_lvm() {
 # Three disks with three partitions: the system mirrored over all of them with the old superblock, swap, and a RAID 5 with LVM and ext4 on it.
 build_nas() {
   make_images 3 64
-  local image partitions index system=() data=()
+  local image partitions index system=() data=() mirror stripes
   for image in "${images[@]}"; do
     sfdisk --quiet "$image" <<'TABLE'
 label: gpt
@@ -440,7 +448,9 @@ TABLE
   vgchange "${lvm_options[@]}" --activate n "$volume_group"
   stop_md
   for index in "${!disks[@]}"; do
-    member "$index" "" "$(md_membership "$index system" "${system[index]}" "$(jq '.[0].start' <<<"$partitions")")" "$(md_membership "$index data" "${data[index]}" "$(jq '.[2].start' <<<"$partitions")")"
+    mirror=$(md_membership "$index system" "${system[index]}" "$(jq '.[0].start' <<<"$partitions")")
+    stripes=$(md_membership "$index data" "${data[index]}" "$(jq '.[2].start' <<<"$partitions")")
+    member "$index" "" "$mirror" "$stripes"
   done
   save "$partitions"
 }
@@ -455,13 +465,14 @@ build_zfs() {
   zpool sync "$pool"
   zpool export "$pool"
 
-  local index text guid place
+  local index text guid place entry
   for index in "${!images[@]}"; do
     text=$(report "zdb -l $index" zdb -l "${images[index]}")
     top() { sed -n "/^    $1: /{s///p;q}" <<<"$text" | tr -d "'"; } # only the outermost level of the first label
     guid=$(top guid)
     place=$(awk -v guid="$guid" '/children\[[0-9]+\]:/ { gsub(/[^0-9]/, ""); child = $0 } $1 == "guid:" && $2 == guid && child != "" { print child; exit }' <<<"$text")
-    member "$index" "" "$(membership kind=Zfs "arrayId=$(top pool_guid):$(top top_guid)" "name=$(top name)" "memberId=$guid" level=RaidZ1 places=3 "place=$place" role=Active "events=$(top txg)")"
+    entry=$(membership kind=Zfs "arrayId=$(top pool_guid):$(top top_guid)" "name=$(top name)" "memberId=$guid" level=RaidZ1 places=3 "place=$place" role=Active "events=$(top txg)")
+    member "$index" "" "$entry"
   done
   save '[]'
 }
@@ -475,14 +486,15 @@ build_btrfs() {
   btrfs device scan "${disks[@]}"
   fill "${disks[0]}"
 
-  local index text device
+  local index text device entry
   # "name   value", the name with a dot for what belongs to this device
   super() { awk -v name="$1" '$1 == name { print $2; exit }' <<<"$text"; }
   for index in "${!disks[@]}"; do
     text=$(report "btrfs inspect-internal dump-super $index" btrfs inspect-internal dump-super "${disks[index]}")
     device=$(super dev_item.devid)
-    member "$index" "" "$(membership kind=Btrfs format=Btrfs "arrayId=$(super fsid)" "name=$(super label)" "memberId=$device" level=Raid1 "places=$(super num_devices)" "place=$((device - 1))" role=Active \
-      "events=$(super generation)")"
+    entry=$(membership kind=Btrfs format=Btrfs "arrayId=$(super fsid)" "name=$(super label)" "memberId=$device" level=Raid1 "places=$(super num_devices)" "place=$((device - 1))" role=Active \
+      "events=$(super generation)")
+    member "$index" "" "$entry"
   done
   save '[]'
 }
