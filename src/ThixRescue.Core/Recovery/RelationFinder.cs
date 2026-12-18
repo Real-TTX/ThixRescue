@@ -1,0 +1,184 @@
+using System.Numerics;
+
+namespace ThixRescue.Core.Recovery;
+
+/// <summary>Disks (by their index) whose contents depend on each other, with the votes of the samples.</summary>
+/// <param name="Disks">The members, ascending.</param>
+/// <param name="IsMirror">All of them are equal (RAID 1, a pair of RAID 10).</param>
+/// <param name="Windows">The samples at which every member says something.</param>
+/// <param name="WholeHits">At how many of them the XOR of all members is zero.</param>
+/// <param name="AllButOneHits">At how many of them the XOR of all members but one is zero (RAID 6: the one holds Q).</param>
+/// <param name="Leavers">How many different members were the one that was left out.</param>
+/// <param name="Hits">All samples that speak for the group, also those where a member is empty.</param>
+public sealed record Relation(IReadOnlyList<int> Disks, bool IsMirror, int Windows, int WholeHits, int AllButOneHits, int Leavers, int Hits);
+
+/// <summary>
+/// Finds which disks belong together from their fingerprints alone. Seen over GF(2), the samples of all disks at one place are vectors; every redundancy is a
+/// set of them whose XOR is zero: two equal disks (RAID 1), all members (RAID 5), all but the one with Q (RAID 6). Those sets are the null space, and one
+/// elimination per place finds them – for any number of mixed disks, without trying combinations. Many places vote.
+/// </summary>
+public static class RelationFinder
+{
+    /// <summary>The largest pile that is compared at once (a set of disks is one 128-bit number; the hash has 256 bits).</summary>
+    public const int MaximumDisks = 128;
+
+    /// <summary>Below this place lie the partition tables and, on a NAS disk, the system partitions: equal on disks of different arrays.</summary>
+    private const long SystemArea = 16L << 30;
+
+    private const long LargeDisk = 64L << 30;
+
+    private const int MinimumVotes = 6;
+
+    public static IReadOnlyList<Relation> Find(IReadOnlyList<(Fingerprint Fingerprint, long Size)> disks)
+    {
+        if (disks.Count < 2)
+        {
+            return [];
+        }
+
+        if (disks.Count > MaximumDisks)
+        {
+            throw new ArgumentOutOfRangeException(nameof(disks), $"At most {MaximumDisks} disks can be compared at once.");
+        }
+
+        // large disks first without their system area; what stays alone there (an array with little data) is compared over the whole disk
+        var found = Find(disks, index => disks[index].Size >= LargeDisk ? SystemArea : 0);
+        var placed = found.SelectMany(relation => relation.Disks).ToHashSet();
+        if (disks.All(disk => disk.Size < LargeDisk))
+        {
+            return found;
+        }
+
+        var rest = Enumerable.Range(0, disks.Count).Where(index => !placed.Contains(index)).ToList();
+        var late = rest.Count < 2 ? [] : Find([.. rest.Select(index => disks[index])], _ => 1L << 30);
+        return [.. found, .. late.Select(relation => relation with { Disks = [.. relation.Disks.Select(index => rest[index])] })];
+    }
+
+    private static List<Relation> Find(IReadOnlyList<(Fingerprint Fingerprint, long Size)> disks, Func<int, long> startOf)
+    {
+        var offsets = Fingerprint.OffsetsFor(disks.Max(disk => disk.Size));
+        var votes = new Dictionary<UInt128, List<int>>();
+        var speaking = new List<UInt128>();
+        var starts = Enumerable.Range(0, disks.Count).Select(startOf).ToArray();
+        for (var sample = 0; sample < offsets.Length; sample++)
+        {
+            UInt128 alive = 0;
+            for (var disk = 0; disk < disks.Count; disk++)
+            {
+                if (offsets[sample] >= starts[disk] && !disks[disk].Fingerprint.IsBlank(sample))
+                {
+                    alive |= UInt128.One << disk;
+                }
+            }
+
+            if (UInt128.PopCount(alive) < 2)
+            {
+                continue;
+            }
+
+            speaking.Add(alive);
+            foreach (var set in Eliminate(disks, sample, alive))
+            {
+                if (!votes.TryGetValue(set, out var places))
+                {
+                    votes[set] = places = [];
+                }
+
+                places.Add(speaking.Count - 1);
+            }
+        }
+
+        return Group(votes, speaking);
+    }
+
+    /// <summary>Gaussian elimination over GF(2): the combinations of disks that cancel out at this sample.</summary>
+    private static List<UInt128> Eliminate(IReadOnlyList<(Fingerprint Fingerprint, long Size)> disks, int sample, UInt128 alive)
+    {
+        var sets = new List<UInt128>();
+        var pivots = new List<(ulong[] Row, UInt128 Combination, int Word, ulong Bit)>();
+        for (var disk = 0; disk < disks.Count; disk++)
+        {
+            if ((alive >> disk & 1) == 0)
+            {
+                continue;
+            }
+
+            var row = disks[disk].Fingerprint[sample].ToArray();
+            var combination = UInt128.One << disk;
+            foreach (var pivot in pivots)
+            {
+                if ((row[pivot.Word] & pivot.Bit) != 0)
+                {
+                    for (var word = 0; word < row.Length; word++)
+                    {
+                        row[word] ^= pivot.Row[word];
+                    }
+
+                    combination ^= pivot.Combination;
+                }
+            }
+
+            var first = Array.FindIndex(row, value => value != 0);
+            if (first < 0)
+            {
+                sets.Add(combination);
+            }
+            else
+            {
+                pivots.Add((row, combination, first, row[first] & (~row[first] + 1)));
+            }
+        }
+
+        return sets;
+    }
+
+    private static List<Relation> Group(Dictionary<UInt128, List<int>> votes, List<UInt128> speaking)
+    {
+        // two disks may be equal here and there without being a mirror (cloned from one image, the same installer): a pair must be equal nearly everywhere.
+        // Three and more never cancel out by chance, unless two of them are such a pair.
+        var groups = new List<UInt128>();
+        foreach (var (set, places) in votes.OrderByDescending(vote => vote.Value.Count))
+        {
+            if (places.Count < MinimumVotes || !(UInt128.PopCount(set) == 2 ? IsMirrorPair(set, places, speaking) : places.Count >= speaking.Count / 400))
+            {
+                continue;
+            }
+
+            var merged = set;
+            foreach (var other in groups.Where(group => (group & set) != 0).ToList())
+            {
+                merged |= other;
+                groups.Remove(other);
+            }
+
+            groups.Add(merged);
+        }
+
+        return [.. groups.Select(group => Describe(group, votes, speaking))];
+    }
+
+    /// <summary>
+    /// Equal at most of the places where both disks say something – also in the further half of them: the samples are denser at the beginning of a disk, where
+    /// clones are equal.
+    /// </summary>
+    private static bool IsMirrorPair(UInt128 pair, List<int> equalAt, List<UInt128> speaking)
+    {
+        var both = Enumerable.Range(0, speaking.Count).Where(place => (speaking[place] & pair) == pair).ToList();
+        var middle = both[both.Count / 2];
+        return equalAt.Count * 2 >= both.Count && equalAt.Count(place => place >= middle) * 2 >= both.Count(place => place >= middle);
+    }
+
+    private static Relation Describe(UInt128 group, Dictionary<UInt128, List<int>> votes, List<UInt128> speaking)
+    {
+        var members = Enumerable.Range(0, MaximumDisks).Where(disk => (group >> disk & 1) != 0).ToList();
+        var inside = votes.Where(vote => (vote.Key & ~group) == 0).ToList();
+        // the kind shows where every member says something: an empty disk drops out of the sum, and what is left looks like another level
+        bool IsFull(int place) => (speaking[place] & group) == group;
+        var windows = Enumerable.Range(0, speaking.Count).Count(IsFull);
+        var pairs = inside.Where(vote => UInt128.PopCount(vote.Key) == 2).Sum(vote => vote.Value.Count(IsFull));
+        var allButOne = inside.Where(vote => UInt128.PopCount(vote.Key) == (UInt128)(members.Count - 1)).Select(vote => (Left: group & ~vote.Key, Hits: vote.Value.Count(IsFull))).Where(vote => vote.Hits > 0).ToList();
+        var whole = votes.GetValueOrDefault(group)?.Count ?? 0;
+        return new Relation(members, windows > 0 && pairs * 2 >= windows * (members.Count - 1), windows, whole, members.Count < 4 ? 0 : allButOne.Sum(vote => vote.Hits), allButOne.Count,
+            inside.Sum(vote => vote.Value.Count));
+    }
+}

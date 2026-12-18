@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Models, business layer (static classes), recovery (metadata, fingerprints, finding the arrays), the elevated reader, infrastructure and the native parts
+    of the desktop app for Windows and macOS. No UI. Windows-only code is guarded by OperatingSystem.IsWindows() or [SupportedOSPlatform("windows")].
+  -->
+  <PropertyGroup>
+    <TargetFramework>$(DesktopTargetFramework)</TargetFramework>
+    <RootNamespace>ThixRescue.Core</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <SupportedOSPlatformVersion Condition="'$(OS)' == 'Windows_NT'">10.0.17763.0</SupportedOSPlatformVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- the texts a person reads, in German and English (CoreLanguage: the language the program chose at its start) -->
+    <Using Include="ThixRescue.Core.Infrastructure.CoreLanguage" Static="true" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="ThixRescue.Tests" />
+    <InternalsVisibleTo Include="ThixRescue" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- What the setup offers (SETUP-08): read by InstallerOptions, published in the update manifest by CI -->
+    <EmbeddedResource Include="installer.json" LogicalName="installer.json" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.15" />
+  </ItemGroup>
+
+</Project>

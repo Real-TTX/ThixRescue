@@ -1,0 +1,103 @@
+<p align="center"><img src="branding/png/thixrescue-256.png" alt="ThixRescue" width="128"></p>
+
+# ThixRescue
+
+Herausfinden, welche Platte zu welchem RAID gehört, für Windows und macOS (C#, Avalonia mit MatDesktop). Platten anstecken, auch nacheinander: ThixRescue
+merkt sich jede und sortiert sie in ihre Verbünde.
+
+- **Metadaten lesen:** Linux md (Synology, QNAP und viele andere NAS), LVM, DDF (LSI, Dell), Intel RST, ZFS, Btrfs, Windows-Speicherplätze und dynamische
+  Datenträger, dazu ältere Controller (Adaptec, HighPoint, JMicron, NVIDIA, Promise, Silicon Image, VIA)
+- **Ohne Metadaten:** RAID 1, 5 und 6 und Unraid erkennt ThixRescue daran, dass die Inhalte der Platten rechnerisch zusammenpassen
+- **RAID 0:** über Spuren desselben Dateisystems oder derselben Partitionstabelle; passen nur die Größen, steht dort „Vermutung“
+- **Veraltete, ausgefallene und fehlende Platten** zeigt ThixRescue am Verbund
+- **Seriennummer und SMART-Zustand** jeder Platte
+- **Plattenkarte:** Etiketten als PDF mit Verbund, Platz und Seriennummer
+- **Images:** eine Image-Datei wird untersucht wie eine Platte
+
+![Verbünde mit ihren Plätzen, einer veralteten und einer fehlenden Platte](docs/images/main-arrays-light.png)
+
+Das ist die erste Ausbaustufe. Images sichern, RAIDs öffnen, gelöschte Partitionen und Dateien folgen; der Plan steht in [docs/CONCEPT.md](docs/CONCEPT.md).
+
+## Screenshots
+
+| Platten | Ein Verbund |
+|---|---|
+| ![Alle Platten mit Zustand, Anschluss und Verbund](docs/images/main-disks-light.png) | ![Plätze, Platten und Belege](docs/images/main-array-dark.png) |
+
+| Metadaten einer Platte | Plattenkarte |
+|---|---|
+| ![Partitionen und RAID-Metadaten](docs/images/main-disk-metadata-light.png) | ![Etiketten zum Aufkleben](docs/images/main-labels-light.png) |
+
+## So geht's
+
+1. **„Sicher anschließen“ einschalten**, bevor du die Platten ansteckst. Sonst kann Windows lesbare Partitionen einhängen und darauf schreiben. Fragt Windows
+   „Datenträger initialisieren?“, immer ablehnen.
+2. **Platten anstecken**, alle auf einmal oder eine nach der anderen.
+3. **„Untersuchen“.** Ohne Auswahl nimmt ThixRescue alle neuen Platten. Windows fragt einmal nach Administratorrechten, macOS nach dem Passwort.
+4. Unter **Verbünde** steht, was zusammengehört und warum. Stimmt etwas nicht, ordnest du eine Platte in ihren Details von Hand zu.
+5. **Plattenkarte** drucken und die Platten beschriften.
+
+### Wie sicher ist das Ergebnis?
+
+| Angabe | Bedeutung |
+|---|---|
+| **Sicher** | Die Metadaten auf der Platte sagen es, oder du hast es selbst festgelegt |
+| **Sehr wahrscheinlich** | Die Inhalte passen zusammen: Parität, gleicher Inhalt oder Spuren desselben Dateisystems |
+| **Vermutung** | Nur die Größen passen |
+
+## Sicher für deine Daten
+
+- **ThixRescue schreibt nie auf eine untersuchte Platte.** Der Teil mit Administratorrechten öffnet Platten ohne Schreibrecht und kann nur lesen.
+- Alles Auswerten läuft ohne Administratorrechte.
+- Gemerkt werden Metadaten und Prüfwerte von einigen Tausend Stichproben (etwa 100 KB je Platte). Dateien lassen sich daraus nicht zurückgewinnen. Alles
+  bleibt auf deinem Computer.
+- Die Plattenkarte speichert ThixRescue nicht auf eine Platte, die zu einem gefundenen Verbund gehört.
+
+## Grenzen
+
+- **Reihenfolge ohne Metadaten:** Ohne Metadaten erkennt ThixRescue, welche Platten zusammengehören, aber noch nicht den Platz im Verbund.
+- **RAID 5 mit fehlender Platte** und ohne Metadaten ist nur erkennbar, wenn die fehlende Platte an vielen Stellen leer war.
+- **HP Smart Array** hat kein offen dokumentiertes Format; solche Platten erkennt ThixRescue nur über ihre Inhalte.
+- **USB-Docks** melden manchmal für jede Platte dieselbe oder gar keine Seriennummer. Dann unterscheidet ThixRescue sie am Inhalt. Zwei Spiegelplatten ohne
+  Metadaten im selben Dock sind so nicht zu unterscheiden.
+- **SMART** geben viele USB-Docks nicht weiter. macOS meldet nur „gut“ oder „schlecht“.
+- **„Sicher anschließen“ unter Windows** gilt für den ganzen Computer, bis du es ausschaltest. Platten, die inzwischen dran waren, bleiben offline, bis du sie in
+  der Datenträgerverwaltung online schaltest.
+
+## Installation
+
+- **Windows:** `ThixRescueSetup.exe` installiert ThixRescue ohne Administratorrechte für dein Benutzerkonto nach `%LocalAppData%\Programs\ThixRescue`. Die Exe
+  ist zugleich ihr eigenes Setup.
+- **macOS:** `ThixRescue-macOS-arm64.dmg` (Apple Silicon) oder `ThixRescue-macOS-x64.dmg` (Intel) öffnen und ThixRescue in „Programme“ ziehen.
+
+Ohne Fenster: `ThixRescueSetup.exe --quiet [--autostart=yes] [--minimize-to-tray=yes]`, `--update`, `ThixRescue.exe --uninstall [--quiet]`.
+
+Administratoren können per Richtlinie eingreifen, unter Windows in `HKLM\SOFTWARE\Policies\ThixRescue` (DWORD 1), unter macOS im Konfigurationsprofil
+`info.schmoldt.thixrescue`:
+
+- `LockConfiguration` sperrt die Einstellungen und „Sicher anschließen“.
+- `DisableUpdates` schaltet die Updates ab.
+- `DisableReading` verbietet das Untersuchen von Platten.
+
+## Bauen
+
+```bash
+dotnet build ThixRescue.slnx
+dotnet test tests/ThixRescue.Tests
+dotnet run --project src/ThixRescue
+```
+
+- Eine eigene Instanz mit eigenen Daten: `THIXRESCUE_DATA_DIR=<ordner>`.
+- Das veröffentlichte Programm prüft sich selbst: `ThixRescue.exe --self-test bericht.txt`.
+- Bilder für README und Doku: `dotnet run --project src/ThixRescue -- --snapshot docs/images [--language en]`.
+
+| Kanal | Branch | Version |
+|---|---|---|
+| Release | `main` | `0.1.<build>-<datum>` |
+| Nightly | `dev` | `nightly-<build>-<datum>` |
+| Local | alles andere | `local-<datum>` |
+
+## Hinweise
+
+- Windows: Setup und Exe sind nicht signiert, SmartScreen kann beim ersten Start nachfragen.
+- macOS: Das DMG ist nur ad-hoc signiert. Beim ersten Start mit Rechtsklick auf die App „Öffnen“ wählen.

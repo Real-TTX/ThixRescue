@@ -1,0 +1,37 @@
+name: fixtures
+
+# Makes the images of real arrays the tests read (tests/fixtures/data): mdadm, LVM, ZFS and Btrfs on loop devices of a throw-away Linux runner of GitHub.
+# Run by hand after a change of build-fixtures.sh; download the artifact and commit it to tests/fixtures/data.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq mdadm lvm2 btrfs-progs xfsprogs gdisk jq zfsutils-linux "linux-modules-extra-$(uname -r)" || sudo apt-get install -y -qq mdadm lvm2 btrfs-progs xfsprogs gdisk jq zfsutils-linux
+
+      - name: Build the arrays
+        run: sudo bash tests/fixtures/build-fixtures.sh "$PWD/fixtures"
+
+      - name: What came out
+        run: |
+          sudo chown -R "$USER" fixtures
+          du -sh fixtures
+          find fixtures -type f | sort | xargs ls -l
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fixtures
+          path: fixtures/
+          retention-days: 14

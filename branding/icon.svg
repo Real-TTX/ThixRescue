@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <!-- ThixRescue: a hard disk whose platter is a life ring. Icon system of Matthix.Apps, main colour #15803D. -->
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="0.55" y2="1"><stop offset="0" stop-color="#60A861"/><stop offset="1" stop-color="#066D31"/></linearGradient>
+    <linearGradient id="paper" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#E5F5E8"/></linearGradient>
+    <filter id="lift" x="-25%" y="-25%" width="150%" height="160%"><feDropShadow dx="0" dy="6" stdDeviation="7" flood-color="#01290E" flood-opacity="0.4"/></filter>
+  </defs>
+  <rect x="16" y="16" width="224" height="224" rx="52" fill="url(#tile)"/>
+  <rect x="50" y="40" width="156" height="176" rx="28" fill="url(#paper)" filter="url(#lift)"/>
+  <circle cx="128" cy="114" r="47" fill="none" stroke="#085D2A" stroke-opacity="0.22" stroke-width="42"/>
+  <path d="M128 46V88" transform="rotate(45 128 114)" stroke="#085D2A" stroke-width="30" fill="none"/>
+  <path d="M128 46V88" transform="rotate(135 128 114)" stroke="#085D2A" stroke-width="30" fill="none"/>
+  <path d="M128 46V88" transform="rotate(225 128 114)" stroke="#085D2A" stroke-width="30" fill="none"/>
+  <path d="M128 46V88" transform="rotate(315 128 114)" stroke="#085D2A" stroke-width="30" fill="none"/>
+  <path d="M78 198H124" stroke="#085D2A" stroke-opacity="0.4" stroke-width="12" stroke-linecap="round"/>
+  <circle cx="178" cy="198" r="8" fill="#085D2A"/>
+</svg>

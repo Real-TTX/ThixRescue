@@ -1,0 +1,32 @@
+<mat:MatWindow xmlns="https://github.com/avaloniaui"
+               xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+               xmlns:mat="using:MatDesktop"
+               x:Class="ThixRescue.MainWindow"
+               Title="ThixRescue" Width="1180" Height="820" MinWidth="860" MinHeight="560"
+               WindowStartupLocation="CenterScreen">
+  <Grid RowDefinitions="Auto,*">
+    <mat:MatTitleBar x:Name="TitleBar" AppName="ThixRescue">
+      <mat:MatTitleBar.WordMark>
+        <TextBlock VerticalAlignment="Center" FontSize="{DynamicResource Mat.FontSizeXl}" FontWeight="SemiBold">
+          <Run Text="Thix" /><Run Text="Rescue" Foreground="{DynamicResource Mat.AccentText}" />
+        </TextBlock>
+      </mat:MatTitleBar.WordMark>
+      <mat:MatTitleBar.Center>
+        <Button x:Name="StatusButton" Theme="{StaticResource MatButton.Ghost}" HorizontalAlignment="Center">
+          <StackPanel Orientation="Horizontal" Spacing="10">
+            <mat:MatIcon Icon="archive" Size="16" VerticalAlignment="Center" />
+            <TextBlock Text="Image von WD Blue · 62 %" VerticalAlignment="Center" FontWeight="SemiBold" />
+            <ProgressBar Theme="{StaticResource MatProgress}" Width="120" Height="6" Maximum="1" Value="0.62" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+      </mat:MatTitleBar.Center>
+    </mat:MatTitleBar>
+
+    <Grid Grid.Row="1" ColumnDefinitions="Auto,*">
+      <mat:MatNav x:Name="Sidebar" AppName="ThixRescue" />
+      <Border Grid.Column="1" Background="{DynamicResource Mat.Surface}">
+        <ContentControl x:Name="PageHost" />
+      </Border>
+    </Grid>
+  </Grid>
+</mat:MatWindow>

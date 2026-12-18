@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <defs><mask id="cut"><rect width="256" height="256" fill="#FFFFFF"/><path d="M128 20V96" transform="rotate(45 128 112)" stroke="#000000" stroke-width="26"/><path d="M128 20V96" transform="rotate(135 128 112)" stroke="#000000" stroke-width="26"/><path d="M128 20V96" transform="rotate(225 128 112)" stroke="#000000" stroke-width="26"/><path d="M128 20V96" transform="rotate(315 128 112)" stroke="#000000" stroke-width="26"/><circle cx="128" cy="112" r="26" fill="#000000"/></mask></defs>
+  <rect x="38" y="10" width="180" height="236" rx="34" fill="none" stroke="#000000" stroke-width="20"/>
+  <circle cx="128" cy="112" r="64" fill="#000000" mask="url(#cut)"/>
+  <path d="M82 212H134" stroke="#000000" stroke-width="18" stroke-linecap="round"/>
+</svg>

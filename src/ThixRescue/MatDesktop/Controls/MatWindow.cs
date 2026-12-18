@@ -1,0 +1,264 @@
+// MatDesktop 0.6.1 – a copy from MatDesign, do not edit here
+using System.Runtime.InteropServices;
+using System.Runtime.Versioning;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Platform;
+using Avalonia.Styling;
+using Avalonia.Threading;
+
+namespace MatDesktop;
+
+/// <summary>
+/// The base of every window of a program (DESK-02): the page background and the text colour of the tokens, the font and the body size of MatUi (14 px with a mouse), and on Windows a
+/// title bar of the system that follows light and dark. <see cref="UseOwnTitleBar"/> prepares the window for <see cref="MatTitleBar"/> (DESK-03).
+/// </summary>
+public class MatWindow : Window
+{
+    private MatWindowPlacement? _placement;
+    private DispatcherTimer? _placementTimer;
+    private double _macBarHeight;
+
+    /// <summary>A window in the colours of the theme, with <see cref="DefaultIcon"/> as its icon.</summary>
+    public MatWindow()
+    {
+        if (DefaultIcon is { } icon)
+        {
+            Icon = icon;
+        }
+
+        this.Use(BackgroundProperty, "Mat.Bg");
+        this.Use(ForegroundProperty, "Mat.Text");
+        this.Use(FontFamilyProperty, "Mat.Font");
+        FontSize = MatTokens.Type.FsMd;
+        UseLayoutRounding = true;
+        Opened += (_, _) => ApplyTitleBarTheme();
+        ActualThemeVariantChanged += (_, _) => ApplyTitleBarTheme();
+    }
+
+    /// <summary>
+    /// The icon of every window of the program (the task bar, Alt+Tab): set it once at the start (<c>MatWindow.DefaultIcon = new WindowIcon(...)</c>, or <see cref="MatThemeOptions.Icon"/>)
+    /// and each <see cref="MatWindow"/> made after that has it, the setup and the Info window included. A window may still set its own.
+    /// </summary>
+    public static WindowIcon? DefaultIcon { get; set; }
+
+    /// <inheritdoc />
+    protected override Type StyleKeyOverride => typeof(Window);
+
+    /// <summary>
+    /// Lets the content reach into the title bar so that <see cref="MatTitleBar"/> draws it (DESK-03): on Windows without the system's chrome (the bar draws the caption buttons), on macOS
+    /// with the traffic lights of the system, which the bar leaves room for. <paramref name="height"/> is the height of the bar. On macOS the traffic lights are moved into the middle of
+    /// the bar (AppKit puts them at the top of a title bar of 28): <see cref="MatTitleBar.MacTrafficLightsLeft"/> from the left edge, placed again whenever the window changes.
+    /// </summary>
+    public void UseOwnTitleBar(double height = MatTitleBar.DefaultHeight)
+    {
+        ExtendClientAreaToDecorationsHint = true;
+        if (OperatingSystem.IsMacOS())
+        {
+            ExtendClientAreaChromeHints = ExtendClientAreaChromeHints.PreferSystemChrome;
+            ExtendClientAreaTitleBarHeightHint = height;
+            if (_macBarHeight == 0)
+            {
+                Opened += (_, _) => PlaceTrafficLights();
+                Activated += (_, _) => PlaceTrafficLights();
+                Deactivated += (_, _) => PlaceTrafficLights();
+                Resized += (_, _) => PlaceTrafficLights();
+                ActualThemeVariantChanged += (_, _) => PlaceTrafficLights();
+            }
+
+            _macBarHeight = height;
+            PlaceTrafficLights();
+        }
+        else
+        {
+            ExtendClientAreaChromeHints = ExtendClientAreaChromeHints.NoChrome;
+            ExtendClientAreaTitleBarHeightHint = 0;
+        }
+    }
+
+    /// <summary>The usable area of the screen the window is on (or the primary screen) in device-independent pixels.</summary>
+    public Rect WorkArea()
+    {
+        var screen = Screens.ScreenFromWindow(this) ?? Screens.Primary;
+        if (screen is null)
+        {
+            return new Rect(0, 0, 1280, 800);
+        }
+
+        var area = screen.WorkingArea;
+        return new Rect(area.X / screen.Scaling, area.Y / screen.Scaling, area.Width / screen.Scaling, area.Height / screen.Scaling);
+    }
+
+    /// <summary>
+    /// The work areas of the screens connected now, for <see cref="MatWindowPlacement.Restore"/>: in the units of <see cref="Window.Position"/>, with the scaling from
+    /// device-independent pixels to them (on macOS the desktop counts in points, so a screen of scaling 2 has 1 there).
+    /// </summary>
+    public IReadOnlyList<MatScreenArea> ScreenAreas()
+    {
+        // DesktopScaling is the scaling of positions, RenderScaling the one of pixels: equal on Windows, 1 and 2 on a Retina Mac
+        var desktop = RenderScaling > 0 && DesktopScaling > 0 ? DesktopScaling / RenderScaling : 1;
+        return Screens.All
+            .Select(screen => new MatScreenArea(
+                screen.WorkingArea.X, screen.WorkingArea.Y, screen.WorkingArea.Width, screen.WorkingArea.Height, screen.Scaling * desktop, screen.IsPrimary))
+            .ToList();
+    }
+
+    /// <summary>
+    /// Places the window where it was the last time (call it in the constructor, before it is shown), by the rule of <see cref="MatWindowPlacement.Restore"/>: a window that
+    /// lies wholly or partly outside the screens connected now gets <paramref name="defaultSize"/> centred on the primary screen, a maximised or full screen window starts
+    /// so again on the screen where it was. From then on <see cref="PlacementChanged"/> tells where the window is, to remember it.
+    /// </summary>
+    public void RestorePlacement(MatWindowPlacement saved, Size defaultSize)
+    {
+        ArgumentNullException.ThrowIfNull(saved);
+        var start = MatWindowPlacement.Restore(saved, defaultSize.Width, defaultSize.Height, ScreenAreas());
+        Width = start.Width;
+        Height = start.Height;
+        if (start.X is { } x && start.Y is { } y)
+        {
+            WindowStartupLocation = WindowStartupLocation.Manual;
+            Position = new PixelPoint(x, y);
+        }
+        else
+        {
+            WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        }
+
+        WindowState = start.Mode switch
+        {
+            MatWindowMode.Maximized => WindowState.Maximized,
+            MatWindowMode.FullScreen => WindowState.FullScreen,
+            _ => WindowState.Normal,
+        };
+        _placement = start;
+        TrackPlacement();
+    }
+
+    /// <summary>
+    /// Where the window is now: its position and size while it is normal; while it is maximised or in full screen the normal bounds it goes back to and the mode. Null
+    /// until <see cref="RestorePlacement"/> was called.
+    /// </summary>
+    public MatWindowPlacement? Placement => _placement;
+
+    /// <summary>
+    /// The window was moved, resized, maximised, put in full screen or back to normal (after <see cref="RestorePlacement"/>; once it has stood still for
+    /// <see cref="PlacementDelay"/>, never while it is minimised or hidden): remember <see cref="Placement"/> for the next start.
+    /// </summary>
+    public event EventHandler<MatWindowPlacement>? PlacementChanged;
+
+    /// <summary>How long the window stands still before <see cref="PlacementChanged"/> tells where it is.</summary>
+    public static TimeSpan PlacementDelay { get; } = TimeSpan.FromMilliseconds(600);
+
+    /// <summary>Takes the place of the window now and raises <see cref="PlacementChanged"/> when it differs (the timer of <see cref="PlacementDelay"/> does it; tests call it).</summary>
+    public void CapturePlacement()
+    {
+        _placementTimer?.Stop();
+        if (_placement is null || !IsVisible || WindowState == WindowState.Minimized)
+        {
+            return;
+        }
+
+        var next = WindowState switch
+        {
+            WindowState.Maximized => _placement with { Mode = MatWindowMode.Maximized },
+            WindowState.FullScreen => _placement with { Mode = MatWindowMode.FullScreen },
+            _ when ClientSize.Width > 0 && ClientSize.Height > 0 => new MatWindowPlacement(Position.X, Position.Y, ClientSize.Width, ClientSize.Height),
+            _ => _placement with { Mode = MatWindowMode.Normal },
+        };
+        if (next == _placement)
+        {
+            return;
+        }
+
+        _placement = next;
+        PlacementChanged?.Invoke(this, next);
+    }
+
+    /// <inheritdoc />
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == WindowStateProperty)
+        {
+            PlacementMoved();
+        }
+
+        if (_macBarHeight > 0 && (change.Property == WindowStateProperty || change.Property == ClientSizeProperty))
+        {
+            PlaceTrafficLights();
+        }
+    }
+
+    /// <summary>The traffic lights in the middle of the bar, now and once more after AppKit has laid out the title bar of the change that called it.</summary>
+    private void PlaceTrafficLights()
+    {
+        if (_macBarHeight <= 0 || !IsVisible)
+        {
+            return;
+        }
+
+        MacApp.PlaceTrafficLights(this, _macBarHeight, MatTitleBar.MacTrafficLightsLeft);
+        Dispatcher.UIThread.Post(() => MacApp.PlaceTrafficLights(this, _macBarHeight, MatTitleBar.MacTrafficLightsLeft), DispatcherPriority.Background);
+    }
+
+    private void TrackPlacement()
+    {
+        if (_placementTimer is not null)
+        {
+            return;
+        }
+
+        _placementTimer = new DispatcherTimer { Interval = PlacementDelay };
+        _placementTimer.Tick += (_, _) => CapturePlacement();
+        Resized += (_, _) => PlacementMoved();
+        PositionChanged += (_, _) => PlacementMoved();
+    }
+
+    private void PlacementMoved()
+    {
+        if (_placementTimer is null)
+        {
+            return;
+        }
+
+        _placementTimer.Stop();
+        _placementTimer.Start();
+    }
+
+    /// <summary>Shows the window and brings it to the front, also when it was minimised or hidden (a second start, DESK-05; Open in the tray, TRAY-01).</summary>
+    public void BringToFront()
+    {
+        Show();
+        if (WindowState == WindowState.Minimized)
+        {
+            WindowState = WindowState.Normal;
+        }
+
+        Activate();
+    }
+
+    private void ApplyTitleBarTheme()
+    {
+        // only a real window of Windows (a headless window of the tests has no HWND)
+        if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 17763) && TryGetPlatformHandle() is { HandleDescriptor: "HWND", Handle: var handle } && handle != IntPtr.Zero)
+        {
+            SetDarkTitleBar(handle, ActualThemeVariant == ThemeVariant.Dark);
+        }
+    }
+
+    [SupportedOSPlatform("windows10.0.17763")]
+    private static void SetDarkTitleBar(IntPtr handle, bool dark)
+    {
+        var value = dark ? 1 : 0;
+        _ = NativeMethods.DwmSetWindowAttribute(handle, NativeMethods.UseImmersiveDarkMode, ref value, sizeof(int));
+    }
+
+    private static class NativeMethods
+    {
+        /// <summary>DWMWA_USE_IMMERSIVE_DARK_MODE (Windows 10 2004 and later, Windows 11).</summary>
+        public const int UseImmersiveDarkMode = 20;
+
+        [DllImport("dwmapi.dll")]
+        public static extern int DwmSetWindowAttribute(IntPtr window, int attribute, ref int value, int size);
+    }
+}

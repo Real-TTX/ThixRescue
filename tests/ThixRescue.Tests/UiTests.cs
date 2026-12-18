@@ -1,0 +1,510 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.LogicalTree;
+using Avalonia.Threading;
+using MatDesktop;
+using ThixRescue.Controls;
+using ThixRescue.Core.Business;
+using ThixRescue.Core.Infrastructure;
+using ThixRescue.Core.Models;
+using ThixRescue.Pages;
+
+[assembly: AvaloniaTestApplication(typeof(ThixRescue.Tests.UiTestApp))]
+
+namespace ThixRescue.Tests;
+
+/// <summary>The real app (App.axaml, themes, pages) rendered headless with Skia: real pixels, no screen needed.</summary>
+public static class UiTestApp
+{
+    public static AppBuilder BuildAvaloniaApp() =>
+        AppBuilder.Configure<App>()
+            .UseSkia()
+            .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false });
+}
+
+/// <summary>
+/// The main window driven like a user would (disks examined from the page, the arrays they become, assigning by hand, the labels, the sections and their keys)
+/// and screenshots of every page in light and dark (set THIXRESCUE_SCREENSHOTS to a folder to keep them; docs/images has the ones of the README, from the
+/// snapshot command).
+/// </summary>
+public sealed class UiTests
+{
+    private static readonly string? ShotFolder = Environment.GetEnvironmentVariable("THIXRESCUE_SCREENSHOTS");
+
+    [AvaloniaFact]
+    public void Examining_from_the_page_sorts_the_disks_into_their_array()
+    {
+        using var data = new TestData();
+        var members = Arrays.Raid(3, 1, 1);
+        for (var index = 0; index < members.Count; index++)
+        {
+            data.Connect($"SN-{index}", members[index]);
+        }
+
+        var window = Open();
+        var page = window.DisksPage;
+        Assert.Equal("3 Platten angeschlossen", window.StatusLine);
+        Assert.Equal(3, page.Table.Items.Count);
+        Assert.Contains("Noch nicht untersucht", TextsOf(window));
+        Wait(window, page.ExamineAsync());
+        Assert.Equal("3 Platten untersucht, 1 Verbund neu gefunden.", page.Message.Text);
+        Assert.Equal(3, TextsOf(window).Count(text => text == "A"));
+        Save(window, "examined");
+
+        window.ShowArrays();
+        Settle(window, waitLonger: true);
+        Assert.Contains("RAID 5", TextsOf(window));
+        Assert.Contains(TextsOf(window), text => text.StartsWith("Sehr wahrscheinlich: Parität stimmt an", StringComparison.Ordinal));
+        window.ArraysPage.DetailsButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Settle(window, waitLonger: true);
+        Assert.Equal(3, Assert.IsType<ArrayPage>(window.CurrentPage).Table.Items.Count);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void A_disk_is_assigned_by_hand_and_a_wrong_place_shows_at_its_field()
+    {
+        using var data = new TestData();
+        SampleData.Create();
+        DiskService.ListForTests = () => SampleData.Connected;
+        DiskService.Refresh();
+        var window = Open();
+        var failing = DiskService.Known.Single(disk => disk.Verdict == DiskHealth.Bad);
+        Assert.Null(ArrayService.Of(failing.Id));
+        window.ShowDisk(failing.Id);
+        var page = Assert.IsType<DiskPage>(window.CurrentPage);
+        page.ShowAssignment();
+        Settle(window);
+        page.ArrayChoice.SelectedIndex = 3; // Automatisch, A, B, C
+        page.PlaceBox.Value = 4;
+        page.SaveButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Settle(window);
+        Assert.Equal("Gespeichert.", page.Message.Text);
+        var (array, member) = ArrayService.Of(failing.Id)!.Value;
+        Assert.Equal(("C", 3, EvidenceKind.Manual), (array.Letter, member.Place, member.Evidence));
+
+        page.ArrayChoice.SelectedIndex = 0;
+        page.SaveButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Settle(window);
+        Assert.Null(ArrayService.Of(failing.Id));
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void The_labels_show_every_disk_or_one_array_and_open_as_a_pdf()
+    {
+        using var data = new TestData();
+        SampleData.Create();
+        DiskService.ListForTests = () => SampleData.Connected;
+        DiskService.Refresh();
+        var window = Open();
+        window.ShowLabels();
+        Settle(window);
+        var page = Assert.IsType<LabelsPage>(window.CurrentPage);
+        Assert.Equal(14, page.Labels.Count);
+        Assert.Equal(["A1", "A2", "A3", "A4"], page.Labels.Take(4).Select(label => label.Mark));
+        Assert.Equal("Veraltet", page.Labels[2].Note);
+        Assert.Contains(page.Labels, label => label is { Mark: "–", Note: "Defekt" });
+        window.GetLogicalDescendants().OfType<Button>().Single(button => button.Content is IconLabel { Text: "PDF öffnen und drucken" }).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Settle(window);
+        Assert.True(File.Exists(Assert.Single(data.Opened)));
+
+        window.ShowLabels("B");
+        Settle(window);
+        Assert.Equal(["B1", "B2"], Assert.IsType<LabelsPage>(window.CurrentPage).Labels.Select(label => label.Mark));
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void Connecting_safely_is_a_switch_that_says_what_it_did()
+    {
+        using var data = new TestData();
+        if (OperatingSystem.IsMacOS())
+        {
+            return; // there the switch belongs to the disk arbitration of the real system
+        }
+
+        var window = Open();
+        var page = window.DisksPage;
+        Assert.False(page.SafeCheck.IsChecked);
+        page.SafeCheck.IsChecked = true;
+        Settle(window);
+        Assert.Equal(new SafeAttachService.State(3, false), data.SafeAttach);
+        Assert.Contains("nicht eingehängt", page.Message.Text, StringComparison.Ordinal);
+
+        SafeAttachService.ApplyForTests = _ => false; // the question of Windows declined
+        page.SafeCheck.IsChecked = false;
+        Settle(window);
+        Assert.True(page.SafeCheck.IsChecked);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void Every_page_renders_in_light_and_dark_and_the_keys_switch_the_sections()
+    {
+        using var data = new TestData();
+        SampleData.Create();
+        DiskService.ListForTests = () => SampleData.Connected;
+        DiskService.Refresh();
+        foreach (var theme in new[] { Avalonia.Styling.ThemeVariant.Light, Avalonia.Styling.ThemeVariant.Dark })
+        {
+            Application.Current!.RequestedThemeVariant = theme;
+            var window = Open();
+            Assert.IsType<DisksPage>(window.CurrentPage);
+            Assert.Equal("8 Platten angeschlossen, 6 gemerkt", window.StatusLine);
+            foreach (var (key, page, name) in new (PhysicalKey Key, Type Page, string Name)[]
+                     {
+                         (PhysicalKey.Digit2, typeof(ArraysPage), "arrays"), (PhysicalKey.Comma, typeof(SettingsPage), "settings"), (PhysicalKey.Digit1, typeof(DisksPage), "disks"),
+                     })
+            {
+                window.KeyPressQwerty(key, CommandModifier);
+                Settle(window, waitLonger: true);
+                Assert.IsType(page, window.CurrentPage);
+                Save(window, $"{name}-{theme}");
+            }
+
+            Assert.Equal(14, window.DisksPage.Table.Items.Count);
+            Assert.Equal(4, window.ArraysPage.List.ItemCount);
+            window.KeyPressQwerty(PhysicalKey.B, CommandModifier);
+            Settle(window);
+            Assert.True(window.IsSidebarCollapsed);
+            window.KeyPressQwerty(PhysicalKey.B, CommandModifier);
+            window.Close();
+        }
+
+        Application.Current!.RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Default;
+    }
+
+    [AvaloniaFact]
+    public void The_snapshot_draws_every_window_in_light_and_dark_at_its_natural_size()
+    {
+        using var data = new TestData();
+        var folder = Path.Combine(data.Folder, "snapshot");
+        var report = Snapshot.Render(folder);
+
+        // Every picture is written – only the setup assistant is left out where it does not exist (macOS).
+        Assert.Equal(Snapshot.FileNames.Order(), report.Written.Concat(report.Skipped.Select(skipped => skipped.File)).Order());
+        Assert.All(report.Skipped, skipped => Assert.StartsWith("setup-", skipped.File));
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Empty(report.Skipped);
+        }
+
+        foreach (var name in report.Written)
+        {
+            Assert.True(new FileInfo(Path.Combine(folder, name)).Length > 0, name);
+        }
+
+        // 1x, the size the windows have on screen
+        Assert.Equal((1180, 820), PictureSize(folder, "main-disks-dark.png"));
+        Assert.Contains("main-arrays-light.png", report.Written);
+        Assert.Equal((64, 64), PictureSize(folder, "tray-icon-windows.png"));
+
+        // Clock, version and computer name run and read as before.
+        Assert.Null(AppClock.Pinned);
+        Assert.NotEqual(Snapshot.Version, AppInfo.Version);
+    }
+
+    [AvaloniaFact]
+    public void The_word_mark_reads_ThixRescue_in_the_title_bar_on_About_and_in_the_setup()
+    {
+        // "Thix" and the name in the accent: one word mark everywhere (no name of another app left over from a template)
+        using var data = new TestData();
+        var window = Open();
+        Assert.Equal(["ThixRescue"], WordMarks(window));
+        window.ShowAbout();
+        Settle(window);
+        Assert.Equal(["ThixRescue", "ThixRescue"], WordMarks(window));
+        window.Close();
+
+        if (OperatingSystem.IsWindows())
+        {
+            var setup = Setup.ThixRescueSetup.Create(false, false, AppInfo.Version, @"C:\Users\Anna\AppData\Local\Programs\ThixRescue", _ => Task.CompletedTask);
+            setup.Show();
+            Settle(setup);
+            Assert.Equal(["ThixRescue"], WordMarks(setup));
+            setup.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void The_version_reads_the_same_everywhere()
+    {
+        using var data = new TestData();
+        var expected = MatVersion.Format(AppInfo.Version, AppInfo.Channel);
+        Assert.Matches(@"^Version \S+ · (release|nightly|local)$", expected);
+
+        // SETUP-07: at the foot of the menu (it opens About), in About and in the footer of the setup.
+        var window = Open();
+        Assert.Equal(expected, window.Sidebar.VersionText);
+        window.VersionButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        Settle(window);
+        Assert.Equal(expected, Assert.IsType<AboutPage>(window.CurrentPage).VersionText.Text);
+        window.Close();
+
+        if (OperatingSystem.IsWindows())
+        {
+            foreach (var (uninstall, update) in new[] { (false, false), (false, true), (true, false) })
+            {
+                var setup = Setup.ThixRescueSetup.Create(uninstall, update, AppInfo.Version, @"C:\Users\Anna\AppData\Local\Programs\ThixRescue", _ => Task.CompletedTask);
+                Assert.Equal(expected, setup.VersionText.Text);
+            }
+        }
+    }
+
+    [AvaloniaFact]
+    public void Anwendung_ins_Tray_minimieren_turned_off_takes_the_tray_icon_away_and_closing_ends_ThixRescue()
+    {
+        using var data = new TestData();
+        var icon = new Avalonia.Controls.TrayIcon();
+        Avalonia.Controls.TrayIcon.SetIcons(Application.Current!, [icon]);
+        var window = Open();
+        var exits = 0;
+        window.ExitRequested += (_, _) => exits++;
+        try
+        {
+            // off by default (an ordinary program): no icon, the X ends ThixRescue instead of hiding into a tray that is not there
+            Assert.False(SettingsService.Get().MinimizeToTray);
+            TrayBehavior.ApplyTrayIcon();
+            Assert.False(icon.IsVisible);
+            window.Close();
+            Settle(window);
+            Assert.Equal(1, exits);
+            Assert.True(window.IsVisible);
+
+            // turned on in Einstellungen › Allgemein: the icon is there, the X only hides
+            window.ShowSettings();
+            Settle(window);
+            var page = window.SettingsPage;
+            Assert.False(page.TraySwitch.IsChecked);
+            Assert.Contains("Schließen beendet ThixRescue", page.TrayRow.Description);
+            page.TraySwitch.IsChecked = true;
+            Settle(window);
+            Assert.True(SettingsService.Get().MinimizeToTray);
+            TrayBehavior.ApplyTrayIcon();
+            Assert.True(icon.IsVisible);
+            window.CloseToTrayOrExit();
+            Settle(window);
+            Assert.False(window.IsVisible);
+            Assert.Equal(1, exits);
+
+            // off again: the icon goes, the X ends ThixRescue
+            window.ShowFromTray();
+            Settle(window);
+            page.TraySwitch.IsChecked = false;
+            Settle(window);
+            Assert.False(SettingsService.Get().MinimizeToTray);
+            TrayBehavior.ApplyTrayIcon();
+            Assert.False(icon.IsVisible);
+            window.Close();
+            Settle(window);
+            Assert.Equal(2, exits);
+            Assert.True(window.IsVisible);
+        }
+        finally
+        {
+            Avalonia.Controls.TrayIcon.SetIcons(Application.Current!, []);
+            icon.Dispose();
+            window.IsExiting = true;
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void The_tray_menu_has_the_order_of_every_tray()
+    {
+        using var data = new TestData();
+        using var tray = new Tray.TrayIcon(App.Instance);
+        var roles = tray.Menu.Build().Select(entry => entry.Role).ToList();
+
+        // TRAY-01: name and version, the state, Open, ThixRescue's own items, Settings and the log folder, Quit last; no Uninstall.
+        Assert.Equal(
+            [MatTrayRole.Title, MatTrayRole.State, MatTrayRole.Separator, MatTrayRole.Open, MatTrayRole.Separator],
+            roles.Take(5));
+        Assert.Equal([MatTrayRole.Settings, MatTrayRole.LogFolder, MatTrayRole.Separator, MatTrayRole.Quit], roles.TakeLast(4));
+        var entries = tray.Menu.Build();
+        Assert.Equal($"ThixRescue {AppInfo.Version}", entries[0].Text);
+        Assert.Equal("ThixRescue öffnen", entries[3].Text);
+        Assert.Equal(["Platten", "Verbünde"], entries.Where(entry => entry.Role == MatTrayRole.Own).Select(entry => entry.Text));
+        Assert.Equal(MatState.Running, Tray.TrayIcon.State);
+        Assert.Equal("Beenden", entries[^1].Text);
+
+        // An update waiting adds "Update installieren …" before the separator above Quit.
+        tray.SetUpdateAvailable(true);
+        Assert.Equal(MatTrayRole.InstallUpdate, tray.Menu.Build()[^3].Role);
+    }
+
+    [Fact]
+    public void No_window_writes_a_colour_of_its_own()
+    {
+        // DESK-02: every colour of the chrome comes from MatDesktop's theme; the one value ThixRescue gives is its accent (App.Accent).
+        var source = Path.Combine(Repository.Root, "src", "ThixRescue");
+        var files = Directory.EnumerateFiles(source, "*.*", SearchOption.AllDirectories)
+            .Where(file => file.EndsWith(".cs", StringComparison.Ordinal) || file.EndsWith(".axaml", StringComparison.Ordinal))
+            .Where(file => !file.Contains($"{Path.DirectorySeparatorChar}MatDesktop{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
+                           && !file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
+                           && !file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal));
+        files = files.Where(file => Path.GetFileName(file) != "Paper.cs"); // the labels are paper: white with black ink in the dark mode, too
+        var literal = new System.Text.RegularExpressions.Regex(@"#[0-9A-Fa-f]{6}\b|#[0-9A-Fa-f]{8}\b|\bColor\.(Parse|FromRgb|FromArgb)|\bColors\.\w+|\bBrushes\.\w+");
+        var findings = files
+            .SelectMany(file => File.ReadAllLines(file).Select((line, index) => (file, line, index)))
+            .Where(item => literal.IsMatch(item.line) && !item.line.Contains("public const string Accent", StringComparison.Ordinal))
+            .Select(item => $"{Path.GetRelativePath(source, item.file)}:{item.index + 1}: {item.line.Trim()}")
+            .ToList();
+        Assert.Empty(findings);
+    }
+
+    [Fact]
+    public void The_copy_of_MatDesktop_is_unchanged()
+    {
+        // MatDesktop is copied from MatDesign (node tools/matdesktop-copy.js src/ThixRescue there) and never edited here: every
+        // file matches the hash its manifest names.
+        var folder = Path.Combine(Repository.Root, "src", "ThixRescue", "MatDesktop");
+        var lines = File.ReadAllLines(Path.Combine(folder, "matdesktop.version"));
+        Assert.StartsWith("MatDesktop ", lines[0]);
+        foreach (var line in lines.Skip(1).Where(line => line.Length > 0))
+        {
+            var (hash, file) = (line[..64], line[66..]);
+            var text = File.ReadAllText(Path.Combine(folder, file)).Replace("\r\n", "\n", StringComparison.Ordinal);
+            var actual = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(text)));
+            Assert.True(hash == actual, $"MatDesktop/{file} was changed: copy it again from MatDesign instead of editing it");
+        }
+    }
+
+    [AvaloniaFact]
+    public void The_window_starts_where_it_was_and_centred_in_its_default_size_when_that_is_off_the_screens()
+    {
+        using var data = new TestData();
+        var probe = new MainWindow();
+        var screen = probe.ScreenAreas().Single(area => area.IsPrimary);
+        probe.Close();
+
+        // on the screen: where it was, and a move, a resize and maximising are remembered
+        SettingsService.Remember(settings => settings with { WindowX = screen.X + 30, WindowY = screen.Y + 20, WindowWidth = 900, WindowHeight = 600 });
+        var window = new MainWindow();
+        window.ShowFromTray();
+        Settle(window);
+        Assert.Equal(new PixelPoint(screen.X + 30, screen.Y + 20), window.Position);
+        Assert.Equal((900d, 600d), (window.Width, window.Height));
+
+        window.Position = new PixelPoint(screen.X + 50, screen.Y + 40);
+        window.Width = 1000;
+        Settle(window);
+        window.CapturePlacement();
+        window.WindowState = WindowState.Maximized;
+        Settle(window);
+        window.CapturePlacement();
+        var saved = SettingsService.Get();
+        Assert.Equal((screen.X + 50, screen.Y + 40, 1000d, 600d, "Maximized"), (saved.WindowX, saved.WindowY, saved.WindowWidth, saved.WindowHeight, saved.WindowMode));
+        window.Close();
+
+        // on a screen that is gone: maximised again, its normal bounds the default size centred on the primary screen
+        SettingsService.Remember(settings => settings with { WindowX = screen.Right + 4000, WindowY = screen.Y, WindowWidth = 2400, WindowHeight = 1500 });
+        var again = new MainWindow();
+        var defaults = new AppSettings();
+        var height = Math.Min(defaults.WindowHeight, screen.Height / screen.Scaling);
+        Assert.Equal(WindowState.Maximized, again.WindowState);
+        Assert.Equal((defaults.WindowWidth, height), (again.Width, again.Height));
+        Assert.True(MatWindowPlacement.IsVisible(again.Position.X, again.Position.Y, again.Width, again.Height, [screen]));
+
+        // normal and off the screens: centred in the default size
+        SettingsService.Remember(settings => settings with { WindowMode = "Normal" });
+        var normal = new MainWindow();
+        Assert.Equal(WindowState.Normal, normal.WindowState);
+        Assert.Equal((defaults.WindowWidth, height), (normal.Width, normal.Height));
+        Assert.Equal(screen.X + ((screen.Width - (int)Math.Round(defaults.WindowWidth * screen.Scaling)) / 2), normal.Position.X);
+        again.Close();
+        normal.Close();
+    }
+
+    /// <summary>The texts of the word marks of a window: text blocks whose first run is "Thix".</summary>
+    private static List<string> WordMarks(Window window) =>
+        Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window).OfType<TextBlock>()
+            .Where(text => text.Inlines?.OfType<Avalonia.Controls.Documents.Run>().FirstOrDefault()?.Text == "Thix")
+            .Select(text => string.Concat(text.Inlines!.OfType<Avalonia.Controls.Documents.Run>().Select(run => run.Text)))
+            .ToList();
+
+    /// <summary>Every text a person reads in the window.</summary>
+    private static List<string> TextsOf(Window window) => [.. Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window).OfType<TextBlock>().Where(IsShown).Select(text => text.Text ?? "")];
+
+    private static string? FieldError(Control root, string field) =>
+        Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(root).OfType<MatFormField>()
+            .First(candidate => FormErrors.GetField(candidate) == field).Error;
+
+    private static (int Width, int Height) PictureSize(string folder, string name)
+    {
+        using var codec = SkiaSharp.SKCodec.Create(Path.Combine(folder, name));
+        return (codec.Info.Width, codec.Info.Height);
+    }
+
+    private static RawInputModifiers CommandModifier => OperatingSystem.IsMacOS() ? RawInputModifiers.Meta : RawInputModifiers.Control;
+
+    private static MainWindow Open(double width = 1180, double height = 820)
+    {
+        SettingsService.Remember(settings => settings with { WindowWidth = width, WindowHeight = height });
+        var window = new MainWindow { Width = width, Height = height };
+        window.ShowFromTray();
+        window.Width = width;
+        window.Height = height;
+        Settle(window);
+        return window;
+    }
+
+    /// <summary>Waits for a task of the UI thread while the dispatcher runs (its continuations come back here), at most a minute.</summary>
+    private static void Wait(Window window, Task task)
+    {
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        while (!task.IsCompleted && watch.Elapsed < TimeSpan.FromMinutes(1))
+        {
+            Settle(window);
+        }
+
+        task.GetAwaiter().GetResult();
+        Settle(window);
+    }
+
+    /// <summary>Runs the dispatcher until the condition holds (background work), at most half a minute.</summary>
+    private static void WaitUntil(Window window, Func<bool> condition)
+    {
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        while (!condition() && watch.Elapsed < TimeSpan.FromSeconds(30))
+        {
+            Settle(window);
+        }
+    }
+
+    private static void Settle(Window window, bool waitLonger = false)
+    {
+        for (var round = 0; round < (waitLonger ? 30 : 8); round++)
+        {
+            Dispatcher.UIThread.RunJobs();
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+            Thread.Sleep(waitLonger ? 30 : 15);
+        }
+
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+    }
+
+    /// <summary>The control and every logical parent are visible (IsEffectivelyVisible lags behind for a control that was never laid out).</summary>
+    private static bool IsShown(Control control) =>
+        control.IsVisible && control.GetLogicalAncestors().OfType<Control>().All(parent => parent.IsVisible);
+
+    private static void Save(Window window, string name)
+    {
+        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        var frame = window.CaptureRenderedFrame();
+        Assert.NotNull(frame);
+        if (ShotFolder is null)
+        {
+            return;
+        }
+
+        Directory.CreateDirectory(ShotFolder);
+        frame.Save(Path.Combine(ShotFolder, $"{name}.png"));
+    }
+}

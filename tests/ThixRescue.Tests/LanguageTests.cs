@@ -1,0 +1,177 @@
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Headless.XUnit;
+using Avalonia.LogicalTree;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using MatDesktop;
+using ThixRescue.Core.Business;
+using ThixRescue.Core.Models;
+using ThixRescue.Pages;
+
+namespace ThixRescue.Tests;
+
+/// <summary>
+/// ThixRescue in English (MatDesign docs/LANGUAGES.md, section 6): every page and tab of the main window, opened with the sample disks, shows no German text: no ä, ö, ü or ß and
+/// none of the German words of <see cref="GermanWord"/>. The texts read are what a person reads or hears: the text of a text block, the content and header of a control, a
+/// watermark, a tooltip, the name for a screen reader, the title, description, label and hint of MatDesktop's rows and fields.
+/// The tests run one after the other (TestData: no parallel tests), so switching the language of the process here touches no other test.
+/// </summary>
+public sealed partial class LanguageTests : IDisposable
+{
+    /// <summary>Texts that are German on purpose: the name of a language in itself.</summary>
+    private static readonly HashSet<string> Allowed = new(StringComparer.Ordinal) { "Deutsch" };
+
+    private readonly TestData _data;
+
+    public LanguageTests()
+    {
+        // English before the test data, so what the fresh data folder makes is made in the language of the program
+        App.ApplyLanguage("en");
+        _data = new TestData();
+    }
+
+    public void Dispose()
+    {
+        App.ApplyLanguage("de");
+        _data.Dispose();
+    }
+
+    [GeneratedRegex(@"[äöüÄÖÜß]|\b(?:und|oder|nicht|kein|keine|keinen|mit|ohne|für|bei|auf|von|vom|zum|zur|der|die|das|den|dem|des|ist|sind|wird|werden|alle|Laufwerk|Laufwerke|Sicherung|Sicherungen|Profil|Verlauf|Schreiben|Stick erstellen|Formatieren|Prüfen|Auswerfen|Eigene|Datei|Dateien|Ordner|Einstellungen|Allgemein|Erweitert|Speichern|Zurück|Abbrechen|Neu|Bearbeiten|Suchen|Strg|Uhr|Anmelden|Trennen|Verbinden|Verbindungen?|Bitte|Images herunterladen|Neueste|Benutzer|Zeitzone|Tastatur|Konto)\b")]
+    private static partial Regex GermanWord();
+
+    [AvaloniaFact]
+    public void Every_page_and_tab_speak_english()
+    {
+        Assert.False(MatLanguage.IsGerman);
+        SampleData.Create();
+        DiskService.ListForTests = () => SampleData.Connected;
+        DiskService.Refresh();
+        var found = new SortedSet<string>(StringComparer.Ordinal);
+        void Look(TopLevel top, string where)
+        {
+            Settle(top, false);
+            foreach (var text in TextsOf(top).Where(text => !Allowed.Contains(text) && GermanWord().IsMatch(text)))
+            {
+                found.Add($"{where}: {text}");
+            }
+        }
+
+        var window = new MainWindow { Width = 1180, Height = 820 };
+        window.ShowFromTray();
+        Look(window, "Disks");
+        window.ShowArrays();
+        Look(window, "Arrays");
+        window.ShowLabels();
+        Look(window, "Labels");
+        foreach (var array in ArrayService.List())
+        {
+            window.ShowArray(array.Letter);
+            LookAtTabs($"Array {array.Letter}");
+        }
+
+        // one disk of every kind: metadata, parity, a mirror, traces, a defect
+        foreach (var disk in DiskService.Known.Where((_, index) => index is 2 or 4 or 9 or 12 or 13))
+        {
+            window.ShowDisk(disk.Id);
+            LookAtTabs($"Disk {disk.Serial}");
+        }
+
+        foreach (var tab in new[] { SettingsPage.GeneralTab, SettingsPage.UpdatesTab })
+        {
+            window.ShowSettings(tab);
+            Look(window, $"Settings, {tab}");
+        }
+
+        window.SettingsPage.Tabs.SelectedItem = window.SettingsPage.Tabs.Items.OfType<TabItem>().Last();
+        Look(window, "Settings, advanced");
+        window.ShowAbout();
+        Look(window, "About");
+        window.IsExiting = true;
+        window.Close();
+        Assert.True(found.Count == 0, "German texts in the English program:\n" + string.Join("\n", found));
+
+        void LookAtTabs(string where)
+        {
+            Settle(window, false);
+            foreach (var (tabs, tab) in window.GetVisualDescendants().OfType<TabControl>().SelectMany(tabs => tabs.Items.OfType<TabItem>().Where(tab => tab.IsVisible).Select(tab => (tabs, tab))).ToList())
+            {
+                tabs.SelectedItem = tab;
+                Look(window, $"{where}, {tab.Header}");
+            }
+        }
+    }
+
+    [AvaloniaFact]
+    public void The_setting_row_offers_the_system_deutsch_and_english_in_english()
+    {
+        var page = new SettingsPage();
+        var row = page.FindControl<MatLanguageRow>("LanguageRow")!;
+        Assert.Equal(["Deutsch", "English"], row.Choice.Items.OfType<MatLanguageChoice>().Skip(1).Select(choice => choice.Label));
+        Assert.StartsWith("Like the system", row.Choice.Items.OfType<MatLanguageChoice>().First().Label, StringComparison.Ordinal);
+    }
+
+    private static void Settle(TopLevel top, bool longer)
+    {
+        for (var round = 0; round < (longer ? 30 : 8); round++)
+        {
+            Dispatcher.UIThread.RunJobs();
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+            Thread.Sleep(longer ? 30 : 15);
+        }
+
+        Dispatcher.UIThread.RunJobs();
+        top.UpdateLayout();
+    }
+
+    /// <summary>What a person reads or hears in a window, as it is drawn now.</summary>
+    private static IEnumerable<string> TextsOf(TopLevel top)
+    {
+        var controls = top.GetVisualDescendants().OfType<Control>().Where(control => control.IsEffectivelyVisible)
+            .Concat(top.GetLogicalDescendants().OfType<Control>().Where(control => control.IsEffectivelyVisible))
+            .Distinct();
+        foreach (var control in controls)
+        {
+            foreach (var text in TextsOf(control))
+            {
+                if (!string.IsNullOrWhiteSpace(text))
+                {
+                    yield return text.Trim();
+                }
+            }
+        }
+    }
+
+    private static IEnumerable<string?> TextsOf(Control control)
+    {
+        yield return AutomationProperties.GetName(control);
+        yield return ToolTip.GetTip(control) as string;
+        switch (control)
+        {
+            case TextBlock block:
+                yield return block.Text;
+                break;
+            case TextBox box:
+                yield return box.Watermark;
+                break;
+            case MatSettingRow row:
+                yield return row.Title;
+                yield return row.Description;
+                break;
+            case MatFormField field:
+                yield return field.Label;
+                yield return field.Hint;
+                break;
+            case Avalonia.Controls.Primitives.HeaderedContentControl headered:
+                yield return headered.Header as string;
+                yield return headered.Content as string;
+                break;
+            case ContentControl content:
+                yield return content.Content as string;
+                break;
+        }
+    }
+}

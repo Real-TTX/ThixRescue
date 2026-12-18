@@ -1,0 +1,97 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mat="using:MatDesktop"
+             xmlns:controls="using:ThixRescue.Controls"
+             x:Class="ThixRescue.Pages.SettingsPage">
+  <!-- Settings in tabs: Allgemein | Updates | Erweitert. A switch applies at once (like macOS). -->
+  <Border Background="{DynamicResource Mat.Surface}">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+      <StackPanel Margin="28,22,28,28" MaxWidth="820" HorizontalAlignment="Left">
+        <TextBlock Text="{mat:T Einstellungen, Settings}" Theme="{StaticResource MatText.PageTitle}" />
+        <TextBlock x:Name="PolicyNote" Theme="{StaticResource MatText.Muted}" Margin="0,4,0,0" IsVisible="False"
+                   Text="{mat:T 'Von deiner Organisation festgelegt: was eine Richtlinie bestimmt, ist hier ausgeschaltet.', 'Set by your organization: whatever a policy decides is turned off here.'}" />
+        <controls:InfoBar x:Name="PageMessage" Margin="0,14,0,0" />
+
+        <TabControl x:Name="Tabs" Margin="0,12,0,0">
+          <!-- ===== General ===== -->
+          <TabItem x:Name="GeneralTabItem" Header="{mat:T Allgemein, General}">
+            <StackPanel>
+              <mat:MatSettingRow Title="{mat:T Bei der Anmeldung starten, Start at sign-in}" Description="{mat:T 'Mit „Anwendung ins Tray minimieren“ startet ThixRescue unsichtbar im Infobereich / in der Menüleiste und meldet, wenn das Untersuchen fertig ist; sonst mit seinem Fenster.', 'With “Minimize to tray”, ThixRescue starts hidden in the notification area / menu bar and tells you when the examination is done; otherwise with its window.'}">
+                <ToggleSwitch x:Name="AutostartSwitch" OnContent="" OffContent="" AutomationProperties.Name="{mat:T Bei der Anmeldung starten, Start at sign-in}" />
+              </mat:MatSettingRow>
+              <!-- "Anwendung ins Tray minimieren" (TrayBehavior: its description says what it does on this system) -->
+              <mat:MatSettingRow x:Name="TrayRow" Title="{mat:T Anwendung ins Tray minimieren, Minimize to tray}">
+                <ToggleSwitch x:Name="TraySwitch" OnContent="" OffContent="" AutomationProperties.Name="{mat:T Anwendung ins Tray minimieren, Minimize to tray}" />
+              </mat:MatSettingRow>
+              <mat:MatSettingRow Title="{mat:T Erscheinungsbild, Appearance}">
+                <ComboBox x:Name="ThemeChoice" MinWidth="170" AutomationProperties.Name="{mat:T Erscheinungsbild, Appearance}">
+                  <ComboBoxItem Content="{mat:T Wie das System, Like the system}" />
+                  <ComboBoxItem Content="{mat:T Hell, Light}" />
+                  <ComboBoxItem Content="{mat:T Dunkel, Dark}" />
+                </ComboBox>
+              </mat:MatSettingRow>
+              <mat:MatLanguageRow x:Name="LanguageRow" />
+              <mat:MatSettingRow Title="{mat:T 'Benachrichtigen, wenn das Untersuchen fertig ist', 'Notify when the examination is done'}" BorderThickness="0" Description="{mat:T 'Eine Mitteilung, wenn alle Platten untersucht sind – auch bei geschlossenem Fenster.', 'A notification when all disks are examined – also with the window closed.'}">
+                <ToggleSwitch x:Name="NotifySwitch" OnContent="" OffContent="" AutomationProperties.Name="{mat:T 'Benachrichtigen, wenn das Untersuchen fertig ist', 'Notify when the examination is done'}" />
+              </mat:MatSettingRow>
+            </StackPanel>
+          </TabItem>
+
+          <!-- ===== Updates ===== -->
+          <TabItem x:Name="UpdatesTabItem" Header="Updates">
+            <StackPanel>
+              <Border Theme="{StaticResource MatCard}" MaxWidth="560" HorizontalAlignment="Left" Margin="0,0,0,14">
+                <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto">
+                  <TextBlock Text="{mat:T Installiert, Installed}" Theme="{StaticResource MatText.Muted}" Margin="0,4,24,4" />
+                  <TextBlock Grid.Column="1" x:Name="InstalledVersionText" Margin="0,4" />
+                  <TextBlock Grid.Row="1" Text="{mat:T Kanal, Channel}" Theme="{StaticResource MatText.Muted}" Margin="0,4,24,4" />
+                  <TextBlock Grid.Row="1" Grid.Column="1" x:Name="ChannelText" Margin="0,4" />
+                  <TextBlock Grid.Row="2" Text="{mat:T Zuletzt geprüft, Last checked}" Theme="{StaticResource MatText.Muted}" Margin="0,4,24,4" />
+                  <TextBlock Grid.Row="2" Grid.Column="1" x:Name="LastCheckText" Margin="0,4" />
+                </Grid>
+              </Border>
+              <controls:InfoBar x:Name="UpdateMessage" />
+              <ProgressBar x:Name="UpdateProgress" Theme="{StaticResource MatProgress}" IsVisible="False" Maximum="1" Margin="0,0,0,12" MaxWidth="560" HorizontalAlignment="Stretch" />
+              <controls:ActionBar Margin="0,0,0,10">
+                <Button x:Name="CheckUpdateButton" Click="OnCheckUpdateClick">
+                  <controls:IconLabel Icon="refresh" Text="{mat:T Nach Updates suchen, Check for updates}" />
+                </Button>
+                <Button x:Name="InstallUpdateButton" Theme="{StaticResource MatButton.Primary}" Click="OnInstallUpdateClick" IsVisible="False">
+                  <controls:IconLabel Icon="download" Text="{mat:T Update installieren, Install update}" />
+                </Button>
+                <Button Click="OnReleasePageClick">
+                  <controls:IconLabel Icon="external" Text="{mat:T Versionen auf GitHub, Versions on GitHub}" />
+                </Button>
+              </controls:ActionBar>
+              <mat:MatSettingRow Title="{mat:T Automatisch nach Updates suchen, Check for updates automatically}" Description="{mat:T 'Beim Start und alle 6 Stunden, im eigenen Kanal (Release oder Nightly).', 'At start and every 6 hours, in its own channel (release or nightly).'}">
+                <ToggleSwitch x:Name="CheckUpdatesSwitch" OnContent="" OffContent="" AutomationProperties.Name="{mat:T Automatisch nach Updates suchen, Check for updates automatically}" />
+              </mat:MatSettingRow>
+              <mat:MatSettingRow Title="{mat:T Updates automatisch installieren, Install updates automatically}" BorderThickness="0"
+                                   Description="{mat:T 'Full-Auto-Update: neue Versionen werden ohne Rückfrage installiert, ThixRescue startet danach neu im Hintergrund.', 'Fully automatic updates: new versions are installed without asking, then ThixRescue restarts in the background.'}">
+                <ToggleSwitch x:Name="AutoInstallSwitch" OnContent="" OffContent="" AutomationProperties.Name="{mat:T Updates automatisch installieren, Install updates automatically}" />
+              </mat:MatSettingRow>
+            </StackPanel>
+          </TabItem>
+
+          <!-- ===== Advanced ===== -->
+          <TabItem x:Name="AdvancedTabItem" Header="{mat:T Erweitert, Advanced}">
+            <StackPanel>
+              <mat:MatSettingRow Title="{mat:T Datenordner, Data folder}" x:Name="DataFolderRow">
+                <Button Click="OnOpenDataFolderClick">
+                  <controls:IconLabel Icon="external" Text="{mat:T Öffnen, Open}" />
+                </Button>
+              </mat:MatSettingRow>
+              <mat:MatSettingRow Title="{mat:T Protokolle, Logs}" x:Name="LogFolderRow" BorderThickness="0">
+                <Button Click="OnOpenLogFolderClick">
+                  <controls:IconLabel Icon="external" Text="{mat:T Öffnen, Open}" />
+                </Button>
+              </mat:MatSettingRow>
+              <!-- the text has a registry path with backslashes: set from code (SettingsPage.PolicyHelp) -->
+              <TextBlock x:Name="PolicyHelpText" Theme="{StaticResource MatText.Muted}" Margin="0,16,0,0" />
+            </StackPanel>
+          </TabItem>
+        </TabControl>
+      </StackPanel>
+    </ScrollViewer>
+  </Border>
+</UserControl>
