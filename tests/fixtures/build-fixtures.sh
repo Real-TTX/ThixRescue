@@ -129,7 +129,7 @@ fill() {
   fi
 
   mkdir -p "$folder/Documents" "$folder/Photos"
-  head -c 1M /dev/urandom >"$folder/Photos/random.bin"
+  head -c 256K /dev/urandom >"$folder/Photos/random.bin"
   seq 1 400000 >"$folder/Documents/numbers.txt"
   for ((index = 0; index < 70000; index++)); do
     echo "Line $index of a text that ThixRescue will have to find again."
@@ -478,10 +478,9 @@ build_zfs() {
 }
 
 build_btrfs() {
-  make_images 3 48
+  make_images 3 160 # the least mkfs.btrfs takes for a mirror is 110 MiB for each device
   attach
-  # mixed block groups are the only way to get below 110 MiB for each device
-  mkfs.btrfs --quiet --force --mixed --nodesize 4096 --label fixture --data raid1 --metadata raid1 "${disks[@]}"
+  mkfs.btrfs --quiet --force --label fixture --data raid1 --metadata raid1 "${disks[@]}"
   udevadm settle || true
   btrfs device scan "${disks[@]}"
   fill "${disks[0]}"
