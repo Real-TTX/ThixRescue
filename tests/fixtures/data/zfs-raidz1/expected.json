@@ -1,0 +1,85 @@
+{
+  "array": "zfs-raidz1",
+  "kernel": "7.0.0-1024-azure",
+  "partitions": [],
+  "members": [
+    {
+      "file": "0.img.br",
+      "serial": "",
+      "memberships": [
+        {
+          "kind": "Zfs",
+          "arrayId": "12415501613149783861:239762642519781285",
+          "name": "fixture_pool",
+          "memberId": "2578323142470582910",
+          "level": "RaidZ1",
+          "places": 3,
+          "place": 0,
+          "role": "Active",
+          "events": 27
+        }
+      ]
+    },
+    {
+      "file": "1.img.br",
+      "serial": "",
+      "memberships": [
+        {
+          "kind": "Zfs",
+          "arrayId": "12415501613149783861:239762642519781285",
+          "name": "fixture_pool",
+          "memberId": "9871309147586965264",
+          "level": "RaidZ1",
+          "places": 3,
+          "place": 1,
+          "role": "Active",
+          "events": 27
+        }
+      ]
+    },
+    {
+      "file": "2.img.br",
+      "serial": "",
+      "memberships": [
+        {
+          "kind": "Zfs",
+          "arrayId": "12415501613149783861:239762642519781285",
+          "name": "fixture_pool",
+          "memberId": "15791739720818834095",
+          "level": "RaidZ1",
+          "places": 3,
+          "place": 2,
+          "role": "Active",
+          "events": 27
+        }
+      ]
+    }
+  ],
+  "files": [
+    {
+      "name": "Documents/long.txt",
+      "size": 4328890,
+      "sha256": "6d15e69fe02273f64381d0f179ffea5eddb8b8dff8ff086f455e9dcee797a944"
+    },
+    {
+      "name": "Documents/numbers.txt",
+      "size": 2688895,
+      "sha256": "88d1bf216a4a23b8ef0ad575bf91511a3929458e2babeed31ff8a89f7c5dbac3"
+    },
+    {
+      "name": "Photos/random.bin",
+      "size": 262144,
+      "sha256": "68d18b422d978f441cf53068fb45df24e25e8acefc133d0f555e91d623a021e6"
+    },
+    {
+      "name": "hello.txt",
+      "size": 22,
+      "sha256": "f8c1c5bd9e080e8da698ea5be780d4cd559d248b070547b638309bf462a55e4a"
+    }
+  ],
+  "reports": {
+    "zdb -l 0": "------------------------------------\nLABEL 0 \n------------------------------------\n    version: 5000\n    name: 'fixture_pool'\n    state: 1\n    txg: 27\n    pool_guid: 12415501613149783861\n    errata: 0\n    min_alloc: 512\n    max_alloc: 512\n    hostid: 1069034643\n    hostname: 'runnervmee2he'\n    top_guid: 239762642519781285\n    guid: 2578323142470582910\n    vdev_children: 1\n    vdev_tree:\n        type: 'raidz'\n        id: 0\n        guid: 239762642519781285\n        nparity: 1\n        metaslab_array: 70\n        metaslab_shift: 24\n        ashift: 9\n        asize: 187170816\n        min_alloc: 512\n        is_log: 0\n        create_txg: 4\n        children[0]:\n            type: 'file'\n            id: 0\n            guid: 2578323142470582910\n            path: '/tmp/tmp.fKth5JObBD/0.img'\n            create_txg: 4\n        children[1]:\n            type: 'file'\n            id: 1\n            guid: 9871309147586965264\n            path: '/tmp/tmp.fKth5JObBD/1.img'\n            create_txg: 4\n        children[2]:\n            type: 'file'\n            id: 2\n            guid: 15791739720818834095\n            path: '/tmp/tmp.fKth5JObBD/2.img'\n            create_txg: 4\n    features_for_read:\n        com.delphix:hole_birth\n        com.delphix:embedded_data\n        com.klarasystems:vdev_zaps_v2\n    labels = 0 1 2 3 \n",
+    "zdb -l 1": "------------------------------------\nLABEL 0 \n------------------------------------\n    version: 5000\n    name: 'fixture_pool'\n    state: 1\n    txg: 27\n    pool_guid: 12415501613149783861\n    errata: 0\n    min_alloc: 512\n    max_alloc: 512\n    hostid: 1069034643\n    hostname: 'runnervmee2he'\n    top_guid: 239762642519781285\n    guid: 9871309147586965264\n    vdev_children: 1\n    vdev_tree:\n        type: 'raidz'\n        id: 0\n        guid: 239762642519781285\n        nparity: 1\n        metaslab_array: 70\n        metaslab_shift: 24\n        ashift: 9\n        asize: 187170816\n        min_alloc: 512\n        is_log: 0\n        create_txg: 4\n        children[0]:\n            type: 'file'\n            id: 0\n            guid: 2578323142470582910\n            path: '/tmp/tmp.fKth5JObBD/0.img'\n            create_txg: 4\n        children[1]:\n            type: 'file'\n            id: 1\n            guid: 9871309147586965264\n            path: '/tmp/tmp.fKth5JObBD/1.img'\n            create_txg: 4\n        children[2]:\n            type: 'file'\n            id: 2\n            guid: 15791739720818834095\n            path: '/tmp/tmp.fKth5JObBD/2.img'\n            create_txg: 4\n    features_for_read:\n        com.delphix:hole_birth\n        com.delphix:embedded_data\n        com.klarasystems:vdev_zaps_v2\n    labels = 0 1 2 3 \n",
+    "zdb -l 2": "------------------------------------\nLABEL 0 \n------------------------------------\n    version: 5000\n    name: 'fixture_pool'\n    state: 1\n    txg: 27\n    pool_guid: 12415501613149783861\n    errata: 0\n    min_alloc: 512\n    max_alloc: 512\n    hostid: 1069034643\n    hostname: 'runnervmee2he'\n    top_guid: 239762642519781285\n    guid: 15791739720818834095\n    vdev_children: 1\n    vdev_tree:\n        type: 'raidz'\n        id: 0\n        guid: 239762642519781285\n        nparity: 1\n        metaslab_array: 70\n        metaslab_shift: 24\n        ashift: 9\n        asize: 187170816\n        min_alloc: 512\n        is_log: 0\n        create_txg: 4\n        children[0]:\n            type: 'file'\n            id: 0\n            guid: 2578323142470582910\n            path: '/tmp/tmp.fKth5JObBD/0.img'\n            create_txg: 4\n        children[1]:\n            type: 'file'\n            id: 1\n            guid: 9871309147586965264\n            path: '/tmp/tmp.fKth5JObBD/1.img'\n            create_txg: 4\n        children[2]:\n            type: 'file'\n            id: 2\n            guid: 15791739720818834095\n            path: '/tmp/tmp.fKth5JObBD/2.img'\n            create_txg: 4\n    features_for_read:\n        com.delphix:hole_birth\n        com.delphix:embedded_data\n        com.klarasystems:vdev_zaps_v2\n    labels = 0 1 2 3 \n"
+  }
+}

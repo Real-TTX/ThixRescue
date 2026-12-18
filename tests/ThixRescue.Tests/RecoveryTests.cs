@@ -40,11 +40,11 @@ public sealed class RecoveryTests
         Assert.Equal(large.Order(), large);
         Assert.Equal(large.Distinct().Count(), large.Length);
         Assert.All(large, offset => Assert.Equal(0, offset % Fingerprint.SampleSize));
-        Assert.InRange(large.Length, 3000, 4500);
+        Assert.InRange(large.Length, 4000, 5000);
         Assert.True(large[^1] + Fingerprint.SampleSize <= 8_001_563_222_016);
 
         // stored fingerprints are worthless when the places change: these are the ones of the first version
-        foreach (var (index, offset) in new (int, long)[] { (0, 8192), (1, 77824), (15, 1032192), (16, 1064960), (500, 4807024640), (536, 8610947072), (1000, 26598625280), (2000, 258668814336), (3000, 2669043167232) })
+        foreach (var (index, offset) in new (int, long)[] { (0, 8192), (1, 77824), (15, 1032192), (16, 1048576), (500, 17457152), (1576, 8608702464), (2000, 24335507456), (3000, 240093110272), (4000, 2376928169984) })
         {
             Assert.Equal(offset, large[index]);
         }
@@ -97,6 +97,49 @@ public sealed class RecoveryTests
         var (left, right) = (Arrays.Content(Arrays.DiskSize, 20), Arrays.Content(Arrays.DiskSize, 21));
         left.AsSpan(0, Arrays.DiskSize / 4).CopyTo(right); // the same installer on both
         Assert.Empty(ArrayFinder.Find([Known("left", left), Known("right", right)]));
+    }
+
+    [Fact]
+    public void Cloned_pairs_stay_two_pairs_and_a_mirror_that_went_on_alone_is_only_a_guess()
+    {
+        var first = Arrays.Content(Arrays.DiskSize, 22);
+        var second = (byte[])first.Clone();
+        for (var offset = 0; offset < second.Length; offset += 1 << 20)
+        {
+            new Random(offset).NextBytes(second.AsSpan(offset, 200_000)); // the same installation, used since: a fifth is different
+        }
+
+        var arrays = ArrayFinder.Find([Known("a1", first), Known("b1", second), Known("a2", (byte[])first.Clone()), Known("b2", (byte[])second.Clone())]);
+        Assert.Equal(2, arrays.Count);
+        Assert.All(arrays, array => Assert.Equal((RaidLevel.Raid1, 2, Certainty.Likely), (array.Level, array.Members.Count, array.Certainty)));
+        Assert.Equal(Certainty.Guess, Assert.Single(ArrayFinder.Find([Known("a1", first), Known("b1", second)])).Certainty);
+    }
+
+    [Fact]
+    public void A_nearly_empty_parity_array_is_no_mirror_and_a_copy_of_a_member_joins_its_array()
+    {
+        // only every fifth chunk holds something: nearly everywhere the parity is a copy of the only data in the stripe
+        var content = Arrays.Content(Arrays.DiskSize * 2, 23);
+        for (var chunk = 0; chunk < content.Length / 65536; chunk++)
+        {
+            if (chunk % 5 != 0)
+            {
+                content.AsSpan(chunk * 65536, 65536).Clear();
+            }
+        }
+
+        for (var chunk = 0; chunk < content.Length / 65536; chunk += 40)
+        {
+            new Random(chunk).NextBytes(content.AsSpan(chunk * 65536, 2 * 65536)); // a few full stripes
+        }
+
+        var members = Arrays.Raid(3, 1, 23, content: content).Select((data, index) => Known($"sparse{index}", data)).ToList();
+        Assert.Equal((RaidLevel.Raid5, 3), (Assert.Single(ArrayFinder.Find(members)).Level, 3));
+
+        var copy = members[1] with { Id = Guid.NewGuid(), Serial = "copy.img" };
+        var array = Assert.Single(ArrayFinder.Find([.. members, copy]));
+        Assert.Equal((RaidLevel.Raid5, 3, 4), (array.Level, array.Places, array.Members.Count));
+        Assert.Contains(array.Members, member => member is { Evidence: EvidenceKind.Mirror });
     }
 
     [Theory]

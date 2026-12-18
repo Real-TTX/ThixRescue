@@ -1,0 +1,124 @@
+{
+  "array": "md-raid10",
+  "kernel": "7.0.0-1024-azure",
+  "partitions": [],
+  "members": [
+    {
+      "file": "0.img.br",
+      "serial": "",
+      "memberships": [
+        {
+          "kind": "LinuxRaid",
+          "format": "md 1.2",
+          "arrayId": "0bbbd610:e0f65f4e:87759f4d:083aff97",
+          "name": "fixture:fixture",
+          "memberId": "7dd73a21:4f7d883c:fb3eb919:9f13226f",
+          "level": "Raid10",
+          "layout": 258,
+          "places": 4,
+          "place": 0,
+          "role": "Active",
+          "chunk": 65536,
+          "events": 2,
+          "dataStart": 1048576
+        }
+      ]
+    },
+    {
+      "file": "1.img.br",
+      "serial": "",
+      "memberships": [
+        {
+          "kind": "LinuxRaid",
+          "format": "md 1.2",
+          "arrayId": "0bbbd610:e0f65f4e:87759f4d:083aff97",
+          "name": "fixture:fixture",
+          "memberId": "f7595d35:b1ccd5ac:594f822d:80a6d05c",
+          "level": "Raid10",
+          "layout": 258,
+          "places": 4,
+          "place": 1,
+          "role": "Active",
+          "chunk": 65536,
+          "events": 2,
+          "dataStart": 1048576
+        }
+      ]
+    },
+    {
+      "file": "2.img.br",
+      "serial": "",
+      "memberships": [
+        {
+          "kind": "LinuxRaid",
+          "format": "md 1.2",
+          "arrayId": "0bbbd610:e0f65f4e:87759f4d:083aff97",
+          "name": "fixture:fixture",
+          "memberId": "cf6f213f:e4d488f3:211c0ec3:6d8865a4",
+          "level": "Raid10",
+          "layout": 258,
+          "places": 4,
+          "place": 2,
+          "role": "Active",
+          "chunk": 65536,
+          "events": 2,
+          "dataStart": 1048576
+        }
+      ]
+    },
+    {
+      "file": "3.img.br",
+      "serial": "",
+      "memberships": [
+        {
+          "kind": "LinuxRaid",
+          "format": "md 1.2",
+          "arrayId": "0bbbd610:e0f65f4e:87759f4d:083aff97",
+          "name": "fixture:fixture",
+          "memberId": "624df674:81f76720:e409bdce:805247e6",
+          "level": "Raid10",
+          "layout": 258,
+          "places": 4,
+          "place": 3,
+          "role": "Active",
+          "chunk": 65536,
+          "events": 2,
+          "dataStart": 1048576
+        }
+      ]
+    }
+  ],
+  "files": [
+    {
+      "name": "Documents/long.txt",
+      "size": 4328890,
+      "sha256": "6d15e69fe02273f64381d0f179ffea5eddb8b8dff8ff086f455e9dcee797a944"
+    },
+    {
+      "name": "Documents/numbers.txt",
+      "size": 2688895,
+      "sha256": "88d1bf216a4a23b8ef0ad575bf91511a3929458e2babeed31ff8a89f7c5dbac3"
+    },
+    {
+      "name": "Photos/random.bin",
+      "size": 262144,
+      "sha256": "f1ec1d59a13294f78e688a5c086312263590a58044ecb69b89191a04c9a5781e"
+    },
+    {
+      "name": "hello.txt",
+      "size": 21,
+      "sha256": "87afce4c6d09e1abc2f23b47c701b41f256af18ee5e733068f8d99408327e1f0"
+    }
+  ],
+  "reports": {
+    "mdadm --detail --export": "MD_LEVEL=raid10\nMD_DEVICES=4\nMD_METADATA=1.2\nMD_UUID=0bbbd610:e0f65f4e:87759f4d:083aff97\nMD_DEVNAME=fixture\nMD_RESHAPE_ACTIVE=False\nMD_NAME=fixture:fixture\nMD_DEVICE_dev_loop2_ROLE=2\nMD_DEVICE_dev_loop2_DEV=/dev/loop2\nMD_DEVICE_dev_loop0_ROLE=0\nMD_DEVICE_dev_loop0_DEV=/dev/loop0\nMD_DEVICE_dev_loop3_ROLE=3\nMD_DEVICE_dev_loop3_DEV=/dev/loop3\nMD_DEVICE_dev_loop1_ROLE=1\nMD_DEVICE_dev_loop1_DEV=/dev/loop1\n",
+    "mdadm --examine 0": "/dev/loop0:\n          Magic : a92b4efc\n        Version : 1.2\n    Feature Map : 0x0\n     Array UUID : 0bbbd610:e0f65f4e:87759f4d:083aff97\n           Name : fixture:fixture\n  Creation Time : Fri Dec 18 22:32:20 2026\n     Raid Level : raid10\n   Raid Devices : 4\n\n Avail Dev Size : 96256 sectors (47.00 MiB 49.28 MB)\n     Array Size : 96256 KiB (94.00 MiB 98.57 MB)\n    Data Offset : 2048 sectors\n   Super Offset : 8 sectors\n   Unused Space : before=1968 sectors, after=0 sectors\n          State : clean\n    Device UUID : 7dd73a21:4f7d883c:fb3eb919:9f13226f\n\n    Update Time : Fri Dec 18 22:32:21 2026\n  Bad Block Log : 512 entries available at offset 16 sectors\n       Checksum : ceb574ac - correct\n         Events : 2\n\n         Layout : near=2\n     Chunk Size : 64K\n\n   Device Role : Active device 0\n   Array State : AAAA ('A' == active, '.' == missing, 'R' == replacing)\n",
+    "mdadm --examine --export 0": "MD_LEVEL=raid10\nMD_DEVICES=4\nMD_NAME=fixture:fixture\nMD_ARRAY_SIZE=98.57MB\nMD_UUID=0bbbd610:e0f65f4e:87759f4d:083aff97\nMD_UPDATE_TIME=1797633141\nMD_DEV_UUID=7dd73a21:4f7d883c:fb3eb919:9f13226f\nMD_EVENTS=2\n",
+    "mdadm --examine 1": "/dev/loop1:\n          Magic : a92b4efc\n        Version : 1.2\n    Feature Map : 0x0\n     Array UUID : 0bbbd610:e0f65f4e:87759f4d:083aff97\n           Name : fixture:fixture\n  Creation Time : Fri Dec 18 22:32:20 2026\n     Raid Level : raid10\n   Raid Devices : 4\n\n Avail Dev Size : 96256 sectors (47.00 MiB 49.28 MB)\n     Array Size : 96256 KiB (94.00 MiB 98.57 MB)\n    Data Offset : 2048 sectors\n   Super Offset : 8 sectors\n   Unused Space : before=1968 sectors, after=0 sectors\n          State : clean\n    Device UUID : f7595d35:b1ccd5ac:594f822d:80a6d05c\n\n    Update Time : Fri Dec 18 22:32:21 2026\n  Bad Block Log : 512 entries available at offset 16 sectors\n       Checksum : 549ce9c9 - correct\n         Events : 2\n\n         Layout : near=2\n     Chunk Size : 64K\n\n   Device Role : Active device 1\n   Array State : AAAA ('A' == active, '.' == missing, 'R' == replacing)\n",
+    "mdadm --examine --export 1": "MD_LEVEL=raid10\nMD_DEVICES=4\nMD_NAME=fixture:fixture\nMD_ARRAY_SIZE=98.57MB\nMD_UUID=0bbbd610:e0f65f4e:87759f4d:083aff97\nMD_UPDATE_TIME=1797633141\nMD_DEV_UUID=f7595d35:b1ccd5ac:594f822d:80a6d05c\nMD_EVENTS=2\n",
+    "mdadm --examine 2": "/dev/loop2:\n          Magic : a92b4efc\n        Version : 1.2\n    Feature Map : 0x0\n     Array UUID : 0bbbd610:e0f65f4e:87759f4d:083aff97\n           Name : fixture:fixture\n  Creation Time : Fri Dec 18 22:32:20 2026\n     Raid Level : raid10\n   Raid Devices : 4\n\n Avail Dev Size : 96256 sectors (47.00 MiB 49.28 MB)\n     Array Size : 96256 KiB (94.00 MiB 98.57 MB)\n    Data Offset : 2048 sectors\n   Super Offset : 8 sectors\n   Unused Space : before=1968 sectors, after=0 sectors\n          State : clean\n    Device UUID : cf6f213f:e4d488f3:211c0ec3:6d8865a4\n\n    Update Time : Fri Dec 18 22:32:21 2026\n  Bad Block Log : 512 entries available at offset 16 sectors\n       Checksum : 8234b68b - correct\n         Events : 2\n\n         Layout : near=2\n     Chunk Size : 64K\n\n   Device Role : Active device 2\n   Array State : AAAA ('A' == active, '.' == missing, 'R' == replacing)\n",
+    "mdadm --examine --export 2": "MD_LEVEL=raid10\nMD_DEVICES=4\nMD_NAME=fixture:fixture\nMD_ARRAY_SIZE=98.57MB\nMD_UUID=0bbbd610:e0f65f4e:87759f4d:083aff97\nMD_UPDATE_TIME=1797633141\nMD_DEV_UUID=cf6f213f:e4d488f3:211c0ec3:6d8865a4\nMD_EVENTS=2\n",
+    "mdadm --examine 3": "/dev/loop3:\n          Magic : a92b4efc\n        Version : 1.2\n    Feature Map : 0x0\n     Array UUID : 0bbbd610:e0f65f4e:87759f4d:083aff97\n           Name : fixture:fixture\n  Creation Time : Fri Dec 18 22:32:20 2026\n     Raid Level : raid10\n   Raid Devices : 4\n\n Avail Dev Size : 96256 sectors (47.00 MiB 49.28 MB)\n     Array Size : 96256 KiB (94.00 MiB 98.57 MB)\n    Data Offset : 2048 sectors\n   Super Offset : 8 sectors\n   Unused Space : before=1968 sectors, after=0 sectors\n          State : clean\n    Device UUID : 624df674:81f76720:e409bdce:805247e6\n\n    Update Time : Fri Dec 18 22:32:21 2026\n  Bad Block Log : 512 entries available at offset 16 sectors\n       Checksum : 32796e92 - correct\n         Events : 2\n\n         Layout : near=2\n     Chunk Size : 64K\n\n   Device Role : Active device 3\n   Array State : AAAA ('A' == active, '.' == missing, 'R' == replacing)\n",
+    "mdadm --examine --export 3": "MD_LEVEL=raid10\nMD_DEVICES=4\nMD_NAME=fixture:fixture\nMD_ARRAY_SIZE=98.57MB\nMD_UUID=0bbbd610:e0f65f4e:87759f4d:083aff97\nMD_UPDATE_TIME=1797633141\nMD_DEV_UUID=624df674:81f76720:e409bdce:805247e6\nMD_EVENTS=2\n"
+  }
+}

@@ -1,0 +1,88 @@
+{
+  "array": "btrfs-raid1",
+  "kernel": "7.0.0-1024-azure",
+  "partitions": [],
+  "members": [
+    {
+      "file": "0.img.br",
+      "serial": "",
+      "memberships": [
+        {
+          "kind": "Btrfs",
+          "format": "Btrfs",
+          "arrayId": "ac888cf1-cc57-4f59-87fa-6ca33c0bc910",
+          "name": "fixture",
+          "memberId": "1",
+          "level": "Raid1",
+          "places": 3,
+          "place": 0,
+          "role": "Active",
+          "events": 9
+        }
+      ]
+    },
+    {
+      "file": "1.img.br",
+      "serial": "",
+      "memberships": [
+        {
+          "kind": "Btrfs",
+          "format": "Btrfs",
+          "arrayId": "ac888cf1-cc57-4f59-87fa-6ca33c0bc910",
+          "name": "fixture",
+          "memberId": "2",
+          "level": "Raid1",
+          "places": 3,
+          "place": 1,
+          "role": "Active",
+          "events": 9
+        }
+      ]
+    },
+    {
+      "file": "2.img.br",
+      "serial": "",
+      "memberships": [
+        {
+          "kind": "Btrfs",
+          "format": "Btrfs",
+          "arrayId": "ac888cf1-cc57-4f59-87fa-6ca33c0bc910",
+          "name": "fixture",
+          "memberId": "3",
+          "level": "Raid1",
+          "places": 3,
+          "place": 2,
+          "role": "Active",
+          "events": 9
+        }
+      ]
+    }
+  ],
+  "files": [
+    {
+      "name": "Documents/long.txt",
+      "size": 4328890,
+      "sha256": "6d15e69fe02273f64381d0f179ffea5eddb8b8dff8ff086f455e9dcee797a944"
+    },
+    {
+      "name": "Documents/numbers.txt",
+      "size": 2688895,
+      "sha256": "88d1bf216a4a23b8ef0ad575bf91511a3929458e2babeed31ff8a89f7c5dbac3"
+    },
+    {
+      "name": "Photos/random.bin",
+      "size": 262144,
+      "sha256": "f35cba3decbc1fe18e817d685a29d44c3721e4003935cdd121bffec453bdfd07"
+    },
+    {
+      "name": "hello.txt",
+      "size": 23,
+      "sha256": "7895c2d7f209bedf087ab236e104481378797dc3f72bfefc5e629c05a1b3b89f"
+    }
+  ],
+  "reports": {
+    "btrfs inspect-internal dump-super 0": "superblock: bytenr=65536, device=/dev/loop0\n---------------------------------------------------------\ncsum_type\t\t0 (crc32c)\ncsum_size\t\t4\ncsum\t\t\t0x6ebe1d6d [match]\nbytenr\t\t\t65536\nflags\t\t\t0x1\n\t\t\t( WRITTEN )\nmagic\t\t\t_BHRfS_M [match]\nfsid\t\t\tac888cf1-cc57-4f59-87fa-6ca33c0bc910\nmetadata_uuid\t\t00000000-0000-0000-0000-000000000000\nlabel\t\t\tfixture\ngeneration\t\t9\nroot\t\t\t30638080\nsys_array_size\t\t129\nchunk_root_generation\t8\nroot_level\t\t0\nchunk_root\t\t22036480\nchunk_root_level\t0\nlog_root\t\t0\nlog_root_transid (deprecated)\t0\nlog_root_level\t\t0\ntotal_bytes\t\t503316480\nbytes_used\t\t7430144\nsectorsize\t\t4096\nnodesize\t\t16384\nleafsize (deprecated)\t16384\nstripesize\t\t4096\nroot_dir\t\t6\nnum_devices\t\t3\ncompat_flags\t\t0x0\ncompat_ro_flags\t\t0x3\n\t\t\t( FREE_SPACE_TREE |\n\t\t\t  FREE_SPACE_TREE_VALID )\nincompat_flags\t\t0x361\n\t\t\t( MIXED_BACKREF |\n\t\t\t  BIG_METADATA |\n\t\t\t  EXTENDED_IREF |\n\t\t\t  SKINNY_METADATA |\n\t\t\t  NO_HOLES )\ncache_generation\t0\nuuid_tree_generation\t9\ndev_item.uuid\t\t47cad1b5-554b-4f4f-b463-f4901d18a179\ndev_item.fsid\t\tac888cf1-cc57-4f59-87fa-6ca33c0bc910 [match]\ndev_item.type\t\t0\ndev_item.total_bytes\t167772160\ndev_item.bytes_used\t0\ndev_item.io_align\t4096\ndev_item.io_width\t4096\ndev_item.sector_size\t4096\ndev_item.devid\t\t1\ndev_item.dev_group\t0\ndev_item.seek_speed\t0\ndev_item.bandwidth\t0\ndev_item.generation\t0\n\n",
+    "btrfs inspect-internal dump-super 1": "superblock: bytenr=65536, device=/dev/loop1\n---------------------------------------------------------\ncsum_type\t\t0 (crc32c)\ncsum_size\t\t4\ncsum\t\t\t0x3fe3307c [match]\nbytenr\t\t\t65536\nflags\t\t\t0x1\n\t\t\t( WRITTEN )\nmagic\t\t\t_BHRfS_M [match]\nfsid\t\t\tac888cf1-cc57-4f59-87fa-6ca33c0bc910\nmetadata_uuid\t\t00000000-0000-0000-0000-000000000000\nlabel\t\t\tfixture\ngeneration\t\t9\nroot\t\t\t30638080\nsys_array_size\t\t129\nchunk_root_generation\t8\nroot_level\t\t0\nchunk_root\t\t22036480\nchunk_root_level\t0\nlog_root\t\t0\nlog_root_transid (deprecated)\t0\nlog_root_level\t\t0\ntotal_bytes\t\t503316480\nbytes_used\t\t7430144\nsectorsize\t\t4096\nnodesize\t\t16384\nleafsize (deprecated)\t16384\nstripesize\t\t4096\nroot_dir\t\t6\nnum_devices\t\t3\ncompat_flags\t\t0x0\ncompat_ro_flags\t\t0x3\n\t\t\t( FREE_SPACE_TREE |\n\t\t\t  FREE_SPACE_TREE_VALID )\nincompat_flags\t\t0x361\n\t\t\t( MIXED_BACKREF |\n\t\t\t  BIG_METADATA |\n\t\t\t  EXTENDED_IREF |\n\t\t\t  SKINNY_METADATA |\n\t\t\t  NO_HOLES )\ncache_generation\t0\nuuid_tree_generation\t9\ndev_item.uuid\t\te1fbe098-5bd4-41f9-a522-d96c2c2187c2\ndev_item.fsid\t\tac888cf1-cc57-4f59-87fa-6ca33c0bc910 [match]\ndev_item.type\t\t0\ndev_item.total_bytes\t167772160\ndev_item.bytes_used\t109051904\ndev_item.io_align\t4096\ndev_item.io_width\t4096\ndev_item.sector_size\t4096\ndev_item.devid\t\t2\ndev_item.dev_group\t0\ndev_item.seek_speed\t0\ndev_item.bandwidth\t0\ndev_item.generation\t0\n\n",
+    "btrfs inspect-internal dump-super 2": "superblock: bytenr=65536, device=/dev/loop2\n---------------------------------------------------------\ncsum_type\t\t0 (crc32c)\ncsum_size\t\t4\ncsum\t\t\t0xb69604dc [match]\nbytenr\t\t\t65536\nflags\t\t\t0x1\n\t\t\t( WRITTEN )\nmagic\t\t\t_BHRfS_M [match]\nfsid\t\t\tac888cf1-cc57-4f59-87fa-6ca33c0bc910\nmetadata_uuid\t\t00000000-0000-0000-0000-000000000000\nlabel\t\t\tfixture\ngeneration\t\t9\nroot\t\t\t30638080\nsys_array_size\t\t129\nchunk_root_generation\t8\nroot_level\t\t0\nchunk_root\t\t22036480\nchunk_root_level\t0\nlog_root\t\t0\nlog_root_transid (deprecated)\t0\nlog_root_level\t\t0\ntotal_bytes\t\t503316480\nbytes_used\t\t7430144\nsectorsize\t\t4096\nnodesize\t\t16384\nleafsize (deprecated)\t16384\nstripesize\t\t4096\nroot_dir\t\t6\nnum_devices\t\t3\ncompat_flags\t\t0x0\ncompat_ro_flags\t\t0x3\n\t\t\t( FREE_SPACE_TREE |\n\t\t\t  FREE_SPACE_TREE_VALID )\nincompat_flags\t\t0x361\n\t\t\t( MIXED_BACKREF |\n\t\t\t  BIG_METADATA |\n\t\t\t  EXTENDED_IREF |\n\t\t\t  SKINNY_METADATA |\n\t\t\t  NO_HOLES )\ncache_generation\t0\nuuid_tree_generation\t9\ndev_item.uuid\t\tbaddf50d-4bf7-4baf-9a0a-d66752064e49\ndev_item.fsid\t\tac888cf1-cc57-4f59-87fa-6ca33c0bc910 [match]\ndev_item.type\t\t0\ndev_item.total_bytes\t167772160\ndev_item.bytes_used\t109051904\ndev_item.io_align\t4096\ndev_item.io_width\t4096\ndev_item.sector_size\t4096\ndev_item.devid\t\t3\ndev_item.dev_group\t0\ndev_item.seek_speed\t0\ndev_item.bandwidth\t0\ndev_item.generation\t0\n\n"
+  }
+}

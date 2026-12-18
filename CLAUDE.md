@@ -26,11 +26,11 @@ to MatCloud yet (planned app id `rescue`).
 
 - `dotnet build ThixRescue.slnx` – expected: 0 warnings, 0 errors.
 - `dotnet test tests/ThixRescue.Tests` (about a minute; groups may run side by side with `--no-build --filter`): `MetadataTests` (the detectors: made-up superblocks, mutated
-  input, and the images of real arrays in `tests/fixtures/data`), `RecoveryTests` (fingerprint, relations, levels, Unraid, partition tables, traces, defects), `ServiceTests`
+  input, and the images of real arrays in `tests/fixtures/data`), `FixtureTests` (all real arrays in one pile), `RecoveryTests` (fingerprint, relations, levels, Unraid, partition tables, traces, defects), `ServiceTests`
   (examining one after the other, recognising disks, letters, assigning by hand, the pipe to the reader, SMART, labels), `UiTests`, `LanguageTests` (English without a German
   word), `PlatformTests`, `UpdateChannelTests`. `THIXRESCUE_SCREENSHOTS=<folder>` keeps the screenshots, `THIXRESCUE_TEST_SYSTEM_CULTURE=en-US` plays an English CI runner.
 - **Fixtures:** `.github/workflows/fixtures.yml` (by hand) runs `tests/fixtures/build-fixtures.sh` on a Linux runner of GitHub (real mdadm, LVM, ZFS, Btrfs on loop devices) and
-  uploads the images; commit them to `tests/fixtures/data`. Never run that script on one of our servers: md devices are the host's kernel.
+  uploads the images; `node tests/fixtures/pack.mjs <folder>` packs them into `tests/fixtures/data`. `FixtureTests` sorts all of them in one pile, with and without metadata. Never run that script on one of our servers: md devices are the host's kernel.
 - Snapshots: `dotnet run --project src/ThixRescue -- --snapshot docs/images [--language en]` (SampleData, pinned clock). A new page: add it to `Snapshot.cs` and look at it.
 - `ThixRescue.exe --self-test <report>` checks the published, trimmed program; CI runs it.
 - `THIXRESCUE_DATA_DIR=<folder>` runs an instance of its own. Icons: `node tools/render-icon.mjs` (needs ../Matthix.Apps).
@@ -60,17 +60,18 @@ src/ThixRescue          pages DisksPage, DiskPage, ArraysPage, ArrayPage, Labels
 1. **Metadata:** memberships with the same `ArrayId` are one array. Containers inside an array (LVM, ZFS … on md) are hidden. Parts that make up less than a tenth of a disk's
    largest part (the system partitions of a NAS, mirrored over all disks) join nothing; they show as `Parts`. A member whose `Events` are more than 1 behind is outdated.
 2. **Contents (`RelationFinder`):** the hash of a 4 KiB sample is linear over XOR (four CRC-64 without start value and final XOR), so the XOR relations of the disks are the null space of
-   their hashes over GF(2) – one elimination per place, every place votes. A pair must be equal at most places, also in the further half (clones are equal at the
-   beginning). The level is judged only where every member says something. Large disks are compared without their first 16 GB first. A disk without metadata takes a free
-   place of the array its contents fit to.
+   their hashes over GF(2) – one elimination per place, every place votes. Only sets of three and more count there (they never cancel out by chance); a place at which a disk
+   equals one that is not its mirror has no vote on the two (cloned arrays). Mirrors are compared pair by pair, where only one of two disks is empty they differ: 90 % equal is
+   a mirror, half is a guess. The level is judged only where every member says something. Large disks are compared without their first 16 GB first. A disk without metadata
+   takes a free place of the array its contents fit to.
 3. **Traces:** the same file system UUID in metadata blocks, or the GPT copy of a larger disk at the end.
 4. **Sizes:** a partition table larger than its disk. Only a guess.
 
 **The places of the samples (`Fingerprint.OffsetsFor`) must never change:** stored fingerprints would be worthless. `RecoveryTests` pins them.
 
-Known gaps: the order of the disks without metadata (stage 3), members whose data begins at different places and without metadata, two mirrored disks without metadata in a dock
+Known gaps: the order of the disks without metadata (stage 3), a RAID 10 without metadata (it shows as its mirrored pairs unless a file system on it leaves traces), members whose data begins at different places and without metadata, two mirrored disks without metadata in a dock
 that reports one serial number, a copy of a member as an image (it looks like one more disk), a stale signature of an old controller that hides a newer LVM, ZFS or Btrfs on the same
-disk. Never checked against real data: the levels and places of DDF, dynamic disks, Storage Spaces, and the old controllers beyond one RAID 0 sample each.
+disk. Never checked against real data: real controllers (DDF and Intel RST only as mdadm writes them), dynamic disks, Storage Spaces, and the old controllers beyond one RAID 0 sample each.
 
 ## Conventions
 

@@ -183,6 +183,7 @@ public static class ArrayFinder
     {
         var (level, places) = LevelOf(relation, members);
         var size = members.Min(disk => disk.Size);
+        var certainty = relation.IsMirror && relation.Hits < relation.Windows * RelationFinder.NearlyEverywhere ? Certainty.Guess : Certainty.Likely;
         var parity = level == RaidLevel.Unraid ? ParityOf(members) : null;
         return new FoundArray
         {
@@ -190,15 +191,15 @@ public static class ArrayFinder
             Places = places,
             IsIncomplete = places != members.Count,
             Size = level == RaidLevel.Unraid ? members.Sum(disk => disk.Size) - members.Max(disk => disk.Size) : Capacity(level, places, size),
-            Certainty = Certainty.Likely,
+            Certainty = certainty,
             Evidence = relation.IsMirror ? EvidenceKind.Mirror : EvidenceKind.Parity,
-            Hits = relation.IsMirror || relation.WholeHits > 0 && level != RaidLevel.Raid6 ? Math.Min(relation.Hits, Math.Max(relation.Windows, relation.Hits)) : relation.Hits,
+            Hits = relation.Hits,
             Windows = Math.Max(relation.Windows, relation.Hits),
             Members = Ordered([.. members.Select(disk => new ArrayMember
             {
                 DiskId = disk.Id,
                 Place = disk == parity ? 0 : -1,
-                Certainty = Certainty.Likely,
+                Certainty = certainty,
                 Evidence = relation.IsMirror ? EvidenceKind.Mirror : EvidenceKind.Parity,
             })]),
         };

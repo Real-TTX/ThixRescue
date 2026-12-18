@@ -5,7 +5,7 @@ namespace ThixRescue.Core.Recovery;
 /// <summary>
 /// The fingerprint of a disk: 256 bits for each of a few thousand samples of 4 KiB that lie at the same places on every disk. The hash is linear over XOR:
 /// hash(a ^ b) = hash(a) ^ hash(b). So whatever XOR relation the samples of several disks have (a mirror, the parity of RAID 5 or 6), their hashes have it
-/// too – also when the disks were never connected at the same time. About 100 KB per disk, and the contents cannot be read back from it.
+/// too – also when the disks were never connected at the same time. About 140 KB per disk, and the contents cannot be read back from it.
 /// </summary>
 public sealed class Fingerprint
 {
@@ -32,7 +32,8 @@ public sealed class Fingerprint
 
     /// <summary>
     /// Where the samples of a disk of this size lie, in ascending order. The places of a smaller disk are the first ones of a larger disk: two disks are
-    /// compared sample by sample. Few samples in the first 8 GB, then 300 per doubling, spread evenly.
+    /// compared sample by sample. 120 per doubling in the first 8 GB – a hardly used
+    /// array has its data there –, then 300, spread evenly.
     /// </summary>
     public static ReadOnlySpan<long> OffsetsFor(long size)
     {
@@ -138,7 +139,7 @@ public sealed class Fingerprint
         Spread(0, 1L << SmallestOctave, 16);
         for (var octave = SmallestOctave; octave < LargestOctave; octave++)
         {
-            Spread(1L << octave, 1L << octave, octave < 33 ? 40 : 300);
+            Spread(1L << octave, 1L << octave, octave < 33 ? 120 : 300);
         }
 
         return [.. offsets];

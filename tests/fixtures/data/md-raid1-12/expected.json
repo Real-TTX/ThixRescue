@@ -1,0 +1,74 @@
+{
+  "array": "md-raid1-12",
+  "kernel": "7.0.0-1024-azure",
+  "partitions": [],
+  "members": [
+    {
+      "file": "0.img.br",
+      "serial": "",
+      "memberships": [
+        {
+          "kind": "LinuxRaid",
+          "format": "md 1.2",
+          "arrayId": "58c732ed:d58ef504:f56a7f7f:f93da1f1",
+          "name": "fixture:fixture",
+          "memberId": "c973b25f:1338cdde:af330094:bf7cdca1",
+          "level": "Raid1",
+          "places": 2,
+          "place": 0,
+          "role": "Active",
+          "events": 2,
+          "dataStart": 1048576
+        }
+      ]
+    },
+    {
+      "file": "1.img.br",
+      "serial": "",
+      "memberships": [
+        {
+          "kind": "LinuxRaid",
+          "format": "md 1.2",
+          "arrayId": "58c732ed:d58ef504:f56a7f7f:f93da1f1",
+          "name": "fixture:fixture",
+          "memberId": "d5aa9905:45749467:cc10783c:2fb89ce9",
+          "level": "Raid1",
+          "places": 2,
+          "place": 1,
+          "role": "Active",
+          "events": 2,
+          "dataStart": 1048576
+        }
+      ]
+    }
+  ],
+  "files": [
+    {
+      "name": "Documents/long.txt",
+      "size": 4328890,
+      "sha256": "6d15e69fe02273f64381d0f179ffea5eddb8b8dff8ff086f455e9dcee797a944"
+    },
+    {
+      "name": "Documents/numbers.txt",
+      "size": 2688895,
+      "sha256": "88d1bf216a4a23b8ef0ad575bf91511a3929458e2babeed31ff8a89f7c5dbac3"
+    },
+    {
+      "name": "Photos/random.bin",
+      "size": 262144,
+      "sha256": "3e9e914a7e0b623bdb21baccf1e2737219882b534d369de98f7c868bdf474d16"
+    },
+    {
+      "name": "hello.txt",
+      "size": 23,
+      "sha256": "1859676e79bb925f2d5f11ab614a0872c24748a32bb38115c9f1052f47cb3caf"
+    }
+  ],
+  "reports": {
+    "mdadm --detail --export": "MD_LEVEL=raid1\nMD_DEVICES=2\nMD_METADATA=1.2\nMD_UUID=58c732ed:d58ef504:f56a7f7f:f93da1f1\nMD_DEVNAME=fixture\nMD_RESHAPE_ACTIVE=False\nMD_NAME=fixture:fixture\nMD_DEVICE_dev_loop0_ROLE=0\nMD_DEVICE_dev_loop0_DEV=/dev/loop0\nMD_DEVICE_dev_loop1_ROLE=1\nMD_DEVICE_dev_loop1_DEV=/dev/loop1\n",
+    "mdadm --examine 0": "/dev/loop0:\n          Magic : a92b4efc\n        Version : 1.2\n    Feature Map : 0x0\n     Array UUID : 58c732ed:d58ef504:f56a7f7f:f93da1f1\n           Name : fixture:fixture\n  Creation Time : Fri Dec 18 22:32:13 2026\n     Raid Level : raid1\n   Raid Devices : 2\n\n Avail Dev Size : 96256 sectors (47.00 MiB 49.28 MB)\n     Array Size : 48128 KiB (47.00 MiB 49.28 MB)\n    Data Offset : 2048 sectors\n   Super Offset : 8 sectors\n   Unused Space : before=1968 sectors, after=0 sectors\n          State : clean\n    Device UUID : c973b25f:1338cdde:af330094:bf7cdca1\n\n    Update Time : Fri Dec 18 22:32:14 2026\n  Bad Block Log : 512 entries available at offset 16 sectors\n       Checksum : 7ae3c597 - correct\n         Events : 2\n\n\n   Device Role : Active device 0\n   Array State : AA ('A' == active, '.' == missing, 'R' == replacing)\n",
+    "mdadm --examine --export 0": "MD_LEVEL=raid1\nMD_DEVICES=2\nMD_NAME=fixture:fixture\nMD_ARRAY_SIZE=49.28MB\nMD_UUID=58c732ed:d58ef504:f56a7f7f:f93da1f1\nMD_UPDATE_TIME=1797633134\nMD_DEV_UUID=c973b25f:1338cdde:af330094:bf7cdca1\nMD_EVENTS=2\n",
+    "mdadm --examine 1": "/dev/loop1:\n          Magic : a92b4efc\n        Version : 1.2\n    Feature Map : 0x0\n     Array UUID : 58c732ed:d58ef504:f56a7f7f:f93da1f1\n           Name : fixture:fixture\n  Creation Time : Fri Dec 18 22:32:13 2026\n     Raid Level : raid1\n   Raid Devices : 2\n\n Avail Dev Size : 96256 sectors (47.00 MiB 49.28 MB)\n     Array Size : 48128 KiB (47.00 MiB 49.28 MB)\n    Data Offset : 2048 sectors\n   Super Offset : 8 sectors\n   Unused Space : before=1968 sectors, after=0 sectors\n          State : clean\n    Device UUID : d5aa9905:45749467:cc10783c:2fb89ce9\n\n    Update Time : Fri Dec 18 22:32:14 2026\n  Bad Block Log : 512 entries available at offset 16 sectors\n       Checksum : 99ca5162 - correct\n         Events : 2\n\n\n   Device Role : Active device 1\n   Array State : AA ('A' == active, '.' == missing, 'R' == replacing)\n",
+    "mdadm --examine --export 1": "MD_LEVEL=raid1\nMD_DEVICES=2\nMD_NAME=fixture:fixture\nMD_ARRAY_SIZE=49.28MB\nMD_UUID=58c732ed:d58ef504:f56a7f7f:f93da1f1\nMD_UPDATE_TIME=1797633134\nMD_DEV_UUID=d5aa9905:45749467:cc10783c:2fb89ce9\nMD_EVENTS=2\n"
+  }
+}

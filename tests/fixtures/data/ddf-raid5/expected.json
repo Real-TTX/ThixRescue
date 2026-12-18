@@ -1,0 +1,108 @@
+{
+  "array": "ddf-raid5",
+  "kernel": "7.0.0-1024-azure",
+  "partitions": [],
+  "members": [
+    {
+      "file": "0.img.br",
+      "serial": "",
+      "memberships": [
+        {
+          "kind": "Ddf",
+          "arrayId": "4C696E75:782D4D44:DEADBEEF:00000000:58570E76:C58759AD",
+          "name": "data",
+          "memberId": "c31cffe5",
+          "level": "Raid5",
+          "places": 4,
+          "place": 2,
+          "role": "Active",
+          "chunk": 65536,
+          "events": 10
+        }
+      ]
+    },
+    {
+      "file": "1.img.br",
+      "serial": "",
+      "memberships": [
+        {
+          "kind": "Ddf",
+          "arrayId": "4C696E75:782D4D44:DEADBEEF:00000000:58570E76:C58759AD",
+          "name": "data",
+          "memberId": "d068f8ec",
+          "level": "Raid5",
+          "places": 4,
+          "place": 0,
+          "role": "Active",
+          "chunk": 65536,
+          "events": 10
+        }
+      ]
+    },
+    {
+      "file": "2.img.br",
+      "serial": "",
+      "memberships": [
+        {
+          "kind": "Ddf",
+          "arrayId": "4C696E75:782D4D44:DEADBEEF:00000000:58570E76:C58759AD",
+          "name": "data",
+          "memberId": "5a392438",
+          "level": "Raid5",
+          "places": 4,
+          "place": 3,
+          "role": "Active",
+          "chunk": 65536,
+          "events": 10
+        }
+      ]
+    },
+    {
+      "file": "3.img.br",
+      "serial": "",
+      "memberships": [
+        {
+          "kind": "Ddf",
+          "arrayId": "4C696E75:782D4D44:DEADBEEF:00000000:58570E76:C58759AD",
+          "name": "data",
+          "memberId": "5b8975ef",
+          "level": "Raid5",
+          "places": 4,
+          "place": 1,
+          "role": "Active",
+          "chunk": 65536,
+          "events": 10
+        }
+      ]
+    }
+  ],
+  "files": [
+    {
+      "name": "Documents/long.txt",
+      "size": 4328890,
+      "sha256": "6d15e69fe02273f64381d0f179ffea5eddb8b8dff8ff086f455e9dcee797a944"
+    },
+    {
+      "name": "Documents/numbers.txt",
+      "size": 2688895,
+      "sha256": "88d1bf216a4a23b8ef0ad575bf91511a3929458e2babeed31ff8a89f7c5dbac3"
+    },
+    {
+      "name": "Photos/random.bin",
+      "size": 262144,
+      "sha256": "613acdfb4aaa00427211f87bdf667be9f88907ffbec62ecc0b4fa05684af1e98"
+    },
+    {
+      "name": "hello.txt",
+      "size": 21,
+      "sha256": "c74d792d4d2bcf68c56d3aefe095b51123630d4cc3889a744a7b16e12b6e9df8"
+    }
+  ],
+  "reports": {
+    "mdadm --detail --export": "MD_LEVEL=raid5\nMD_DEVICES=4\nMD_CONTAINER=/dev/md/container\nMD_MEMBER=0\nMD_UUID=57650a45:e18015d7:4302cde4:7c91d4c8\nMD_DEVNAME=data\nMD_RESHAPE_ACTIVE=False\nMD_DEVICE_dev_loop2_ROLE=3\nMD_DEVICE_dev_loop2_DEV=/dev/loop2\nMD_DEVICE_dev_loop0_ROLE=2\nMD_DEVICE_dev_loop0_DEV=/dev/loop0\nMD_DEVICE_dev_loop3_ROLE=1\nMD_DEVICE_dev_loop3_DEV=/dev/loop3\nMD_DEVICE_dev_loop1_ROLE=0\nMD_DEVICE_dev_loop1_DEV=/dev/loop1\n",
+    "mdadm --examine 0": "/dev/loop0:\n          Magic : de11de11\n        Version : 01.02.00\nController GUID : 4C696E75:782D4D44:20202072:756E6E65:72766D65:65326865\n                  (Linux-MD   runnervmee2he)\n Container GUID : 4C696E75:782D4D44:DEADBEEF:00000000:58570E76:026C58E5\n                  (Linux-MD 12/18/26 22:32:22)\n            Seq : 0000000a\n  Redundant hdr : yes\n  Virtual Disks : 1\n\n      VD GUID[0] : 4C696E75:782D4D44:DEADBEEF:00000000:58570E76:C58759AD\n                  (Linux-MD 12/18/26 22:32:22)\n         unit[0] : 126\n        state[0] : Optimal, Consistent\n   init state[0] : Fully Initialised\n       access[0] : Read/Write\n         Name[0] : data\n Raid Devices[0] : 4 (1@0K 3@0K 0@0K 2@0K)\n   Chunk Size[0] : 128 sectors\n   Raid Level[0] : RAID5\n  Device Size[0] : 32768\n   Array Size[0] : 98304\n\n Physical Disks : 1023\n      Number    RefNo      Size       Device      Type/State\n         0    c31cffe5     32768K /dev/loop0      active/Online\n         1    d068f8ec     32768K                 active/Online\n         2    5a392438     32768K                 active/Online\n         3    5b8975ef     32768K                 active/Online\n",
+    "mdadm --examine 1": "/dev/loop1:\n          Magic : de11de11\n        Version : 01.02.00\nController GUID : 4C696E75:782D4D44:20202072:756E6E65:72766D65:65326865\n                  (Linux-MD   runnervmee2he)\n Container GUID : 4C696E75:782D4D44:DEADBEEF:00000000:58570E76:026C58E5\n                  (Linux-MD 12/18/26 22:32:22)\n            Seq : 0000000a\n  Redundant hdr : yes\n  Virtual Disks : 1\n\n      VD GUID[0] : 4C696E75:782D4D44:DEADBEEF:00000000:58570E76:C58759AD\n                  (Linux-MD 12/18/26 22:32:22)\n         unit[0] : 126\n        state[0] : Optimal, Consistent\n   init state[0] : Fully Initialised\n       access[0] : Read/Write\n         Name[0] : data\n Raid Devices[0] : 4 (1@0K 3@0K 0@0K 2@0K)\n   Chunk Size[0] : 128 sectors\n   Raid Level[0] : RAID5\n  Device Size[0] : 32768\n   Array Size[0] : 98304\n\n Physical Disks : 1023\n      Number    RefNo      Size       Device      Type/State\n         0    c31cffe5     32768K                 active/Online\n         1    d068f8ec     32768K /dev/loop1      active/Online\n         2    5a392438     32768K                 active/Online\n         3    5b8975ef     32768K                 active/Online\n",
+    "mdadm --examine 2": "/dev/loop2:\n          Magic : de11de11\n        Version : 01.02.00\nController GUID : 4C696E75:782D4D44:20202072:756E6E65:72766D65:65326865\n                  (Linux-MD   runnervmee2he)\n Container GUID : 4C696E75:782D4D44:DEADBEEF:00000000:58570E76:026C58E5\n                  (Linux-MD 12/18/26 22:32:22)\n            Seq : 0000000a\n  Redundant hdr : yes\n  Virtual Disks : 1\n\n      VD GUID[0] : 4C696E75:782D4D44:DEADBEEF:00000000:58570E76:C58759AD\n                  (Linux-MD 12/18/26 22:32:22)\n         unit[0] : 126\n        state[0] : Optimal, Consistent\n   init state[0] : Fully Initialised\n       access[0] : Read/Write\n         Name[0] : data\n Raid Devices[0] : 4 (1@0K 3@0K 0@0K 2@0K)\n   Chunk Size[0] : 128 sectors\n   Raid Level[0] : RAID5\n  Device Size[0] : 32768\n   Array Size[0] : 98304\n\n Physical Disks : 1023\n      Number    RefNo      Size       Device      Type/State\n         0    c31cffe5     32768K                 active/Online\n         1    d068f8ec     32768K                 active/Online\n         2    5a392438     32768K /dev/loop2      active/Online\n         3    5b8975ef     32768K                 active/Online\n",
+    "mdadm --examine 3": "/dev/loop3:\n          Magic : de11de11\n        Version : 01.02.00\nController GUID : 4C696E75:782D4D44:20202072:756E6E65:72766D65:65326865\n                  (Linux-MD   runnervmee2he)\n Container GUID : 4C696E75:782D4D44:DEADBEEF:00000000:58570E76:026C58E5\n                  (Linux-MD 12/18/26 22:32:22)\n            Seq : 0000000a\n  Redundant hdr : yes\n  Virtual Disks : 1\n\n      VD GUID[0] : 4C696E75:782D4D44:DEADBEEF:00000000:58570E76:C58759AD\n                  (Linux-MD 12/18/26 22:32:22)\n         unit[0] : 126\n        state[0] : Optimal, Consistent\n   init state[0] : Fully Initialised\n       access[0] : Read/Write\n         Name[0] : data\n Raid Devices[0] : 4 (1@0K 3@0K 0@0K 2@0K)\n   Chunk Size[0] : 128 sectors\n   Raid Level[0] : RAID5\n  Device Size[0] : 32768\n   Array Size[0] : 98304\n\n Physical Disks : 1023\n      Number    RefNo      Size       Device      Type/State\n         0    c31cffe5     32768K                 active/Online\n         1    d068f8ec     32768K                 active/Online\n         2    5a392438     32768K                 active/Online\n         3    5b8975ef     32768K /dev/loop3      active/Online\n"
+  }
+}

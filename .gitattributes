@@ -4,6 +4,8 @@
 Dockerfile text eol=lf
 *.sh text eol=lf
 
+*.br binary
+*.gz binary
 *.png binary
 *.ico binary
 *.icns binary

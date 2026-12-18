@@ -1,0 +1,153 @@
+{
+  "array": "nas",
+  "kernel": "7.0.0-1024-azure",
+  "partitions": [
+    {
+      "start": 1048576,
+      "length": 10485760
+    },
+    {
+      "start": 11534336,
+      "length": 4194304
+    },
+    {
+      "start": 15728640,
+      "length": 50331648
+    }
+  ],
+  "members": [
+    {
+      "file": "0.img.br",
+      "serial": "",
+      "memberships": [
+        {
+          "kind": "LinuxRaid",
+          "format": "md 0.90",
+          "arrayId": "80b2a42a:eb732884:335e0275:9f5a7003",
+          "level": "Raid1",
+          "places": 3,
+          "place": 0,
+          "role": "Active",
+          "events": 1,
+          "dataStart": 1048576
+        },
+        {
+          "kind": "LinuxRaid",
+          "format": "md 1.2",
+          "arrayId": "b49a03a9:ad025de3:ae9f79c9:d6542e7f",
+          "name": "fixture:volume1",
+          "memberId": "0547fcb2:7ced0b47:802338a9:67d6d698",
+          "level": "Raid5",
+          "layout": 2,
+          "places": 3,
+          "place": 0,
+          "role": "Active",
+          "chunk": 65536,
+          "events": 4,
+          "dataStart": 16777216
+        }
+      ]
+    },
+    {
+      "file": "1.img.br",
+      "serial": "",
+      "memberships": [
+        {
+          "kind": "LinuxRaid",
+          "format": "md 0.90",
+          "arrayId": "80b2a42a:eb732884:335e0275:9f5a7003",
+          "level": "Raid1",
+          "places": 3,
+          "place": 1,
+          "role": "Active",
+          "events": 1,
+          "dataStart": 1048576
+        },
+        {
+          "kind": "LinuxRaid",
+          "format": "md 1.2",
+          "arrayId": "b49a03a9:ad025de3:ae9f79c9:d6542e7f",
+          "name": "fixture:volume1",
+          "memberId": "782faf9c:e0550e05:dc606f7c:cca187ff",
+          "level": "Raid5",
+          "layout": 2,
+          "places": 3,
+          "place": 1,
+          "role": "Active",
+          "chunk": 65536,
+          "events": 4,
+          "dataStart": 16777216
+        }
+      ]
+    },
+    {
+      "file": "2.img.br",
+      "serial": "",
+      "memberships": [
+        {
+          "kind": "LinuxRaid",
+          "format": "md 0.90",
+          "arrayId": "80b2a42a:eb732884:335e0275:9f5a7003",
+          "level": "Raid1",
+          "places": 3,
+          "place": 2,
+          "role": "Active",
+          "events": 1,
+          "dataStart": 1048576
+        },
+        {
+          "kind": "LinuxRaid",
+          "format": "md 1.2",
+          "arrayId": "b49a03a9:ad025de3:ae9f79c9:d6542e7f",
+          "name": "fixture:volume1",
+          "memberId": "03635af3:86646534:e377eb3b:31c2533c",
+          "level": "Raid5",
+          "layout": 2,
+          "places": 3,
+          "place": 2,
+          "role": "Active",
+          "chunk": 65536,
+          "events": 4,
+          "dataStart": 16777216
+        }
+      ]
+    }
+  ],
+  "files": [
+    {
+      "name": "Documents/long.txt",
+      "size": 4328890,
+      "sha256": "6d15e69fe02273f64381d0f179ffea5eddb8b8dff8ff086f455e9dcee797a944"
+    },
+    {
+      "name": "Documents/numbers.txt",
+      "size": 2688895,
+      "sha256": "88d1bf216a4a23b8ef0ad575bf91511a3929458e2babeed31ff8a89f7c5dbac3"
+    },
+    {
+      "name": "Photos/random.bin",
+      "size": 262144,
+      "sha256": "df5bf1ea1d3b95229a67a067477debd73e4e444f61bf5a7472693d5f8a3a6d79"
+    },
+    {
+      "name": "hello.txt",
+      "size": 15,
+      "sha256": "9d5b5c63768cf40cc54891e1f00cdba8d93081762e0fb49fc0369a5db2465153"
+    }
+  ],
+  "reports": {
+    "vgs": "  AKRjBF-pTv0-778K-Aqin-0o3D-V0ny-ANndaG fixture_vg   2 /dev/md126 70XU6G-nqLQ-5eG8-y7lX-0lD6-MhzE-SbZSIp\n",
+    "mdadm --examine 0 system": "/dev/loop0p1:\n          Magic : a92b4efc\n        Version : 0.90.00\n           UUID : 80b2a42a:eb732884:335e0275:9f5a7003 (local to host runnervmee2he)\n  Creation Time : Fri Dec 18 22:32:36 2026\n     Raid Level : raid1\n  Used Dev Size : 10176 (9.94 MiB 10.42 MB)\n     Array Size : 10176 (9.94 MiB 10.42 MB)\n   Raid Devices : 3\n  Total Devices : 3\nPreferred Minor : 127\n\n    Update Time : Fri Dec 18 22:32:36 2026\n          State : clean\n Active Devices : 3\nWorking Devices : 3\n Failed Devices : 0\n  Spare Devices : 0\n       Checksum : be55241d - correct\n         Events : 1\n\n\n      Number   Major   Minor   RaidDevice State\nthis     0     259        5        0      active sync   /dev/loop0p1\n\n   0     0     259        5        0      active sync   /dev/loop0p1\n   1     1     259        8        1      active sync   /dev/loop1p1\n   2     2     259       11        2      active sync   /dev/loop2p1\n",
+    "mdadm --examine --export 0 system": "MD_LEVEL=raid1\nMD_DEVICES=3\nMD_UUID=80b2a42a:eb732884:335e0275:9f5a7003\nMD_UPDATE_TIME=1797633156\nMD_EVENTS=1\n",
+    "mdadm --examine 0 data": "/dev/loop0p3:\n          Magic : a92b4efc\n        Version : 1.2\n    Feature Map : 0x0\n     Array UUID : b49a03a9:ad025de3:ae9f79c9:d6542e7f\n           Name : fixture:volume1\n  Creation Time : Fri Dec 18 22:32:36 2026\n     Raid Level : raid5\n   Raid Devices : 3\n\n Avail Dev Size : 96256 sectors (47.00 MiB 49.28 MB)\n     Array Size : 96256 KiB (94.00 MiB 98.57 MB)\n    Data Offset : 2048 sectors\n   Super Offset : 8 sectors\n   Unused Space : before=1968 sectors, after=0 sectors\n          State : clean\n    Device UUID : 0547fcb2:7ced0b47:802338a9:67d6d698\n\n    Update Time : Fri Dec 18 22:32:37 2026\n  Bad Block Log : 512 entries available at offset 16 sectors\n       Checksum : b51d2441 - correct\n         Events : 4\n\n         Layout : left-symmetric\n     Chunk Size : 64K\n\n   Device Role : Active device 0\n   Array State : AAA ('A' == active, '.' == missing, 'R' == replacing)\n",
+    "mdadm --examine --export 0 data": "MD_LEVEL=raid5\nMD_DEVICES=3\nMD_NAME=fixture:volume1\nMD_ARRAY_SIZE=98.57MB\nMD_UUID=b49a03a9:ad025de3:ae9f79c9:d6542e7f\nMD_UPDATE_TIME=1797633157\nMD_DEV_UUID=0547fcb2:7ced0b47:802338a9:67d6d698\nMD_EVENTS=4\n",
+    "mdadm --examine 1 system": "/dev/loop1p1:\n          Magic : a92b4efc\n        Version : 0.90.00\n           UUID : 80b2a42a:eb732884:335e0275:9f5a7003 (local to host runnervmee2he)\n  Creation Time : Fri Dec 18 22:32:36 2026\n     Raid Level : raid1\n  Used Dev Size : 10176 (9.94 MiB 10.42 MB)\n     Array Size : 10176 (9.94 MiB 10.42 MB)\n   Raid Devices : 3\n  Total Devices : 3\nPreferred Minor : 127\n\n    Update Time : Fri Dec 18 22:32:36 2026\n          State : clean\n Active Devices : 3\nWorking Devices : 3\n Failed Devices : 0\n  Spare Devices : 0\n       Checksum : be552422 - correct\n         Events : 1\n\n\n      Number   Major   Minor   RaidDevice State\nthis     1     259        8        1      active sync   /dev/loop1p1\n\n   0     0     259        5        0      active sync   /dev/loop0p1\n   1     1     259        8        1      active sync   /dev/loop1p1\n   2     2     259       11        2      active sync   /dev/loop2p1\n",
+    "mdadm --examine --export 1 system": "MD_LEVEL=raid1\nMD_DEVICES=3\nMD_UUID=80b2a42a:eb732884:335e0275:9f5a7003\nMD_UPDATE_TIME=1797633156\nMD_EVENTS=1\n",
+    "mdadm --examine 1 data": "/dev/loop1p3:\n          Magic : a92b4efc\n        Version : 1.2\n    Feature Map : 0x0\n     Array UUID : b49a03a9:ad025de3:ae9f79c9:d6542e7f\n           Name : fixture:volume1\n  Creation Time : Fri Dec 18 22:32:36 2026\n     Raid Level : raid5\n   Raid Devices : 3\n\n Avail Dev Size : 96256 sectors (47.00 MiB 49.28 MB)\n     Array Size : 96256 KiB (94.00 MiB 98.57 MB)\n    Data Offset : 2048 sectors\n   Super Offset : 8 sectors\n   Unused Space : before=1968 sectors, after=0 sectors\n          State : clean\n    Device UUID : 782faf9c:e0550e05:dc606f7c:cca187ff\n\n    Update Time : Fri Dec 18 22:32:37 2026\n  Bad Block Log : 512 entries available at offset 16 sectors\n       Checksum : 96ba7dda - correct\n         Events : 4\n\n         Layout : left-symmetric\n     Chunk Size : 64K\n\n   Device Role : Active device 1\n   Array State : AAA ('A' == active, '.' == missing, 'R' == replacing)\n",
+    "mdadm --examine --export 1 data": "MD_LEVEL=raid5\nMD_DEVICES=3\nMD_NAME=fixture:volume1\nMD_ARRAY_SIZE=98.57MB\nMD_UUID=b49a03a9:ad025de3:ae9f79c9:d6542e7f\nMD_UPDATE_TIME=1797633157\nMD_DEV_UUID=782faf9c:e0550e05:dc606f7c:cca187ff\nMD_EVENTS=4\n",
+    "mdadm --examine 2 system": "/dev/loop2p1:\n          Magic : a92b4efc\n        Version : 0.90.00\n           UUID : 80b2a42a:eb732884:335e0275:9f5a7003 (local to host runnervmee2he)\n  Creation Time : Fri Dec 18 22:32:36 2026\n     Raid Level : raid1\n  Used Dev Size : 10176 (9.94 MiB 10.42 MB)\n     Array Size : 10176 (9.94 MiB 10.42 MB)\n   Raid Devices : 3\n  Total Devices : 3\nPreferred Minor : 127\n\n    Update Time : Fri Dec 18 22:32:36 2026\n          State : clean\n Active Devices : 3\nWorking Devices : 3\n Failed Devices : 0\n  Spare Devices : 0\n       Checksum : be552427 - correct\n         Events : 1\n\n\n      Number   Major   Minor   RaidDevice State\nthis     2     259       11        2      active sync   /dev/loop2p1\n\n   0     0     259        5        0      active sync   /dev/loop0p1\n   1     1     259        8        1      active sync   /dev/loop1p1\n   2     2     259       11        2      active sync   /dev/loop2p1\n",
+    "mdadm --examine --export 2 system": "MD_LEVEL=raid1\nMD_DEVICES=3\nMD_UUID=80b2a42a:eb732884:335e0275:9f5a7003\nMD_UPDATE_TIME=1797633156\nMD_EVENTS=1\n",
+    "mdadm --examine 2 data": "/dev/loop2p3:\n          Magic : a92b4efc\n        Version : 1.2\n    Feature Map : 0x0\n     Array UUID : b49a03a9:ad025de3:ae9f79c9:d6542e7f\n           Name : fixture:volume1\n  Creation Time : Fri Dec 18 22:32:36 2026\n     Raid Level : raid5\n   Raid Devices : 3\n\n Avail Dev Size : 96256 sectors (47.00 MiB 49.28 MB)\n     Array Size : 96256 KiB (94.00 MiB 98.57 MB)\n    Data Offset : 2048 sectors\n   Super Offset : 8 sectors\n   Unused Space : before=1968 sectors, after=0 sectors\n          State : clean\n    Device UUID : 03635af3:86646534:e377eb3b:31c2533c\n\n    Update Time : Fri Dec 18 22:32:37 2026\n  Bad Block Log : 512 entries available at offset 16 sectors\n       Checksum : 1904f778 - correct\n         Events : 4\n\n         Layout : left-symmetric\n     Chunk Size : 64K\n\n   Device Role : Active device 2\n   Array State : AAA ('A' == active, '.' == missing, 'R' == replacing)\n",
+    "mdadm --examine --export 2 data": "MD_LEVEL=raid5\nMD_DEVICES=3\nMD_NAME=fixture:volume1\nMD_ARRAY_SIZE=98.57MB\nMD_UUID=b49a03a9:ad025de3:ae9f79c9:d6542e7f\nMD_UPDATE_TIME=1797633157\nMD_DEV_UUID=03635af3:86646534:e377eb3b:31c2533c\nMD_EVENTS=4\n"
+  }
+}

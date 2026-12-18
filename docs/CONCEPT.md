@@ -89,7 +89,7 @@ Platte, 0,13 s Rechenzeit.
 viele Stellen, überspringt leere und gleichförmige Bereiche und vergleicht ab Partitionsbeginn. Wie gut das trägt, zeigen erst echte Platten.
 
 **Nacheinander anstecken:** Die Stichproben liegen bei jeder Platte an denselben Stellen. Gespeichert werden nicht die Daten, sondern ein Prüfwert je Stelle, der
-sich mit der Parität genauso verrechnen lässt (zusammen etwa 100 KB je Platte). Deshalb rechnet die App auch mit Platten, die gerade nicht angeschlossen sind,
+sich mit der Parität genauso verrechnen lässt (zusammen etwa 140 KB je Platte). Deshalb rechnet die App auch mit Platten, die gerade nicht angeschlossen sind,
 und aus dem Gemerkten lassen sich keine Dateien zurückgewinnen.
 
 **Was beim Bauen dazukam:**
@@ -98,7 +98,12 @@ und aus dem Gemerkten lassen sich keine Dateien zurückgewinnen.
 - Gleiche Anfänge (zwei PCs aus demselben Image) gelten nicht als Spiegel.
 - Bei Unraid mit ungerader Zahl gleich großer Datenplatten ist die Paritätsplatte nicht erkennbar: Ihr Anfang sieht aus wie ein weiteres Dateisystem. Die App
   sagt dann nur „Unraid“.
+- Geklonte Verbünde mit denselben Dateien an denselben Stellen werden nicht vermischt: Stellen, an denen eine Platte einer fremden gleicht, zählen nicht mit.
 - Den Platz im Verbund kennt die App ohne Metadaten noch nicht; das kommt mit Etappe 3.
+
+**Geprüft an echten Verbünden (18.12.2026):** Auf einem Linux-Rechner von GitHub mit mdadm, LVM, ZFS und Btrfs gebaut, alle Platten auf einem Haufen. Mit
+Metadaten sitzt jede Platte im richtigen Verbund, auch die veraltete und die eines nachgebauten NAS. Ohne Metadaten findet die App RAID 1, 5 und 6 richtig und
+vermischt nie zwei Verbünde.
 
 ### 3.3 Spuren der Dateisysteme (für RAID 0 und lückenhafte Verbünde)
 

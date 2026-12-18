@@ -702,9 +702,9 @@ public sealed class MetadataTests
         }
     }
 
-    private static byte[] Unpack(string file)
+    internal static byte[] Unpack(string file)
     {
-        using var packed = new GZipStream(File.OpenRead(file), CompressionMode.Decompress);
+        using Stream packed = file.EndsWith(".br", StringComparison.Ordinal) ? new BrotliStream(File.OpenRead(file), CompressionMode.Decompress) : new GZipStream(File.OpenRead(file), CompressionMode.Decompress);
         using var raw = new MemoryStream();
         packed.CopyTo(raw);
         return raw.ToArray();

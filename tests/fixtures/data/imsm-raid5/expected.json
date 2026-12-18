@@ -1,0 +1,112 @@
+{
+  "array": "imsm-raid5",
+  "kernel": "7.0.0-1024-azure",
+  "partitions": [],
+  "members": [
+    {
+      "file": "0.img.br",
+      "serial": "/dev/loop0",
+      "memberships": [
+        {
+          "kind": "IntelRst",
+          "arrayId": "10aa3e86:9479c9b0:def127ac:2141c708",
+          "name": "Volume1",
+          "memberId": "/dev/loop0",
+          "level": "Raid5",
+          "places": 4,
+          "place": 0,
+          "role": "Active",
+          "chunk": 65536,
+          "events": 21,
+          "dataStart": 0
+        }
+      ]
+    },
+    {
+      "file": "1.img.br",
+      "serial": "/dev/loop1",
+      "memberships": [
+        {
+          "kind": "IntelRst",
+          "arrayId": "10aa3e86:9479c9b0:def127ac:2141c708",
+          "name": "Volume1",
+          "memberId": "/dev/loop1",
+          "level": "Raid5",
+          "places": 4,
+          "place": 2,
+          "role": "Active",
+          "chunk": 65536,
+          "events": 21,
+          "dataStart": 0
+        }
+      ]
+    },
+    {
+      "file": "2.img.br",
+      "serial": "/dev/loop2",
+      "memberships": [
+        {
+          "kind": "IntelRst",
+          "arrayId": "10aa3e86:9479c9b0:def127ac:2141c708",
+          "name": "Volume1",
+          "memberId": "/dev/loop2",
+          "level": "Raid5",
+          "places": 4,
+          "place": 3,
+          "role": "Active",
+          "chunk": 65536,
+          "events": 21,
+          "dataStart": 0
+        }
+      ]
+    },
+    {
+      "file": "3.img.br",
+      "serial": "/dev/loop3",
+      "memberships": [
+        {
+          "kind": "IntelRst",
+          "arrayId": "10aa3e86:9479c9b0:def127ac:2141c708",
+          "name": "Volume1",
+          "memberId": "/dev/loop3",
+          "level": "Raid5",
+          "places": 4,
+          "place": 1,
+          "role": "Active",
+          "chunk": 65536,
+          "events": 21,
+          "dataStart": 0
+        }
+      ]
+    }
+  ],
+  "files": [
+    {
+      "name": "Documents/long.txt",
+      "size": 4328890,
+      "sha256": "6d15e69fe02273f64381d0f179ffea5eddb8b8dff8ff086f455e9dcee797a944"
+    },
+    {
+      "name": "Documents/numbers.txt",
+      "size": 2688895,
+      "sha256": "88d1bf216a4a23b8ef0ad575bf91511a3929458e2babeed31ff8a89f7c5dbac3"
+    },
+    {
+      "name": "Photos/random.bin",
+      "size": 262144,
+      "sha256": "3439f336ade5171f5ced8c4e2017f5a8e9db93e1b87e7ce0ee113446e09dad93"
+    },
+    {
+      "name": "hello.txt",
+      "size": 22,
+      "sha256": "3accd8a8be0b49daae986ecdc414d5f97162d7762809dfc82af8e89bf472f9fe"
+    }
+  ],
+  "reports": {
+    "mdadm --detail --export": "MD_LEVEL=raid5\nMD_DEVICES=4\nMD_CONTAINER=/dev/md/container\nMD_MEMBER=0\nMD_UUID=10aa3e86:9479c9b0:def127ac:2141c708\nMD_DEVNAME=Volume1\nMD_RESHAPE_ACTIVE=False\nMD_DEVICE_dev_loop2_ROLE=3\nMD_DEVICE_dev_loop2_DEV=/dev/loop2\nMD_DEVICE_dev_loop0_ROLE=0\nMD_DEVICE_dev_loop0_DEV=/dev/loop0\nMD_DEVICE_dev_loop3_ROLE=1\nMD_DEVICE_dev_loop3_DEV=/dev/loop3\nMD_DEVICE_dev_loop1_ROLE=2\nMD_DEVICE_dev_loop1_DEV=/dev/loop1\n",
+    "mdadm --examine 0": "/dev/loop0:\n          Magic : Intel Raid ISM Cfg Sig.\n        Version : 1.3.00\n    Orig Family : 0321491c\n         Family : 0321491c\n     Generation : 00000015\n  Creation Time : Fri Dec 18 22:32:27 2026\n     Attributes : 80000010 (supported)\n           UUID : 2d71aca0:0305b5e7:bc06ed1c:f071dd0d\n       Checksum : f9f6e301 correct\n    MPB Sectors : 2\n          Disks : 4\n   RAID Devices : 1\n\n  Disk00 Serial : /dev/loop0\n          State : active\n             Id : 00000000\n    Usable Size : 120670 (58.92 MiB 61.78 MB)\n\n[Volume1]:\n       Subarray : 0\n           UUID : 10aa3e86:9479c9b0:def127ac:2141c708\n     RAID Level : 5\n        Members : 4\n          Slots : [UUUU]\n    Failed disk : none\n      This Slot : 0\n    Sector Size : 512\n     Array Size : 356352 (174.00 MiB 182.45 MB)\n   Per Dev Size : 120832 (59.00 MiB 61.87 MB)\n  Sector Offset : 0\n    Num Stripes : 928\n     Chunk Size : 64 KiB\n       Reserved : 0\n  Migrate State : idle\n      Map State : normal\n    Dirty State : clean\n     RWH Policy : off\n      Volume ID : 1\n\n  Disk01 Serial : /dev/loop3\n          State : active\n             Id : 00000000\n    Usable Size : 120670 (58.92 MiB 61.78 MB)\n\n  Disk02 Serial : /dev/loop1\n          State : active\n             Id : 00000000\n    Usable Size : 120670 (58.92 MiB 61.78 MB)\n\n  Disk03 Serial : /dev/loop2\n          State : active\n             Id : 00000000\n    Usable Size : 120670 (58.92 MiB 61.78 MB)\n",
+    "mdadm --examine 1": "/dev/loop1:\n          Magic : Intel Raid ISM Cfg Sig.\n        Version : 1.3.00\n    Orig Family : 0321491c\n         Family : 0321491c\n     Generation : 00000015\n  Creation Time : Fri Dec 18 22:32:27 2026\n     Attributes : 80000010 (supported)\n           UUID : 2d71aca0:0305b5e7:bc06ed1c:f071dd0d\n       Checksum : f9f6e301 correct\n    MPB Sectors : 2\n          Disks : 4\n   RAID Devices : 1\n\n  Disk02 Serial : /dev/loop1\n          State : active\n             Id : 00000000\n    Usable Size : 120670 (58.92 MiB 61.78 MB)\n\n[Volume1]:\n       Subarray : 0\n           UUID : 10aa3e86:9479c9b0:def127ac:2141c708\n     RAID Level : 5\n        Members : 4\n          Slots : [UUUU]\n    Failed disk : none\n      This Slot : 2\n    Sector Size : 512\n     Array Size : 356352 (174.00 MiB 182.45 MB)\n   Per Dev Size : 120832 (59.00 MiB 61.87 MB)\n  Sector Offset : 0\n    Num Stripes : 928\n     Chunk Size : 64 KiB\n       Reserved : 0\n  Migrate State : idle\n      Map State : normal\n    Dirty State : clean\n     RWH Policy : off\n      Volume ID : 1\n\n  Disk00 Serial : /dev/loop0\n          State : active\n             Id : 00000000\n    Usable Size : 120670 (58.92 MiB 61.78 MB)\n\n  Disk01 Serial : /dev/loop3\n          State : active\n             Id : 00000000\n    Usable Size : 120670 (58.92 MiB 61.78 MB)\n\n  Disk03 Serial : /dev/loop2\n          State : active\n             Id : 00000000\n    Usable Size : 120670 (58.92 MiB 61.78 MB)\n",
+    "mdadm --examine 2": "/dev/loop2:\n          Magic : Intel Raid ISM Cfg Sig.\n        Version : 1.3.00\n    Orig Family : 0321491c\n         Family : 0321491c\n     Generation : 00000015\n  Creation Time : Fri Dec 18 22:32:27 2026\n     Attributes : 80000010 (supported)\n           UUID : 2d71aca0:0305b5e7:bc06ed1c:f071dd0d\n       Checksum : f9f6e301 correct\n    MPB Sectors : 2\n          Disks : 4\n   RAID Devices : 1\n\n  Disk03 Serial : /dev/loop2\n          State : active\n             Id : 00000000\n    Usable Size : 120670 (58.92 MiB 61.78 MB)\n\n[Volume1]:\n       Subarray : 0\n           UUID : 10aa3e86:9479c9b0:def127ac:2141c708\n     RAID Level : 5\n        Members : 4\n          Slots : [UUUU]\n    Failed disk : none\n      This Slot : 3\n    Sector Size : 512\n     Array Size : 356352 (174.00 MiB 182.45 MB)\n   Per Dev Size : 120832 (59.00 MiB 61.87 MB)\n  Sector Offset : 0\n    Num Stripes : 928\n     Chunk Size : 64 KiB\n       Reserved : 0\n  Migrate State : idle\n      Map State : normal\n    Dirty State : clean\n     RWH Policy : off\n      Volume ID : 1\n\n  Disk00 Serial : /dev/loop0\n          State : active\n             Id : 00000000\n    Usable Size : 120670 (58.92 MiB 61.78 MB)\n\n  Disk01 Serial : /dev/loop3\n          State : active\n             Id : 00000000\n    Usable Size : 120670 (58.92 MiB 61.78 MB)\n\n  Disk02 Serial : /dev/loop1\n          State : active\n             Id : 00000000\n    Usable Size : 120670 (58.92 MiB 61.78 MB)\n",
+    "mdadm --examine 3": "/dev/loop3:\n          Magic : Intel Raid ISM Cfg Sig.\n        Version : 1.3.00\n    Orig Family : 0321491c\n         Family : 0321491c\n     Generation : 00000015\n  Creation Time : Fri Dec 18 22:32:27 2026\n     Attributes : 80000010 (supported)\n           UUID : 2d71aca0:0305b5e7:bc06ed1c:f071dd0d\n       Checksum : f9f6e301 correct\n    MPB Sectors : 2\n          Disks : 4\n   RAID Devices : 1\n\n  Disk01 Serial : /dev/loop3\n          State : active\n             Id : 00000000\n    Usable Size : 120670 (58.92 MiB 61.78 MB)\n\n[Volume1]:\n       Subarray : 0\n           UUID : 10aa3e86:9479c9b0:def127ac:2141c708\n     RAID Level : 5\n        Members : 4\n          Slots : [UUUU]\n    Failed disk : none\n      This Slot : 1\n    Sector Size : 512\n     Array Size : 356352 (174.00 MiB 182.45 MB)\n   Per Dev Size : 120832 (59.00 MiB 61.87 MB)\n  Sector Offset : 0\n    Num Stripes : 928\n     Chunk Size : 64 KiB\n       Reserved : 0\n  Migrate State : idle\n      Map State : normal\n    Dirty State : clean\n     RWH Policy : off\n      Volume ID : 1\n\n  Disk00 Serial : /dev/loop0\n          State : active\n             Id : 00000000\n    Usable Size : 120670 (58.92 MiB 61.78 MB)\n\n  Disk02 Serial : /dev/loop1\n          State : active\n             Id : 00000000\n    Usable Size : 120670 (58.92 MiB 61.78 MB)\n\n  Disk03 Serial : /dev/loop2\n          State : active\n             Id : 00000000\n    Usable Size : 120670 (58.92 MiB 61.78 MB)\n"
+  }
+}

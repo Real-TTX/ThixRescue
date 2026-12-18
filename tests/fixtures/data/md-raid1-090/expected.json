@@ -1,0 +1,70 @@
+{
+  "array": "md-raid1-090",
+  "kernel": "7.0.0-1024-azure",
+  "partitions": [],
+  "members": [
+    {
+      "file": "0.img.br",
+      "serial": "",
+      "memberships": [
+        {
+          "kind": "LinuxRaid",
+          "format": "md 0.90",
+          "arrayId": "b46c6168:ca456099:335e0275:9f5a7003",
+          "level": "Raid1",
+          "places": 2,
+          "place": 0,
+          "role": "Active",
+          "events": 3,
+          "dataStart": 0
+        }
+      ]
+    },
+    {
+      "file": "1.img.br",
+      "serial": "",
+      "memberships": [
+        {
+          "kind": "LinuxRaid",
+          "format": "md 0.90",
+          "arrayId": "b46c6168:ca456099:335e0275:9f5a7003",
+          "level": "Raid1",
+          "places": 2,
+          "place": 1,
+          "role": "Active",
+          "events": 3,
+          "dataStart": 0
+        }
+      ]
+    }
+  ],
+  "files": [
+    {
+      "name": "Documents/long.txt",
+      "size": 4328890,
+      "sha256": "6d15e69fe02273f64381d0f179ffea5eddb8b8dff8ff086f455e9dcee797a944"
+    },
+    {
+      "name": "Documents/numbers.txt",
+      "size": 2688895,
+      "sha256": "88d1bf216a4a23b8ef0ad575bf91511a3929458e2babeed31ff8a89f7c5dbac3"
+    },
+    {
+      "name": "Photos/random.bin",
+      "size": 262144,
+      "sha256": "bd88f847cf1a985886be14136d901745847ea7ae2ab17010fee0c0a3efcdaeec"
+    },
+    {
+      "name": "hello.txt",
+      "size": 24,
+      "sha256": "dac6f1437182317e1dcc1064de368d8de38d95bf58c4b371e80c1361f92f604d"
+    }
+  ],
+  "reports": {
+    "mdadm --detail --export": "MD_LEVEL=raid1\nMD_DEVICES=2\nMD_METADATA=0.90\nMD_UUID=b46c6168:ca456099:335e0275:9f5a7003\nMD_DEVNAME=fixture\nMD_RESHAPE_ACTIVE=False\nMD_DEVICE_dev_loop0_ROLE=0\nMD_DEVICE_dev_loop0_DEV=/dev/loop0\nMD_DEVICE_dev_loop1_ROLE=1\nMD_DEVICE_dev_loop1_DEV=/dev/loop1\n",
+    "mdadm --examine 0": "/dev/loop0:\n          Magic : a92b4efc\n        Version : 0.90.00\n           UUID : b46c6168:ca456099:335e0275:9f5a7003 (local to host runnervmee2he)\n  Creation Time : Fri Dec 18 22:32:04 2026\n     Raid Level : raid1\n  Used Dev Size : 49088 (47.94 MiB 50.27 MB)\n     Array Size : 49088 (47.94 MiB 50.27 MB)\n   Raid Devices : 2\n  Total Devices : 2\nPreferred Minor : 127\n\n    Update Time : Fri Dec 18 22:32:10 2026\n          State : clean\n Active Devices : 2\nWorking Devices : 2\n Failed Devices : 0\n  Spare Devices : 0\n       Checksum : d0e1ad19 - correct\n         Events : 3\n\n\n      Number   Major   Minor   RaidDevice State\nthis     0       7        0        0      active sync   /dev/loop0\n\n   0     0       7        0        0      active sync   /dev/loop0\n   1     1       7        1        1      active sync   /dev/loop1\n",
+    "mdadm --examine --export 0": "MD_LEVEL=raid1\nMD_DEVICES=2\nMD_UUID=b46c6168:ca456099:335e0275:9f5a7003\nMD_UPDATE_TIME=1797633124\nMD_EVENTS=3\n",
+    "mdadm --examine 1": "/dev/loop1:\n          Magic : a92b4efc\n        Version : 0.90.00\n           UUID : b46c6168:ca456099:335e0275:9f5a7003 (local to host runnervmee2he)\n  Creation Time : Fri Dec 18 22:32:04 2026\n     Raid Level : raid1\n  Used Dev Size : 49088 (47.94 MiB 50.27 MB)\n     Array Size : 49088 (47.94 MiB 50.27 MB)\n   Raid Devices : 2\n  Total Devices : 2\nPreferred Minor : 127\n\n    Update Time : Fri Dec 18 22:32:10 2026\n          State : clean\n Active Devices : 2\nWorking Devices : 2\n Failed Devices : 0\n  Spare Devices : 0\n       Checksum : d0e1ad1c - correct\n         Events : 3\n\n\n      Number   Major   Minor   RaidDevice State\nthis     1       7        1        1      active sync   /dev/loop1\n\n   0     0       7        0        0      active sync   /dev/loop0\n   1     1       7        1        1      active sync   /dev/loop1\n",
+    "mdadm --examine --export 1": "MD_LEVEL=raid1\nMD_DEVICES=2\nMD_UUID=b46c6168:ca456099:335e0275:9f5a7003\nMD_UPDATE_TIME=1797633124\nMD_EVENTS=3\n"
+  }
+}

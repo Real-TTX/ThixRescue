@@ -49,13 +49,14 @@ Das ist die erste Ausbaustufe. Images sichern, RAIDs öffnen, gelöschte Partiti
 
 - **ThixRescue schreibt nie auf eine untersuchte Platte.** Der Teil mit Administratorrechten öffnet Platten ohne Schreibrecht und kann nur lesen.
 - Alles Auswerten läuft ohne Administratorrechte.
-- Gemerkt werden Metadaten und Prüfwerte von einigen Tausend Stichproben (etwa 100 KB je Platte). Dateien lassen sich daraus nicht zurückgewinnen. Alles
+- Gemerkt werden Metadaten und Prüfwerte von einigen Tausend Stichproben (etwa 140 KB je Platte). Dateien lassen sich daraus nicht zurückgewinnen. Alles
   bleibt auf deinem Computer.
 - Die Plattenkarte speichert ThixRescue nicht auf eine Platte, die zu einem gefundenen Verbund gehört.
 
 ## Grenzen
 
 - **Reihenfolge ohne Metadaten:** Ohne Metadaten erkennt ThixRescue, welche Platten zusammengehören, aber noch nicht den Platz im Verbund.
+- **RAID 10 ohne Metadaten** erscheint als einzelne Spiegelpaare, wenn kein Dateisystem Spuren hinterlassen hat.
 - **RAID 5 mit fehlender Platte** und ohne Metadaten ist nur erkennbar, wenn die fehlende Platte an vielen Stellen leer war.
 - **HP Smart Array** hat kein offen dokumentiertes Format; solche Platten erkennt ThixRescue nur über ihre Inhalte.
 - **USB-Docks** melden manchmal für jede Platte dieselbe oder gar keine Seriennummer. Dann unterscheidet ThixRescue sie am Inhalt. Zwei Spiegelplatten ohne
