@@ -42,7 +42,7 @@ to MatCloud yet (planned app id `rescue`).
 src/ThixRescue.Core     (no UI)
   Models/               Disks (DiskDevice = connected now, DiskBus, HealthReport + Judge), KnownDisk (an examined disk; PartitionTable, ContentInfo, Trace, ArrayMember, FoundArray,
                         Certainty, EvidenceKind), Membership (what RAID metadata says: MetadataKind, RaidLevel, ParityLayout, MemberRole), AppSettings
-  Recovery/             IBlockSource (BlockRange, MemorySource), DiskExaminer (one disk: about 30 MB read in ascending order), PartitionReader (GPT + its copy, MBR + logical drives,
+  Recovery/             IBlockSource (BlockRange, MemorySource), DiskExaminer (one disk: about 60 MB read), PartitionReader (GPT + its copy, MBR + logical drives,
                         both sector sizes), ContentReader (file systems; TraceCollector = UUIDs in XFS/Btrfs metadata blocks), Fingerprint, RelationFinder, ArrayFinder
   Recovery/Metadata/    MetadataScanner and one detector per format
   Reading/              ReaderProtocol (frames), ReaderHost ("--disk-reader <pipe>", elevated, read-only), ReaderClient, DiskAccess (file, in process, or the elevated reader –

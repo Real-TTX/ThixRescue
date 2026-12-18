@@ -115,7 +115,7 @@ public static class ExaminationService
                     var known = await Task.Factory.StartNew(() =>
                     {
                         var health = disk.ReadHealth();
-                        var examination = DiskExaminer.Examine(disk, new InlineProgress(fraction => Report(index, fraction)), token);
+                        var examination = DiskExaminer.Examine(disk, new InlineProgress(fraction => Report(index, fraction)), token, device.Serial);
                         return DiskService.Remember(device, health, examination);
                     }, token, TaskCreationOptions.LongRunning, TaskScheduler.Default);
                     lock (examined)

@@ -8,7 +8,7 @@ public sealed record Examination(PartitionTable Table, IReadOnlyList<ContentInfo
 
 /// <summary>
 /// Examines one disk: its partition table and file systems, the metadata of RAIDs, the end of the disk (the copy of a foreign partition table) and the samples
-/// for the fingerprint. Reads about 30 MB in ascending order, whatever the size of the disk.
+/// for the fingerprint. Reads about 60 MB, whatever the size of the disk.
 /// </summary>
 public static class DiskExaminer
 {
@@ -18,12 +18,13 @@ public static class DiskExaminer
     /// <summary>After so many defects the rest of the samples is left out: a dying disk is not worn out for a fingerprint.</summary>
     private const int MaximumDefects = 100;
 
-    public static Examination Examine(IBlockSource disk, IProgress<double>? progress, CancellationToken cancellationToken)
+    /// <param name="serial">The serial number of the disk: the metadata of Intel names its members by it.</param>
+    public static Examination Examine(IBlockSource disk, IProgress<double>? progress, CancellationToken cancellationToken, string serial = "")
     {
         var table = PartitionReader.Read(disk);
         cancellationToken.ThrowIfCancellationRequested();
         var partitions = table.Partitions.Where(partition => partition.Start < disk.Length).ToList();
-        var memberships = MetadataScanner.Scan(disk, [.. partitions.Select(partition => (partition.Start, Math.Min(partition.Length, disk.Length - partition.Start)))]);
+        var memberships = MetadataScanner.Scan(disk, [.. partitions.Select(partition => (partition.Start, Math.Min(partition.Length, disk.Length - partition.Start)))], serial);
         var contents = Contents(disk, partitions);
         cancellationToken.ThrowIfCancellationRequested();
         progress?.Report(0.05);
