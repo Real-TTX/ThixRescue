@@ -8,14 +8,26 @@
 # Needs root, loop devices and the md, dm and btrfs modules: meant for a throw-away machine (ubuntu-latest of GitHub), never for a computer with arrays of
 # its own. An array that cannot be made (no zfs module, say) is reported and left out.
 #
-#   sudo apt-get install -y mdadm lvm2 btrfs-progs zfsutils-linux jq
-#   sudo tests/fixtures/build-fixtures.sh [<out>]
+# Three sets: "data" (the metadata of every kind of array), "volumes" (arrays with volume groups, partitions and file systems on them, opened by the tests) and
+# "layouts" (every arrangement Linux md knows, filled with numbers instead of files: which sector lies where, and what P and Q are).
+#
+#   sudo apt-get install -y mdadm lvm2 thin-provisioning-tools btrfs-progs xfsprogs ntfs-3g dosfstools exfatprogs zfsutils-linux jq
+#   sudo tests/fixtures/build-fixtures.sh <out> [data | volumes | layouts | <name of one array>]
 #
 set -euo pipefail
 shopt -s inherit_errexit
 
 readonly self=$(readlink -f "$0")
-readonly sections=(md-raid1-090 md-raid1-10 md-raid1-12 md-raid5 md-raid6 md-raid10 ddf-raid5 imsm-raid5 lvm nas zfs-raidz1 btrfs-raid1)
+readonly volumes=(shr lvm-thin lvm-raid md-raid0-ntfs md-raid5-parts md-raid6-xfs)
+readonly layouts=(
+  layout-0-original layout-0-alternate layout-4
+  layout-5-left-asymmetric layout-5-right-asymmetric layout-5-left-symmetric layout-5-right-symmetric layout-5-parity-first layout-5-parity-last
+  layout-6-left-asymmetric layout-6-right-asymmetric layout-6-left-symmetric layout-6-right-symmetric layout-6-parity-first layout-6-parity-last
+  layout-6-ddf-zero-restart layout-6-ddf-N-restart layout-6-ddf-N-continue
+  layout-6-left-asymmetric-6 layout-6-right-asymmetric-6 layout-6-left-symmetric-6 layout-6-right-symmetric-6 layout-6-parity-first-6
+  layout-10-n2 layout-10-n3 layout-10-f2 layout-10-o2 layout-10-f3
+)
+readonly data=(md-raid1-090 md-raid1-10 md-raid1-12 md-raid5 md-raid6 md-raid10 ddf-raid5 imsm-raid5 lvm nas zfs-raidz1 btrfs-raid1)
 readonly volume_group=fixture_vg
 readonly pool=fixture_pool
 
@@ -26,7 +38,14 @@ export LC_ALL=C TZ=UTC
 # ---- All arrays, each in a process of its own (so that "set -e" holds inside and a failure ends only this one) ----------------------------------------
 
 build_all() {
-  local out=$1 name made=() left_out=()
+  local out=$1 set=$2 name made=() left_out=() sections=()
+  case $set in
+    data) sections=("${data[@]}") ;;
+    volumes) sections=("${volumes[@]}") ;;
+    layouts) sections=("${layouts[@]}") ;;
+    *) sections=("$set") ;;
+  esac
+
   if [[ $EUID -ne 0 ]]; then
     echo "This needs root (loop devices, md, mount)." >&2
     exit 1
@@ -66,9 +85,12 @@ cleanup() {
   set +e
   udevadm control --start-exec-queue
   mountpoint -q "$work/mnt" && umount "$work/mnt"
-  if vgs "${lvm_options[@]}" "$volume_group"; then
-    vgchange "${lvm_options[@]}" -an "$volume_group"
-  fi
+  local group
+  for group in "$volume_group" vg1; do
+    if vgs "${lvm_options[@]}" "$group"; then
+      vgchange "${lvm_options[@]}" -an "$group"
+    fi
+  done
   zpool list "$pool" && zpool export -f "$pool"
   hold_udev
   stop_arrays
@@ -147,6 +169,35 @@ fill() {
   fi
 }
 
+# fill_small <device> <volume> : a few files with what names and contents can be like, and their checksums under the name of the volume.
+fill_small() {
+  local folder=$work/mnt index
+  mkdir -p "$folder"
+  mount -o "${3:-noatime}" "$1" "$folder"
+  mkdir -p "$folder/Ordner mit Leerzeichen/Übung/tief/tiefer"
+  head -c 300K /dev/urandom >"$folder/random.bin"
+  seq 1 150000 >"$folder/Ordner mit Leerzeichen/numbers.txt"
+  for ((index = 0; index < 40; index++)); do
+    echo "File $index on $2" >"$folder/Ordner mit Leerzeichen/Übung/tief/file $index.txt"
+  done
+  echo "Grüße" >"$folder/Ordner mit Leerzeichen/Übung/tief/tiefer/Größe.txt"
+  : >"$folder/empty.txt"
+  truncate --size 3M "$folder/hole.bin"
+  printf 'end' >>"$folder/hole.bin"
+  sync
+  list_files "$folder" "$2" >>"$work/files.jsonl"
+}
+
+# list_files <folder> <volume>
+list_files() (
+  local file
+  cd "$1"
+  find . -type f -printf '%P\n' | sort | while read -r file; do
+    jq -n --arg volume "$2" --arg name "$file" --arg sha256 "$(sha256sum "$file" | cut -d ' ' -f 1)" --argjson size "$(stat -c %s "$file")" --argjson time "$(stat -c %Y "$file")" \
+      '{volume: $volume, name: $name, size: $size, time: $time, sha256: $sha256}'
+  done
+)
+
 # make_ext4 <device>
 make_ext4() {
   mkfs.ext4 -q -F -L fixture "$1"
@@ -205,13 +256,27 @@ layout_number() {
     right-asymmetric) echo 1 ;;
     left-symmetric) echo 2 ;;
     right-symmetric) echo 3 ;;
+    parity-first) echo 4 ;;
+    parity-last) echo 5 ;;
+    ddf-zero-restart) echo 8 ;;
+    ddf-N-restart) echo 9 ;;
+    ddf-N-continue) echo 10 ;;
+    left-asymmetric-6) echo 16 ;;
+    right-asymmetric-6) echo 17 ;;
+    left-symmetric-6) echo 18 ;;
+    right-symmetric-6) echo 19 ;;
+    parity-first-6) echo 20 ;;
     near=2) echo 258 ;;
+    near=3) echo 259 ;;
+    far=2) echo 513 ;;
+    far=3) echo 769 ;;
+    offset=2) echo 66049 ;;
   esac
 }
 
 # md_membership <title> <device> <start of the area on the disk>
 md_membership() {
-  local text short version role place chunk offset
+  local text short version role place chunk offset layout
   text=$(report "mdadm --examine $1" mdadm --examine "$2")
   short=$(report "mdadm --examine --export $1" mdadm --examine --export "$2")
   version=$(field Version "$text")
@@ -229,8 +294,9 @@ md_membership() {
   fi
   chunk=$(field 'Chunk Size' "$text")
   chunk=${chunk%%K*}
+  [[ $(exported MD_LEVEL "$short") == raid[0-4] ]] && layout= || layout=$(layout_number "$(field Layout "$text")")
   membership kind=LinuxRaid "format=md $version" "arrayId=$(exported MD_UUID "$short")" "name=$(exported MD_NAME "$short")" "memberId=$(exported MD_DEV_UUID "$short")" \
-    "level=$(level_name "$(exported MD_LEVEL "$short")")" "layout=$(layout_number "$(field Layout "$text")")" "places=$(exported MD_DEVICES "$short")" "place=$place" "role=$role" \
+    "level=$(level_name "$(exported MD_LEVEL "$short")")" "layout=$layout" "places=$(exported MD_DEVICES "$short")" "place=$place" "role=$role" \
     "chunk=${chunk:+$((chunk * 1024))}" "events=$(exported MD_EVENTS "$short")" "dataStart=$(($3 + ${offset:-0} * 512))"
 }
 
@@ -455,6 +521,207 @@ TABLE
   save "$partitions"
 }
 
+# ---- What lies on an array: volume groups, partitions, file systems -----------------------------------------------------------------------------------------------------
+
+lvm_() { "$1" "${lvm_options[@]}" "${@:2}"; }
+
+# Synology Hybrid RAID: two small and two large disks, a RAID 5 over the first partitions and a mirror over the rest of the large ones, one volume group with one
+# volume over both (it begins on the mirror), Btrfs with compression.
+build_shr() {
+  make_images 2 72
+  local image index first=() second=() one two large count=2
+  for index in 2 3; do
+    images+=("$work/$index.img")
+    truncate --size 136M "$work/$index.img"
+  done
+  for image in "${images[@]:0:2}"; do
+    printf 'label: gpt\nsize=68MiB, type=A19D880F-05FC-4D3B-A006-743F0F84911E\n' | sfdisk --quiet "$image"
+  done
+  for image in "${images[@]:2}"; do
+    printf 'label: gpt\nsize=68MiB, type=A19D880F-05FC-4D3B-A006-743F0F84911E\ntype=A19D880F-05FC-4D3B-A006-743F0F84911E\n' | sfdisk --quiet "$image"
+  done
+  large=$(sfdisk --json "${images[2]}" | jq '.partitiontable.partitions | map({start: (.start * 512), length: (.size * 512)})')
+  attach
+  for index in "${!disks[@]}"; do
+    first+=("${disks[index]}p1")
+    [[ $index -lt 2 ]] || second+=("${disks[index]}p2")
+  done
+
+  create_md 2 1.2 5 --chunk=64 -- "${first[@]}"
+  create_md 3 1.2 1 --bitmap=none -- "${second[@]}"
+  lvm_ pvcreate --yes /dev/md/2 /dev/md/3
+  lvm_ vgcreate vg1 /dev/md/2 /dev/md/3
+  lvm_ lvcreate --yes --name volume_1 --extents 100%PVS vg1 /dev/md/3
+  lvm_ lvextend --extents +100%FREE vg1/volume_1
+  udevadm settle || true
+  mkfs.btrfs --quiet --force --label volume1 --data single --metadata dup /dev/vg1/volume_1
+  fill_small /dev/vg1/volume_1 volume_1 compress-force=zstd,noatime
+  mkdir "$work/mnt/mehr"
+  for index in 1 2 3 4 5 6; do head -c 12M /dev/zero | tr '\0' "$index" >"$work/mnt/mehr/$index.bin"; head -c 200K /dev/urandom >>"$work/mnt/mehr/$index.bin"; done
+  sync
+  list_files "$work/mnt/mehr" volume_1 | jq -c '.name = "mehr/" + .name' >>"$work/files.jsonl"
+  umount "$work/mnt"
+  lvm_ vgchange --activate n vg1
+  stop_md
+  for index in "${!disks[@]}"; do
+    one=$(md_membership "$index first" "${first[index]}" "$(jq '.[0].start' <<<"$large")")
+    if [[ $index -ge $count ]]; then
+      two=$(md_membership "$index second" "${second[index - count]}" "$(jq '.[1].start' <<<"$large")")
+      member "$index" "" "$one" "$two"
+    else
+      member "$index" "" "$one"
+    fi
+  done
+  save "$large"
+}
+
+# A thin pool over two disks with a volume that is larger than the pool, and a snapshot of an earlier state of it.
+build_lvm_thin() {
+  make_images 2 96
+  attach
+  lvm_ pvcreate --yes "${disks[@]}"
+  lvm_ vgcreate vg1 "${disks[@]}"
+  lvm_ lvcreate --yes --type thin-pool --size 140M --poolmetadatasize 4M --chunksize 64K --name pool vg1
+  lvm_ lvcreate --yes --virtualsize 400M --thinpool vg1/pool --name thin
+  lvm_ lvcreate --yes --size 20M --name thick vg1
+  udevadm settle || true
+  mkfs.ext4 -q -F -L thin /dev/vg1/thin
+  fill_small /dev/vg1/thin before
+  fsfreeze --freeze "$work/mnt"
+  lvm_ lvcreate --yes --snapshot --name before vg1/thin
+  fsfreeze --unfreeze "$work/mnt"
+  rm "$work/mnt/random.bin"
+  echo "after the snapshot" >"$work/mnt/after.txt"
+  seq 5 250000 >"$work/mnt/Ordner mit Leerzeichen/numbers.txt"
+  sync
+  list_files "$work/mnt" thin >>"$work/files.jsonl"
+  umount "$work/mnt"
+  mkfs.vfat -n THICK /dev/vg1/thick
+  fill_small /dev/vg1/thick thick utf8,noatime
+  umount "$work/mnt"
+  lvm_ vgcfgbackup --file "$work/group.txt" vg1
+  report "vgcfgbackup" cat "$work/group.txt" >/dev/null
+  lvm_ vgchange --activate n vg1
+  hold_udev
+  member 0 ""
+  member 1 ""
+  save '[]'
+}
+
+# Volumes that LVM stripes and mirrors by itself.
+build_lvm_raid() {
+  make_images 4 96
+  attach
+  lvm_ pvcreate --yes "${disks[@]}"
+  lvm_ vgcreate vg1 "${disks[@]}"
+  lvm_ lvcreate --yes --type raid5 --stripes 3 --stripesize 64 --size 72M --name five vg1
+  lvm_ lvcreate --yes --type raid1 --mirrors 1 --size 24M --name one vg1
+  lvm_ lvcreate --yes --type striped --stripes 4 --stripesize 32 --size 48M --name zero vg1
+  udevadm settle || true
+  mkfs.ext4 -q -F /dev/vg1/five
+  fill_small /dev/vg1/five five
+  umount "$work/mnt"
+  mkfs.ext4 -q -F /dev/vg1/one
+  fill_small /dev/vg1/one one
+  umount "$work/mnt"
+  mkfs.ext4 -q -F -O ^metadata_csum,^64bit,^flex_bg /dev/vg1/zero
+  fill_small /dev/vg1/zero zero
+  umount "$work/mnt"
+  lvm_ vgcfgbackup --file "$work/group.txt" vg1
+  report "vgcfgbackup" cat "$work/group.txt" >/dev/null
+  timeout 60 lvm_ lvchange --syncaction check vg1/five || true
+  lvm_ vgchange --activate n vg1
+  hold_udev
+  local index
+  for index in 0 1 2 3; do member "$index" ""; done
+  save '[]'
+}
+
+# Windows on a striped pair with a third, larger disk.
+build_md_raid0_ntfs() {
+  make_images 2 40
+  images+=("$work/2.img")
+  truncate --size 64M "$work/2.img"
+  attach
+  create_md fixture 1.2 0 --chunk=64 --layout=alternate -- "${disks[@]}"
+  mkfs.ntfs --fast --force --label windows "${arrays[0]}"
+  fill_small "${arrays[0]}" ntfs
+  umount "$work/mnt"
+  stop_md
+  save_md
+}
+
+# A partition table on the array, as on the volume of a controller: NTFS, FAT32 and exFAT.
+build_md_raid5_parts() {
+  make_images 3 96
+  attach
+  create_md fixture 1.2 5 --chunk=128 --layout=right-asymmetric -- "${disks[@]}"
+  printf 'label: gpt\nsize=70MiB, name=windows\nsize=48MiB, name=fat\nsize=48MiB, name=exfat\n' | sfdisk --quiet "${arrays[0]}"
+  partprobe "${arrays[0]}" || true
+  udevadm settle || true
+  local array
+  array=$(readlink -f "${arrays[0]}")
+  mkfs.ntfs --fast --force --label windows "${array}p1"
+  fill_small "${array}p1" windows
+  umount "$work/mnt"
+  mkfs.vfat -F 32 -n FAT "${array}p2"
+  fill_small "${array}p2" fat utf8,noatime
+  umount "$work/mnt"
+  mkfs.exfat -L exfat "${array}p3"
+  fill_small "${array}p3" exfat
+  umount "$work/mnt"
+  stop_md
+  save_md
+}
+
+build_md_raid6_xfs() {
+  make_images 5 128
+  attach
+  create_md fixture 1.2 6 --chunk=64 -- "${disks[@]}"
+  mkfs.xfs -q -f -L data "${arrays[0]}"
+  fill_small "${arrays[0]}" xfs
+  umount "$work/mnt"
+  stop_md
+  save_md
+}
+
+# Every sector of the array begins with its own number (twice, the second time plus one), the rest is empty: 16 rows of chunks on every member.
+# build_layout <level> <layout or empty>
+build_layout() {
+  local level=$1 layout=$2 count=5 options=() index
+  case $level in
+    0) count=3 ;;
+    4) count=4 ;;
+    10) [[ $layout == f2 ]] && count=4 ;;
+  esac
+  [[ -z $layout ]] || options+=("--layout=$layout")
+  make_images "$count" 3
+  if [[ $level == 0 ]]; then # the members of a RAID 0 may differ
+    truncate --size 4M "${images[1]}"
+    truncate --size 5M "${images[2]}"
+  else
+    options+=(--size=1024)
+  fi
+  attach
+  [[ $level == 0 || $level == 4 ]] || options+=(--bitmap=none)
+  create_md fixture 1.2 "$level" --chunk=64 --data-offset=1024 "${options[@]}" -- "${disks[@]}"
+  python3 - "${arrays[0]}" <<'PYTHON'
+import os, struct, sys
+handle = os.open(sys.argv[1], os.O_RDWR)
+size = os.lseek(handle, 0, os.SEEK_END)
+os.lseek(handle, 0, os.SEEK_SET)
+for start in range(0, size // 512, 2048):
+    sectors = range(start, min(start + 2048, size // 512))
+    os.write(handle, b"".join(struct.pack("<QQ", number + 1, number + 2) + bytes(496) for number in sectors))
+os.fsync(handle)
+os.close(handle)
+PYTHON
+  echo '{"name": "", "size": 0, "sha256": ""}' >"$work/files.jsonl"
+  report size blockdev --getsize64 "${arrays[0]}" >/dev/null
+  stop_md
+  save_md
+}
+
 # ---- ZFS and Btrfs -------------------------------------------------------------------------------------------------------------------------------------------------
 
 build_zfs() {
@@ -519,6 +786,13 @@ build_section() {
     nas) build_nas ;;
     zfs-raidz1) build_zfs ;;
     btrfs-raid1) build_btrfs ;;
+    shr) build_shr ;;
+    lvm-thin) build_lvm_thin ;;
+    lvm-raid) build_lvm_raid ;;
+    md-raid0-ntfs) build_md_raid0_ntfs ;;
+    md-raid5-parts) build_md_raid5_parts ;;
+    md-raid6-xfs) build_md_raid6_xfs ;;
+    layout-*) IFS=- read -r _ level layout <<<"$name" && build_layout "$level" "$layout" ;;
     *) echo "unknown array: $name" >&2 && return 1 ;;
   esac
 }
@@ -526,5 +800,5 @@ build_section() {
 if [[ ${1:-} == --section ]]; then
   build_section "$2" "$3"
 else
-  build_all "$(readlink -m "${1:-$(dirname "$self")/data}")"
+  build_all "$(readlink -m "${1:?the folder to write to}")" "${2:-data}"
 fi

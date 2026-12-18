@@ -1,10 +1,17 @@
 name: fixtures
 
 # Makes the images of real arrays the tests read (tests/fixtures/data): mdadm, LVM, ZFS and Btrfs on loop devices of a throw-away Linux runner of GitHub.
-# Run by hand after a change of build-fixtures.sh; download the artifact and commit it to tests/fixtures/data.
+# Run by hand after a change of build-fixtures.sh; download the artifact and pack it with
+# "node tests/fixtures/pack.mjs <folder> <set>".
 
 on:
   workflow_dispatch:
+    inputs:
+      set:
+        description: data (metadata), volumes (opened with their files) or layouts (every arrangement of Linux md)
+        type: choice
+        options: [data, volumes, layouts]
+        default: data
 
 permissions:
   contents: read
@@ -17,12 +24,14 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Tools
+        env:
+          TOOLS: mdadm lvm2 thin-provisioning-tools btrfs-progs xfsprogs ntfs-3g dosfstools exfatprogs parted gdisk jq zfsutils-linux
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq mdadm lvm2 btrfs-progs xfsprogs gdisk jq zfsutils-linux "linux-modules-extra-$(uname -r)" || sudo apt-get install -y -qq mdadm lvm2 btrfs-progs xfsprogs gdisk jq zfsutils-linux
+          sudo apt-get install -y -qq $TOOLS "linux-modules-extra-$(uname -r)" || sudo apt-get install -y -qq $TOOLS
 
       - name: Build the arrays
-        run: sudo bash tests/fixtures/build-fixtures.sh "$PWD/fixtures"
+        run: sudo bash tests/fixtures/build-fixtures.sh "$PWD/fixtures" "${{ inputs.set }}"
 
       - name: What came out
         run: |
