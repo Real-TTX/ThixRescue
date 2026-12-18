@@ -1,13 +1,20 @@
+using ThixRescue.Core.Imaging;
 using ThixRescue.Core.Infrastructure;
 using ThixRescue.Core.Infrastructure.Disks;
 using ThixRescue.Core.Models;
 
 namespace ThixRescue.Core.Business;
 
-/// <summary>A disk as the app shows it: connected now (<see cref="Device"/>), examined before (<see cref="Known"/>), or both.</summary>
-public sealed record DiskEntry(DiskDevice? Device, KnownDisk? Known)
+/// <summary>A disk as the app shows it: connected now (<see cref="Device"/>), examined before (<see cref="Known"/>), with an image of it, or all of that.</summary>
+public sealed record DiskEntry(DiskDevice? Device, KnownDisk? Known, DiskImage? Image = null)
 {
     public bool IsConnected => Device is not null;
+
+    /// <summary>
+    /// Where the contents are read from: a finished image before the disk itself – it is faster and does not wear the disk –, an unfinished one only while the
+    /// disk is away. Null: nothing is at hand.
+    /// </summary>
+    public DiskDevice? Source => Image is { State: ImageState.Complete } ? AsDevice(Image) : Device ?? (Image is not null ? AsDevice(Image) : null);
 
     /// <summary>Stays the same while the entry is in the list.</summary>
     public string Key => Known is not null ? Known.Id.ToString("D") : Device!.Id;
@@ -19,6 +26,9 @@ public sealed record DiskEntry(DiskDevice? Device, KnownDisk? Known)
     public long Size => Known?.Size ?? Device!.Size;
 
     public DiskBus Bus => Device?.Bus ?? Known!.Bus;
+
+    private static DiskDevice AsDevice(DiskImage image) =>
+        new() { Id = image.Path, Model = image.Model, Serial = image.Serial, Size = image.Size, SectorSize = image.SectorSize, Bus = DiskBus.File };
 }
 
 /// <summary>
@@ -33,6 +43,12 @@ public static class DiskService
     private static readonly Dictionary<string, Guid> Examined = [];
 
     private static IReadOnlyList<DiskDevice> _connected = [];
+
+    /// <summary>The images whose file is there (looked after by the watcher: asking a share that is away may take long).</summary>
+    private static IReadOnlyList<DiskImage> _images = [];
+
+    /// <summary>Size, model and serial number of an opened image, read again only when the file changed.</summary>
+    private static readonly Dictionary<string, (DateTime Changed, DiskDevice Device)> Opened = new(StringComparer.OrdinalIgnoreCase);
     private static List<KnownDisk>? _known;
     private static string? _knownPath;
     private static string _signature = "";
@@ -63,9 +79,15 @@ public static class DiskService
         lock (Gate)
         {
             var known = KnownList();
-            var entries = _connected.Select(device => new DiskEntry(device, KnownOf(device, known))).ToList();
+            var entries = new List<DiskEntry>();
+            foreach (var device in _connected)
+            {
+                var disk = KnownOf(device, known);
+                entries.Add(new DiskEntry(device, disk, ImageOf(disk, device)));
+            }
+
             var shown = entries.Where(entry => entry.Known is not null).Select(entry => entry.Known!.Id).ToHashSet();
-            entries.AddRange(known.Where(disk => !shown.Contains(disk.Id)).Select(disk => new DiskEntry(null, disk)));
+            entries.AddRange(known.Where(disk => !shown.Contains(disk.Id)).Select(disk => new DiskEntry(null, disk, ImageOf(disk, null))));
             return entries;
         }
     }
@@ -75,8 +97,10 @@ public static class DiskService
     /// <summary>Asks the system now (and raises <see cref="Changed"/> when something is different).</summary>
     public static void Refresh()
     {
-        var devices = ListAll();
-        var signature = string.Join("|", devices.Select(device => $"{device.Id};{device.Serial};{device.Size};{device.MountPoints}"));
+        var images = RescueStore.LoadImages().Where(image => image.IsThere).ToList();
+        var devices = ListAll(images);
+        var signature = string.Join("|", devices.Select(device => $"{device.Id};{device.Serial};{device.Size};{device.MountPoints}"))
+                        + string.Join("|", images.Select(image => $"{image.Path};{image.State};{image.DiskId:N}"));
         lock (Gate)
         {
             if (signature == _signature)
@@ -86,6 +110,7 @@ public static class DiskService
 
             _signature = signature;
             _connected = devices;
+            _images = images;
             var present = devices.Select(SessionKey).ToHashSet();
             foreach (var gone in Examined.Keys.Where(key => !present.Contains(key)).ToList())
             {
@@ -105,13 +130,13 @@ public static class DiskService
             throw new BusinessException(T("Diese Datei gibt es nicht.", "This file does not exist."), "Image");
         }
 
-        if (new FileInfo(full).Length < 1024 * 1024)
+        if (ImageSources.SizeOf(full) < 1024 * 1024)
         {
-            throw new BusinessException(T("Die Datei ist zu klein für ein Image einer Platte.", "The file is too small for an image of a disk."), "Image");
+            throw new BusinessException(T("Die Datei ist kein lesbares Image einer Platte.", "The file is no readable image of a disk."), "Image");
         }
 
         var images = SettingsService.Get().Images;
-        if (!images.Contains(full, StringComparer.OrdinalIgnoreCase))
+        if (!images.Contains(full, StringComparer.OrdinalIgnoreCase) && RescueStore.LoadImages().All(image => !string.Equals(image.Path, full, StringComparison.OrdinalIgnoreCase)))
         {
             SettingsService.RememberImages([.. images, full]);
         }
@@ -182,34 +207,45 @@ public static class DiskService
         lock (Gate)
         {
             var known = KnownList();
-            var before = Recognize(device, examination, known);
+            var image = device.IsFile ? _images.FirstOrDefault(candidate => string.Equals(candidate.Path, device.Id, StringComparison.OrdinalIgnoreCase)) : null;
+            var before = Recognize(device, image, examination, known);
+            // read from an image, the disk stays what it is: its connection, its SMART values and its name come from the disk itself
+            var isCopy = device.IsFile && (image is not null || before is { ImagePath.Length: 0 });
             disk = new KnownDisk
             {
                 Id = before?.Id ?? Guid.NewGuid(),
-                Model = device.Model,
-                Serial = device.Serial,
+                Model = isCopy && before is not null ? before.Model : device.Model,
+                Serial = isCopy && before is not null ? before.Serial : device.Serial,
                 Size = device.Size,
                 SectorSize = device.SectorSize,
-                Bus = device.Bus,
-                ImagePath = device.IsFile ? device.Id : "",
+                Bus = isCopy ? before?.Bus ?? DiskBus.Unknown : device.Bus,
+                ImagePath = device.IsFile && !isCopy ? device.Id : "",
                 FirstSeen = before?.FirstSeen ?? AppClock.UtcNow,
                 Examined = AppClock.UtcNow,
-                Health = health,
+                Health = isCopy ? before?.Health ?? health : health,
                 Table = examination.Table,
                 Contents = examination.Contents,
                 Memberships = examination.Memberships,
                 Traces = examination.Traces,
-                Fingerprint = examination.Fingerprint,
+                Fingerprint = before is null ? examination.Fingerprint : examination.Fingerprint.FilledFrom(before.Fingerprint),
                 UnreadableSamples = examination.UnreadableSamples,
                 ManualArray = before?.ManualArray,
                 ManualPlace = before?.ManualPlace,
             };
+            if (isCopy)
+            {
+                LinkImage(device, image, disk);
+            }
             RescueStore.SaveDisk(disk);
             known.RemoveAll(other => other.Id == disk.Id);
             known.Add(disk);
-            Examined[SessionKey(device)] = disk.Id;
+            if (!isCopy)
+            {
+                Examined[SessionKey(device)] = disk.Id;
+            }
         }
 
+        Refresh();
         Changed?.Invoke(null, EventArgs.Empty);
         return disk;
     }
@@ -262,12 +298,14 @@ public static class DiskService
         {
             _known = null;
             _connected = [];
+            _images = [];
             _signature = "";
+            Opened.Clear();
             Examined.Clear();
         }
     }
 
-    private static List<DiskDevice> ListAll()
+    private static List<DiskDevice> ListAll(IReadOnlyList<DiskImage> images)
     {
         var devices = new List<DiskDevice>();
         try
@@ -279,12 +317,64 @@ public static class DiskService
             Log.Warning($"Listing the disks failed: {exception.Message}");
         }
 
-        foreach (var path in SettingsService.Get().Images.Where(File.Exists))
+        foreach (var path in SettingsService.Get().Images.Where(File.Exists).Where(path => images.All(image => !string.Equals(image.Path, path, StringComparison.OrdinalIgnoreCase))))
         {
-            devices.Add(new DiskDevice { Id = path, Model = Path.GetFileName(path), Size = new FileInfo(path).Length, Bus = DiskBus.File });
+            devices.Add(Describe(path));
         }
 
         return devices;
+    }
+
+    /// <summary>An opened image as a disk; the map of ThixRescue beside it tells which disk it was.</summary>
+    private static DiskDevice Describe(string path)
+    {
+        var changed = File.GetLastWriteTimeUtc(path);
+        lock (Opened)
+        {
+            if (Opened.TryGetValue(path, out var known) && known.Changed == changed)
+            {
+                return known.Device;
+            }
+        }
+
+        var size = ImageSources.SizeOf(path);
+        var facts = !ImageSources.IsVirtual(path) && size > 0 ? RescueMap.Load(RescueMap.PathFor(path), size)?.Facts : null;
+        var device = new DiskDevice
+        {
+            Id = path, Model = facts?.GetValueOrDefault("model") is { Length: > 0 } model ? model : Path.GetFileName(path), Serial = facts?.GetValueOrDefault("serial") ?? "", Size = size, Bus = DiskBus.File,
+        };
+        lock (Opened)
+        {
+            Opened[path] = (changed, device);
+        }
+
+        return device;
+    }
+
+    private static DiskImage? ImageOf(KnownDisk? disk, DiskDevice? device) => device is { IsFile: true } ? null
+        : _images.Where(image => disk is not null && image.DiskId == disk.Id || image.DiskId == Guid.Empty && image.Serial.Length > 0 && image.Serial == (disk?.Serial ?? device?.Serial) && image.Size == (disk?.Size ?? device?.Size))
+            .OrderByDescending(image => image.State).ThenByDescending(image => image.Updated).FirstOrDefault();
+
+    /// <summary>Remembers of which disk an image is; an opened image that turned out to be the copy of a known disk becomes one of the images.</summary>
+    private static void LinkImage(DiskDevice device, DiskImage? image, KnownDisk disk)
+    {
+        if (image is null)
+        {
+            image = new DiskImage
+            {
+                Id = Guid.NewGuid(), Path = device.Id, Model = disk.Model, Serial = disk.Serial, Size = device.Size, SectorSize = device.SectorSize, Created = AppClock.UtcNow, Updated = AppClock.UtcNow,
+                State = ImageState.Complete, DoneBytes = device.Size,
+            };
+            if (!ImageSources.IsVirtual(device.Id) && RescueMap.Load(RescueMap.PathFor(device.Id), device.Size) is { } map)
+            {
+                image = image with { State = map.IsComplete ? ImageState.Complete : ImageState.Paused, DoneBytes = map.Count(AreaState.Done), BadBytes = map.Count(AreaState.Bad) };
+            }
+        }
+
+        if (image.DiskId != disk.Id)
+        {
+            RescueStore.SaveImage(image with { DiskId = disk.Id });
+        }
     }
 
     private static List<KnownDisk> KnownList()
@@ -319,11 +409,17 @@ public static class DiskService
     /// The known disk that was examined now. The serial number decides for a disk on a port of its own. Behind USB the contents have a say: a dock may report
     /// one number for every disk, or none.
     /// </summary>
-    private static KnownDisk? Recognize(DiskDevice device, Recovery.Examination examination, List<KnownDisk> known)
+    private static KnownDisk? Recognize(DiskDevice device, DiskImage? image, Recovery.Examination examination, List<KnownDisk> known)
     {
         if (device.IsFile)
         {
-            return known.FirstOrDefault(disk => string.Equals(disk.ImagePath, device.Id, StringComparison.OrdinalIgnoreCase));
+            // the disk the image was made of; the same file as before; the disk its map names; at last a disk with the same place in the same array – no two
+            // disks have that. Two disks of a mirror without metadata cannot be told from a disk and its copy: then the image counts as a disk of its own.
+            var members = MemberIds(examination.Memberships);
+            return (image is null ? null : known.FirstOrDefault(disk => disk.Id == image.DiskId))
+                   ?? known.FirstOrDefault(disk => string.Equals(disk.ImagePath, device.Id, StringComparison.OrdinalIgnoreCase))
+                   ?? known.FirstOrDefault(disk => IsSameByName(disk, device))
+                   ?? (members.Count == 0 ? null : known.FirstOrDefault(disk => disk.ImagePath.Length == 0 && disk.Size == device.Size && MemberIds(disk.Memberships).SetEquals(members)));
         }
 
         bool HasSameContents(KnownDisk disk, double least) => (disk.Fingerprint.SimilarityTo(examination.Fingerprint) ?? 1) >= least
@@ -338,5 +434,5 @@ public static class DiskService
             : known.FirstOrDefault(disk => disk.Serial.Length == 0 && disk.ImagePath.Length == 0 && disk.Size == device.Size && disk.Fingerprint.Count > 0 && HasSameContents(disk, 0.95));
     }
 
-    private static HashSet<string> MemberIds(IEnumerable<Membership> memberships) => [.. memberships.Select(membership => $"{membership.ArrayId}/{membership.MemberId}")];
+    private static HashSet<string> MemberIds(IEnumerable<Membership> memberships) => [.. memberships.Where(membership => membership.MemberId.Length > 0).Select(membership => $"{membership.ArrayId}/{membership.MemberId}/{membership.Place}")];
 }

@@ -70,7 +70,7 @@ public static class RelationFinder
             UInt128 alive = 0;
             for (var disk = 0; disk < disks.Count; disk++)
             {
-                if (offsets[sample] >= starts[disk] && !disks[disk].Fingerprint.IsBlank(sample))
+                if (offsets[sample] >= starts[disk] && !disks[disk].Fingerprint.IsBlank(sample) && !disks[disk].Fingerprint.IsUnknown(sample))
                 {
                     alive |= UInt128.One << disk;
                 }
@@ -267,7 +267,7 @@ public static class RelationFinder
         var results = new List<bool>();
         for (var sample = 0; sample < Math.Min(left.Count, right.Count); sample++)
         {
-            if (offsets[sample] >= start && !(left.IsBlank(sample) && right.IsBlank(sample)))
+            if (offsets[sample] >= start && !(left.IsBlank(sample) && right.IsBlank(sample)) && !left.IsUnknown(sample) && !right.IsUnknown(sample))
             {
                 results.Add(!left.IsBlank(sample) && !right.IsBlank(sample) && left[sample].SequenceEqual(right[sample]));
             }

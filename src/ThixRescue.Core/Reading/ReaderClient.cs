@@ -198,7 +198,7 @@ internal static class DiskAccess
 
         if (device.IsFile)
         {
-            return new LocalDisk(new FileSource(device.Id), () => new HealthReport());
+            return new LocalDisk(Imaging.ImageSources.Open(device.Id), () => new HealthReport());
         }
 
         if (IsElevated)

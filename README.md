@@ -2,7 +2,7 @@
 
 # ThixRescue
 
-Herausfinden, welche Platte zu welchem RAID gehört, für Windows und macOS (C#, Avalonia mit MatDesktop). Platten anstecken, auch nacheinander: ThixRescue
+Herausfinden, welche Platte zu welchem RAID gehört, und kranke Platten als Image sichern, für Windows und macOS (C#, Avalonia mit MatDesktop). Platten anstecken, auch nacheinander: ThixRescue
 merkt sich jede und sortiert sie in ihre Verbünde.
 
 - **Metadaten lesen:** Linux md (Synology, QNAP und viele andere NAS), LVM, DDF (LSI, Dell), Intel RST, ZFS, Btrfs, Windows-Speicherplätze und dynamische
@@ -12,11 +12,12 @@ merkt sich jede und sortiert sie in ihre Verbünde.
 - **Veraltete, ausgefallene und fehlende Platten** zeigt ThixRescue am Verbund
 - **Seriennummer und SMART-Zustand** jeder Platte
 - **Plattenkarte:** Etiketten als PDF mit Verbund, Platz und Seriennummer
-- **Images:** eine Image-Datei wird untersucht wie eine Platte
+- **Sichern:** eine Platte als Image, erst die guten Bereiche, dann die defekten, mit Karte der Sektoren; jederzeit anhalten und fortsetzen
+- **Mit Images arbeiten wie mit Platten:** rohe Images, auch von ddrescue, und virtuelle Platten (VHDX, VHD, VMDK)
 
 ![Verbünde mit ihren Plätzen, einer veralteten und einer fehlenden Platte](docs/images/main-arrays-light.png)
 
-Das ist die erste Ausbaustufe. Images sichern, RAIDs öffnen, gelöschte Partitionen und Dateien folgen; der Plan steht in [docs/CONCEPT.md](docs/CONCEPT.md).
+Als Nächstes folgen RAIDs öffnen, gelöschte Partitionen und Dateien; der Plan steht in [docs/CONCEPT.md](docs/CONCEPT.md).
 
 ## Screenshots
 
@@ -28,6 +29,10 @@ Das ist die erste Ausbaustufe. Images sichern, RAIDs öffnen, gelöschte Partiti
 |---|---|
 | ![Partitionen und RAID-Metadaten](docs/images/main-disk-metadata-light.png) | ![Etiketten zum Aufkleben](docs/images/main-labels-light.png) |
 
+| Sichern | Neues Image |
+|---|---|
+| ![Laufendes Image mit Karte der Sektoren](docs/images/main-images-dark.png) | ![Platte, Datei, defekte Stellen](docs/images/main-image-form-light.png) |
+
 ## So geht's
 
 1. **„Sicher anschließen“ einschalten**, bevor du die Platten ansteckst. Sonst kann Windows lesbare Partitionen einhängen und darauf schreiben. Fragt Windows
@@ -36,6 +41,21 @@ Das ist die erste Ausbaustufe. Images sichern, RAIDs öffnen, gelöschte Partiti
 3. **„Untersuchen“.** Ohne Auswahl nimmt ThixRescue alle neuen Platten. Windows fragt einmal nach Administratorrechten, macOS nach dem Passwort.
 4. Unter **Verbünde** steht, was zusammengehört und warum. Stimmt etwas nicht, ordnest du eine Platte in ihren Details von Hand zu.
 5. **Plattenkarte** drucken und die Platten beschriften.
+
+### Eine kranke Platte sichern
+
+Zeigt eine Platte Fehler, sichere sie zuerst: unter **Sichern › Neues Image**, auf ein anderes Laufwerk oder ein NAS.
+
+- ThixRescue liest erst alles, was gut lesbar ist, und überspringt defekte Stellen. Danach tastet es sich von den Rändern hinein und versucht die defekten Sektoren
+  auf Wunsch noch einmal.
+- **Anhalten** geht jederzeit. Ist die Platte weg, hängt das Dock oder ist das Ziel voll, hält das Image von selbst an. **Fortsetzen** macht dort weiter und prüft
+  vorher, ob es dieselbe Platte ist.
+- Das Image wird so groß wie die Platte. Leere Bereiche brauchen auf NTFS und APFS keinen Platz.
+- Was nicht lesbar war, steht als Nullen im Image und in der Karte daneben (`.img.map`). Die Karte hat das Format von ddrescue, du kannst also mit beiden Programmen
+  am selben Image arbeiten.
+- Solange ein Image läuft, geht der Computer nicht in den Ruhezustand.
+
+Ist das Image fertig, liest ThixRescue aus dem Image und schont die Platte.
 
 ### Wie sicher ist das Ergebnis?
 
@@ -61,6 +81,8 @@ Das ist die erste Ausbaustufe. Images sichern, RAIDs öffnen, gelöschte Partiti
 - **HP Smart Array** hat kein offen dokumentiertes Format; solche Platten erkennt ThixRescue nur über ihre Inhalte.
 - **USB-Docks** melden manchmal für jede Platte dieselbe oder gar keine Seriennummer. Dann unterscheidet ThixRescue sie am Inhalt. Zwei Spiegelplatten ohne
   Metadaten im selben Dock sind so nicht zu unterscheiden.
+- **Images von Spiegelplatten ohne Metadaten**, die nicht von ThixRescue stammen, zählen als eigene Platte: Sie sind von der zweiten Platte nicht zu unterscheiden.
+- **Das laufende System** sichert ThixRescue nicht.
 - **SMART** geben viele USB-Docks nicht weiter. macOS meldet nur „gut“ oder „schlecht“.
 - **„Sicher anschließen“ unter Windows** gilt für den ganzen Computer, bis du es ausschaltest. Platten, die inzwischen dran waren, bleiben offline, bis du sie in
   der Datenträgerverwaltung online schaltest.
@@ -78,7 +100,7 @@ Administratoren können per Richtlinie eingreifen, unter Windows in `HKLM\SOFTWA
 
 - `LockConfiguration` sperrt die Einstellungen und „Sicher anschließen“.
 - `DisableUpdates` schaltet die Updates ab.
-- `DisableReading` verbietet das Untersuchen von Platten.
+- `DisableReading` verbietet das Untersuchen und Sichern von Platten.
 
 ## Bauen
 

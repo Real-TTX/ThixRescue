@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text;
 using Avalonia.Threading;
 using ThixRescue.Core.Business;
+using ThixRescue.Core.Imaging;
 using ThixRescue.Core.Infrastructure;
 using ThixRescue.Core.Infrastructure.Disks;
 using ThixRescue.Core.Models;
@@ -12,7 +13,7 @@ namespace ThixRescue;
 /// <summary>
 /// "ThixRescue.exe --self-test &lt;report file&gt;": the published program checks itself – everything trimming or single-file packaging could
 /// break silently: JSON of settings and update manifest, SQLite and the known disks, the examination of image files that are the members of a RAID 5 and
-/// finding the array from their contents, the labels as a PDF (Skia), Windows shortcuts (COM), the disks of this computer (only asking) and the windows of
+/// finding the array from their contents, an image of a disk with a defect, a virtual disk (VHDX), the labels as a PDF (Skia), Windows shortcuts (COM), the disks of this computer (only asking) and the windows of
 /// the app. It runs in a fresh temporary data folder (Program sets it), never opens a real disk, writes a report and ends with exit code 0 (all passed)
 /// or 1. CI runs it on every Windows build.
 /// </summary>
@@ -85,6 +86,31 @@ internal static class SelfTest
             return note;
         });
 
+        await Check("image: a disk with a defect, and a virtual disk", () =>
+        {
+            var folder = Path.Combine(AppPaths.DataDirectory, "self-test-image");
+            Directory.CreateDirectory(folder);
+            var disk = new DefectiveDisk();
+            var path = Path.Combine(folder, "disk.img");
+            var map = new RescueMap(disk.Length);
+            using (var writer = new ImageWriter(path, map))
+            {
+                new ImagingEngine(disk, writer, map, () => false, _ => { }).Run(1, CancellationToken.None);
+            }
+
+            Ensure(map.Count(AreaState.Bad) == 512 && RescueMap.Load(RescueMap.PathFor(path), disk.Length) is { IsComplete: true }, $"{map.Count(AreaState.Bad)} bytes unreadable");
+            var virtualPath = Path.Combine(folder, "machine.vhdx");
+            using (var created = DiscUtils.Vhdx.Disk.InitializeDynamic(File.Create(virtualPath), DiscUtils.Streams.Ownership.Dispose, 64 * 1024 * 1024))
+            {
+                created.Content.Position = 1_000_000;
+                created.Content.Write("ThixRescue"u8);
+            }
+
+            using var source = (IDisposable)ImageSources.Open(virtualPath);
+            Ensure(Encoding.ASCII.GetString(((Core.Recovery.IBlockSource)source).Read(1_000_000, 10)) == "ThixRescue", "VHDX not read");
+            return Task.FromResult("1 bad sector");
+        });
+
         await Check("known disks (SQLite), arrays and labels (PDF)", () =>
         {
             SampleData.Create();
@@ -138,6 +164,11 @@ internal static class SelfTest
             await Settle();
             window.ShowLabels();
             await Settle();
+            window.ShowImages();
+            await Settle();
+            Ensure(window.ImagesPage.Table.Items.Count == 2, "images not listed");
+            window.ShowImages(SampleData.Connected[0].Id);
+            await Settle();
             window.ShowDisk(DiskService.Known[0].Id);
             await Settle();
             window.ShowSettings();
@@ -164,6 +195,7 @@ internal static class SelfTest
 
         // The temporary data folder goes again (unless the report was written into it).
         DiskService.ListForTests = null;
+        DiskImage.ExistsForTests = null;
         RescueStore.Close();
         if (!Path.GetFullPath(reportPath).StartsWith(Path.GetFullPath(AppPaths.DataDirectory), StringComparison.OrdinalIgnoreCase))
         {
@@ -177,6 +209,27 @@ internal static class SelfTest
         }
 
         return failures == 0 ? 0 : 1;
+    }
+
+    /// <summary>8 MB of which one sector cannot be read.</summary>
+    private sealed class DefectiveDisk : Core.Recovery.IBlockSource
+    {
+        public long Length => 8 * 1024 * 1024;
+
+        public int SectorSize => 512;
+
+        public byte[] Read(long offset, int count)
+        {
+            const long bad = 3 * 1024 * 1024 + 512;
+            if (offset < bad + 512 && offset + count > bad)
+            {
+                throw new IOException("CRC error");
+            }
+
+            var data = new byte[count];
+            data.AsSpan().Fill(7);
+            return data;
+        }
     }
 
     /// <summary>Three files of 32 MB: two disks of data and their parity, which wanders every 64 KB.</summary>

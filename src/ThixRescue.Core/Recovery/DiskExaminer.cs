@@ -104,19 +104,26 @@ public static class DiskExaminer
         for (var index = 0; index < offsets.Length; index++)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            var hash = hashes.AsSpan(index * Fingerprint.Words, Fingerprint.Words);
             if (unreadable >= MaximumDefects)
             {
-                break;
+                Fingerprint.MarkUnknown(hash);
+                continue;
             }
 
             try
             {
                 var sample = disk.Read(offsets[index], Fingerprint.SampleSize);
-                Fingerprint.Hash(sample, hashes.AsSpan(index * Fingerprint.Words, Fingerprint.Words));
+                Fingerprint.Hash(sample, hash);
                 collector.Add(sample);
+            }
+            catch (MissingAreaException)
+            {
+                Fingerprint.MarkUnknown(hash); // an image that does not have this part yet: no defect, and no wear to ask for the next
             }
             catch (IOException)
             {
+                Fingerprint.MarkUnknown(hash);
                 unreadable++;
             }
 

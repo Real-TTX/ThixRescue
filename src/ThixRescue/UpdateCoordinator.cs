@@ -47,9 +47,9 @@ internal static class UpdateCoordinator
     /// </summary>
     public static async Task InstallAsync(UpdateManifest manifest, IProgress<double>? progress = null, bool showWindow = false)
     {
-        if (ExaminationService.IsBusy)
+        if ((ExaminationService.IsBusy || ImagingService.IsBusy))
         {
-            throw new Core.Models.BusinessException(T("Während Platten untersucht werden, wird nicht aktualisiert. Bitte warten, bis das fertig ist.", "ThixRescue does not update while disks are being examined. Please wait until that is done."));
+            throw new Core.Models.BusinessException(T("Während Platten untersucht oder gesichert werden, wird nicht aktualisiert. Bitte warten, bis das fertig ist.", "ThixRescue does not update while disks are being examined or imaged. Please wait until that is done."));
         }
 
         await UpdateService.DownloadAndStartInstallerAsync(manifest, progress, showWindowAfter: showWindow || App.Instance.IsMainWindowShown);
@@ -69,7 +69,7 @@ internal static class UpdateCoordinator
             var result = await CheckAsync();
             if (result is { IsUpdateAvailable: true, Manifest: { } manifest } && settings.InstallUpdatesAutomatically)
             {
-                if (ExaminationService.IsBusy || (App.Instance.IsMainWindowShown && App.Instance.MainWindow is { } window && DateTime.UtcNow - window.LastActivity < QuietTime))
+                if ((ExaminationService.IsBusy || ImagingService.IsBusy) || (App.Instance.IsMainWindowShown && App.Instance.MainWindow is { } window && DateTime.UtcNow - window.LastActivity < QuietTime))
                 {
                     // a job runs, or somebody works in the window: the update waits until both are over
                     Log.Info($"Full auto update: {manifest.Version} waits while the window is in use");

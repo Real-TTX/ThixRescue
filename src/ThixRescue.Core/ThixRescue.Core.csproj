@@ -28,6 +28,10 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.15" />
+    <!-- The virtual disks of machines opened as images (ImageSources): VHDX, VHD, VMDK -->
+    <PackageReference Include="LTRData.DiscUtils.Vhdx" Version="1.0.93" />
+    <PackageReference Include="LTRData.DiscUtils.Vhd" Version="1.0.93" />
+    <PackageReference Include="LTRData.DiscUtils.Vmdk" Version="1.0.93" />
   </ItemGroup>
 
 </Project>

@@ -5,8 +5,8 @@ Guidance for working in this repository. Keep it in sync with the code: update i
 ## What ThixRescue is
 
 **Which disk belongs to which RAID** – and later a whole data recovery like ReclaiMe Pro – for Windows and macOS. The plan with its seven stages is
-[docs/CONCEPT.md](docs/CONCEPT.md) (German); **built so far: stage 0 (scaffolding) and stage 1 (sorting disks into arrays)**. `mockup/` shows the pages of the later
-stages with sample data (Retten, Sichern, Fälle, the parameter search); a page leaves the mockup when its stage is built.
+[docs/CONCEPT.md](docs/CONCEPT.md) (German); **built so far: stage 0 (scaffolding), stage 1 (sorting disks into arrays) and stage 2 (images)**. `mockup/` shows the pages of the
+later stages with sample data (Retten, Fälle, the parameter search); a page leaves the mockup when its stage is built.
 
 Stack: **.NET 10**, C#, **Avalonia 11.3** with **MatDesktop** (toolkit of MatDesign, a copy), SQLite. The app follows MatDesign's rules DESK, TRAY and SETUP. The
 scaffolding (setup, updates, autostart, tray, self test, snapshots, CI) comes from ThixFlash. UI in **German and English**, code and comments English. Not connected
@@ -16,6 +16,7 @@ to MatCloud yet (planned app id `rescue`).
 
 - **The elevated process can only read.** `ReaderHost` opens devices with `GENERIC_READ` / `FileAccess.Read`; `ReaderOperation` has no operation that writes. Never add
   one: writing a partition table (stage 4) gets a helper of its own. What the bytes mean is worked out in the app, without rights.
+- **An image is never overwritten, and never mixed from two disks:** `ImagingService.Validate` refuses an existing file, `EnsureSameDisk` compares the disk with what is in the image before it goes on.
 - **Nothing is ever saved onto a disk that is being rescued:** every file the app writes to a place the person chooses goes through `ArrayService.EnsureNoSource`.
 - **Tests and agents never open a real disk, never run diskpart and never change the treatment of new disks:** `DiskService.ListForTests`, `DiskAccess.OpenForTests`,
   `SafeAttachService.ReadForTests` / `ApplyForTests`, `ProcessRunner.ForTests`.
@@ -26,7 +27,8 @@ to MatCloud yet (planned app id `rescue`).
 
 - `dotnet build ThixRescue.slnx` – expected: 0 warnings, 0 errors.
 - `dotnet test tests/ThixRescue.Tests` (about a minute; groups may run side by side with `--no-build --filter`): `MetadataTests` (the detectors: made-up superblocks, mutated
-  input, and the images of real arrays in `tests/fixtures/data`), `FixtureTests` (all real arrays in one pile), `RecoveryTests` (fingerprint, relations, levels, Unraid, partition tables, traces, defects), `ServiceTests`
+  input, and the images of real arrays in `tests/fixtures/data`), `FixtureTests` (all real arrays in one pile), `RecoveryTests` (fingerprint, relations, levels, Unraid, partition tables, traces, defects), `ImagingTests` (the map, the passes over damaged disks, pausing, a lost disk, a hung dock, another disk, a full drive, images in place of disks,
+  virtual disks), `ServiceTests`
   (examining one after the other, recognising disks, letters, assigning by hand, the pipe to the reader, SMART, labels), `UiTests`, `LanguageTests` (English without a German
   word), `PlatformTests`, `UpdateChannelTests`. `THIXRESCUE_SCREENSHOTS=<folder>` keeps the screenshots, `THIXRESCUE_TEST_SYSTEM_CULTURE=en-US` plays an English CI runner.
 - **Fixtures:** `.github/workflows/fixtures.yml` (by hand) runs `tests/fixtures/build-fixtures.sh` on a Linux runner of GitHub (real mdadm, LVM, ZFS, Btrfs on loop devices) and
@@ -45,13 +47,16 @@ src/ThixRescue.Core     (no UI)
   Recovery/             IBlockSource (BlockRange, MemorySource), DiskExaminer (one disk: about 60 MB read), PartitionReader (GPT + its copy, MBR + logical drives,
                         both sector sizes), ContentReader (file systems; TraceCollector = UUIDs in XFS/Btrfs metadata blocks), Fingerprint, RelationFinder, ArrayFinder
   Recovery/Metadata/    MetadataScanner and one detector per format
+  Imaging/              RescueMap (what is in the image; saved as a ddrescue mapfile with who the disk is), ImagingEngine (the passes: Copying, Trimming, Scraping, Retrying), ImageWriter (a thread
+                        of its own, sparse, a block is done when it is written, the map is saved after a flush), ImageSources (raw + map, VHDX, VHD, VMDK)
   Reading/              ReaderProtocol (frames), ReaderHost ("--disk-reader <pipe>", elevated, read-only), ReaderClient, DiskAccess (file, in process, or the elevated reader –
                         started once, one UAC question, until the app ends)
-  Business/             static classes: DiskService (watcher, known disks, recognising, images, Assign), ExaminationService (16 disks at once), ArrayService (letters, manual
-                        assignment, EnsureNoSource), SafeAttachService, SettingsService, AccessPolicy, SampleData, setup/update/autostart from the scaffolding
-  Infrastructure/       Disks/ (WindowsDisks, WindowsHealth, MacDisks, DeviceSource, SystemDisks), RescueStore (SQLite rescue.db: Disk, ArrayLabel), …
-  Platform/Mac/         MacMountGuard (refuses mounts through the disk arbitration)
-src/ThixRescue          pages DisksPage, DiskPage, ArraysPage, ArrayPage, LabelsPage, SettingsPage, AboutPage; Labels/LabelSheet (PDF with Skia); Controls/Look, ExaminationPanel;
+  Business/             static classes: DiskService (watcher, known disks, recognising, images, Assign), ExaminationService (16 disks at once), ImagingService (jobs, the checks of the form, going on,
+                        comparing), ArrayService (letters, manual assignment, EnsureNoSource), SafeAttachService, SettingsService, AccessPolicy, SampleData, setup/update/autostart from the scaffolding
+  Infrastructure/       Disks/ (WindowsDisks, WindowsHealth, MacDisks, DeviceSource, SystemDisks), RescueStore (SQLite rescue.db: Disk, DiskImage, ArrayLabel), …
+  Platform/             KeepAwake (while an image is made), Mac/MacMountGuard (refuses mounts through the disk arbitration)
+src/ThixRescue          pages DisksPage, DiskPage, ArraysPage, ArrayPage, LabelsPage, ImagesPage (+ ImageForm), SettingsPage, AboutPage; Labels/LabelSheet (PDF with Skia); Controls/Look,
+                        ExaminationPanel, ImagingCard, SectorMap;
                         Texts = the words of every model value
 ```
 
@@ -70,8 +75,19 @@ src/ThixRescue          pages DisksPage, DiskPage, ArraysPage, ArrayPage, Labels
 **The places of the samples (`Fingerprint.OffsetsFor`) must never change:** stored fingerprints would be worthless. `RecoveryTests` pins them.
 
 Known gaps: the order of the disks without metadata (stage 3), a RAID 10 without metadata (it shows as its mirrored pairs unless a file system on it leaves traces), members whose data begins at different places and without metadata, two mirrored disks without metadata in a dock
-that reports one serial number, a copy of a member as an image (it looks like one more disk), a stale signature of an old controller that hides a newer LVM, ZFS or Btrfs on the same
+that reports one serial number, a foreign image of a mirrored disk without metadata (it looks like one more disk), a stale signature of an old controller that hides a newer LVM, ZFS or Btrfs on the same
 disk. Never checked against real data: real controllers (DDF and Intel RST only as mdadm writes them), dynamic disks, Storage Spaces, and the old controllers beyond one RAID 0 sample each.
+
+## Images
+
+- The order of the passes spares a dying disk: 1 MiB blocks forward, after a defect more and more is skipped; backward over the gaps; what is left; then the edges of the defects in 4 KiB, the
+  inside, and the last tries sector by sector.
+- **A failed read is only a defect when the disk is still there.** The list of disks is asked, and after 8 defects in a row a place that was good before is read again; if that fails, too, the
+  defects since the last good read are taken back and the image pauses (`DiskGoneException`).
+- **What is missing in an image is not empty:** `MissingAreaException` (not read yet) and `IOException` (a defect) become *unknown* samples in the fingerprint, which neither match nor
+  differ. A new fingerprint keeps what an earlier one of the same disk knew.
+- An image is not a disk of its own: `DiskEntry.Source` is the finished image, else the disk, else the unfinished image. `DiskService.Recognize` links an opened image to its disk by the
+  stored record, the map's facts, or the same member id in the same array.
 
 ## Conventions
 
@@ -90,5 +106,5 @@ disk. Never checked against real data: real controllers (DDF and Intel RST only 
 
 ## Never verified here
 
-Real disks behind a controller, a dock or under macOS; the UAC start of the reader; "Sicher anschließen" (the diskpart script) on a real Windows; the password dialog and the serial numbers
+Real disks behind a controller or a dock (the raw device of macOS is checked with an attached image file on the Mac mini, 19.12.2026); the UAC start of the reader; "Sicher anschließen" (the diskpart script) on a real Windows; the password dialog and the serial numbers
 of ioreg on a real Mac.

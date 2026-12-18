@@ -43,7 +43,7 @@ internal static class Snapshot
     private static readonly string[] ThemedPictures =
     [
         "setup-welcome", "setup-options", "setup-progress", "setup-finish", "setup-update", "setup-uninstall",
-        "main-disks", "main-disk", "main-disk-metadata", "main-disk-assignment", "main-arrays", "main-array", "main-labels", "main-settings", "main-about", "main-folded", "toast",
+        "main-disks", "main-disk", "main-disk-metadata", "main-disk-assignment", "main-arrays", "main-array", "main-labels", "main-images", "main-image-form", "main-settings", "main-about", "main-folded", "toast",
     ];
 
     /// <summary>Every file a snapshot writes (the tray icons are the same in both themes).</summary>
@@ -218,6 +218,17 @@ internal static class Snapshot
                      ("arrays", window.ShowArrays),
                      ("array", () => window.ShowArray("A")),
                      ("labels", () => window.ShowLabels()),
+                     ("images", () =>
+                     {
+                         ImagingService.ShowSample(SampleData.RunningImage());
+                         window.ShowImages();
+                     }),
+                     ("image-form", () =>
+                     {
+                         ImagingService.ShowSample(null);
+                         window.ShowImages(SampleData.Connected[^1].Id);
+                         window.ImagesPage.Form.PathBox.Text = OperatingSystem.IsMacOS() ? "/Volumes/Rettung/WDC-WD20EZRZ.img" : @"R:\Rettung\WDC-WD20EZRZ.img";
+                     }),
                      ("settings", () => window.ShowSettings(Pages.SettingsPage.GeneralTab)),
                  })
         {
@@ -300,11 +311,14 @@ internal static class Snapshot
         AccessPolicy.UsePolicyReaderForTests(_ => false);
         DiskService.ListForTests = () => SampleData.Connected;
         SafeAttachService.ReadForTests = () => new SafeAttachService.State(3, false);
+        ImagingService.SpaceForTests = _ => (1_400_000_000_000, "NTFS");
         ProcessRunner.ForTests = (_, _) => new ProcessResult(0, "", "");
         return new Restore(() =>
         {
             ProcessRunner.ForTests = null;
             DiskService.ListForTests = null;
+            Core.Models.DiskImage.ExistsForTests = null;
+            ImagingService.SpaceForTests = null;
             SafeAttachService.ReadForTests = null;
             AccessPolicy.UsePolicyReaderForTests(null);
             AutostartService.UseInMemoryEntry(null);

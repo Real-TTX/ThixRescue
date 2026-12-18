@@ -1,3 +1,4 @@
+using ThixRescue.Core.Imaging;
 using ThixRescue.Core.Infrastructure;
 using ThixRescue.Core.Models;
 using ThixRescue.Core.Recovery;
@@ -6,7 +7,8 @@ namespace ThixRescue.Core.Business;
 
 /// <summary>
 /// An invented box of 14 disks for the snapshots, the self test and the tests: a Synology NAS with an outdated disk (A), a RAID 6 without metadata that misses a
-/// disk and was examined one by one (found by its parity), an Intel mirror, a striped pair found by its partition table, and a single failing disk.
+/// disk and was examined one by one (found by its parity), an Intel mirror, a striped pair found by its partition table, and a single failing disk. Two of them
+/// have an image, and one of the failing disk is being made (<see cref="RunningImage"/>).
 /// The arrays are found by the real code from what the records say.
 /// </summary>
 internal static class SampleData
@@ -126,11 +128,46 @@ internal static class SampleData
             RescueStore.SaveDisk(disk);
         }
 
+        CreateImages(disks, now);
         Connected = [.. disks.Where(disk => now - disk.Examined < TimeSpan.FromHours(1)).Select((disk, index) => new DiskDevice
         {
             Id = OperatingSystem.IsMacOS() ? $"/dev/disk{index + 4}" : $@"\\.\PhysicalDrive{index + 1}", Number = index + 1, Model = disk.Model, Serial = disk.Serial, Size = disk.Size, Bus = disk.Bus,
         })];
         DiskService.Reset();
+    }
+
+    /// <summary>The image of the failing disk at 62 percent, with a few defects.</summary>
+    public static ImagingJob RunningImage()
+    {
+        var disk = Connected.Single(device => device.Serial == "WD-WCC4M6KD11PE");
+        const int mebibyte = 1 << 20;
+        var map = new RescueMap(disk.Size);
+        map.Set(0, disk.Size / 100 * 62 / mebibyte * mebibyte, AreaState.Done);
+        foreach (var perMille in new[] { 118, 121, 342, 344, 346, 377, 512, 546, 548 })
+        {
+            map.Set(disk.Size / 1000 / mebibyte * perMille * mebibyte, 8192, AreaState.Bad);
+        }
+
+        var (done, bad) = (map.Count(AreaState.Done), map.Count(AreaState.Bad));
+        return new ImagingJob(new DiskImage { Id = new Guid(9, 0, 0, new byte[8]), Path = Folder + "WDC-WD20EZRZ.img", Model = disk.Model, Serial = disk.Serial, Size = disk.Size, Created = AppClock.UtcNow }, isComparison: false)
+        {
+            Map = map, Progress = new ImagingProgress(ImagingPhase.Copying, 1, disk.Size, done, bad, disk.Size - done - bad, 96_000_000),
+        };
+    }
+
+    private static string Folder => OperatingSystem.IsMacOS() ? "/Volumes/Rettung/" : @"R:\Rettung\";
+
+    private static void CreateImages(List<KnownDisk> disks, DateTimeOffset now)
+    {
+        DiskImage.ExistsForTests = path => path.StartsWith(Folder, StringComparison.Ordinal);
+        var (nas, large) = (disks.Single(disk => disk.Serial == "WD-WCC7K4TN90LA"), disks.Single(disk => disk.Serial == "WKD1F7RP"));
+        DiskImage Image(int number, KnownDisk disk, ImageState state, double part, long bad, TimeSpan ago) => new()
+        {
+            Id = new Guid(number, 0, 0, new byte[8]), DiskId = disk.Id, Path = $"{Folder}{disk.Model.Replace(' ', '-')}-{disk.Serial}.img", Model = disk.Model, Serial = disk.Serial, Size = disk.Size, State = state,
+            DoneBytes = (long)(disk.Size * part) - bad, BadBytes = bad, Created = now - ago, Updated = now - ago,
+        };
+        RescueStore.SaveImage(Image(1, nas, ImageState.Complete, 1, 65_536, TimeSpan.FromHours(20)));
+        RescueStore.SaveImage(Image(2, large, ImageState.Paused, 0.34, 0, TimeSpan.FromHours(25)));
     }
 
     private static PartitionTable NasTable() => new()

@@ -81,6 +81,7 @@ internal static class ReaderHost
         private readonly Func<string, HealthReport> _readHealth;
         private readonly Action<ReaderResponse> _answer;
         private Recovery.IBlockSource? _source;
+        private int _users;
 
         public DiskWorker(string disk, Func<IReadOnlyList<DiskDevice>> list, Func<string, Recovery.IBlockSource> open, Func<string, HealthReport> readHealth, Action<ReaderResponse> answer)
         {
@@ -124,8 +125,12 @@ internal static class ReaderHost
                 case ReaderOperation.Health:
                     return JsonSerializer.SerializeToUtf8Bytes(_readHealth(_disk), RescueStore.Json);
                 default:
-                    (_source as IDisposable)?.Dispose();
-                    _source = null;
+                    if (_users > 0 && --_users == 0)
+                    {
+                        (_source as IDisposable)?.Dispose();
+                        _source = null;
+                    }
+
                     return [];
             }
         }
@@ -139,8 +144,8 @@ internal static class ReaderHost
                 throw new IOException("Another disk was plugged in meanwhile.");
             }
 
-            (_source as IDisposable)?.Dispose();
-            _source = _open(_disk);
+            _source ??= _open(_disk);
+            _users++;
         }
     }
 }

@@ -117,6 +117,7 @@ public partial class App : Application
 
         DiskService.Start();
         ExaminationService.Finished += OnExamined;
+        ImagingService.Finished += OnImaged;
 
         // After an update asked for in the window (or with the window open) the window comes back, even though the restart says "--tray".
         // Without the tray a start in the background would leave nothing to see: then the window shows.
@@ -169,14 +170,33 @@ public partial class App : Application
             : F("{0} {1} nicht lesbar.", "{0} {1} not readable.", text, Texts.Disks(result.Failed.Count)), isWarning: result.Failed.Count > 0, navigate: window => window.ShowArrays());
     });
 
+    /// <summary>An image is done, stopped by itself or was compared: hours later nobody sits in front of the window.</summary>
+    private void OnImaged(object? sender, ImagingOutcome outcome) => Ui.Post(() =>
+    {
+        if (!SettingsService.Get().NotifyWhenDone || outcome.IsStopped || _mainWindow is { IsVisible: true, IsActive: true })
+        {
+            return;
+        }
+
+        var title = outcome.Problem is null ? outcome.IsComparison ? T("Image geprüft", "Image checked") : T("Image fertig", "Image finished") : T("Image braucht dich", "Image needs you");
+        _trayIcon?.ShowNotification(title, $"{outcome.Image.Model}: {outcome.Problem ?? Texts.ImageState(outcome.Image).Text}", isWarning: outcome.Problem is not null, navigate: window => window.ShowImages());
+    });
+
     /// <summary>
     /// "Beenden" from the tray or the menu – and closing the window with "Anwendung ins Tray minimieren" off. A running examination just ends: it only reads,
-    /// and the disks that are done are kept.
+    /// and the disks that are done are kept. While an image is made it asks first; ending pauses the image.
     /// </summary>
-    public Task RequestExitAsync()
+    public async Task RequestExitAsync()
     {
+        if (ImagingService.Jobs.FirstOrDefault(job => !job.IsComparison) is { } job
+            && !await Dialogs.ConfirmDialog.AskAsync(_mainWindow is { IsVisible: true } ? _mainWindow : null, T("Image anhalten und beenden?", "Pause the image and quit?"),
+                F("Das Image von „{0}“ ist noch nicht fertig. Beenden hält es an, du kannst es später fortsetzen.", "The image of “{0}” is not finished yet. Quitting pauses it, you can continue it later.", job.Image.Model),
+                T("Anhalten und beenden", "Pause and quit")))
+        {
+            return;
+        }
+
         ExitApplication();
-        return Task.CompletedTask;
     }
 
     /// <summary>A notification of ThixRescue (a click opens the window).</summary>
@@ -244,6 +264,7 @@ public partial class App : Application
         }
 
         ExaminationService.Cancel();
+        Step("images", () => ImagingService.StopAll(TimeSpan.FromSeconds(8)));
         Step("disks", DiskService.Stop);
         Step("mounting", SafeAttachService.Stop);
         Step("reader", Core.Reading.DiskAccess.Close);

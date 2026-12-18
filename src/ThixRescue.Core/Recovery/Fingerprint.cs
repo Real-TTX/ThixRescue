@@ -46,6 +46,11 @@ public sealed class Fingerprint
 
     public bool IsBlank(int index) => index >= Count || this[index].IndexOfAnyExcept(0UL) < 0;
 
+    /// <summary>The place could not be read: nobody knows what is there.</summary>
+    public bool IsUnknown(int index) => index < Count && this[index].IndexOfAnyExcept(ulong.MaxValue) < 0;
+
+    public static void MarkUnknown(Span<ulong> hash) => hash.Fill(ulong.MaxValue);
+
     public static void Hash(ReadOnlySpan<byte> sample, Span<ulong> hash)
     {
         hash.Clear();
@@ -68,6 +73,21 @@ public sealed class Fingerprint
     }
 
     public static Fingerprint FromHashes(ulong[] hashes) => new(hashes);
+
+    /// <summary>The places that are unknown here and known in an earlier fingerprint of the same disk are taken from there.</summary>
+    public Fingerprint FilledFrom(Fingerprint earlier)
+    {
+        var hashes = _hashes.ToArray();
+        for (var index = 0; index < Math.Min(Count, earlier.Count); index++)
+        {
+            if (IsUnknown(index))
+            {
+                earlier[index].CopyTo(hashes.AsSpan(index * Words));
+            }
+        }
+
+        return new Fingerprint(hashes);
+    }
 
     public byte[] ToBytes()
     {
@@ -102,7 +122,7 @@ public sealed class Fingerprint
         int compared = 0, equal = 0;
         for (var index = 0; index < Math.Min(Count, other.Count); index++)
         {
-            if (IsBlank(index) && other.IsBlank(index))
+            if ((IsBlank(index) && other.IsBlank(index)) || IsUnknown(index) || other.IsUnknown(index))
             {
                 continue;
             }

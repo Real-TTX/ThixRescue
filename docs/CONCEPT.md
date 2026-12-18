@@ -1,6 +1,6 @@
 # ThixRescue – Konzept
 
-Stand 18.12.2026, vom Owner freigegeben („Ja, anfangen“). **Gebaut: Etappe 0 und 1.** Auftrag des Owners: „Neues Projekt wie ThixFlash, nur eine Anwendung wie ReclaiMe Pro: RAID-Finder,
+Stand 18.12.2026, vom Owner freigegeben („Ja, anfangen“). **Gebaut: Etappe 0, 1 und 2.** Auftrag des Owners: „Neues Projekt wie ThixFlash, nur eine Anwendung wie ReclaiMe Pro: RAID-Finder,
 Rekonstruktion und Datenrettung, gelöschte Partitionen wiederherstellen, komplette Recovery-Struktur. Ich will damit rausfinden, welche Platte zu
 welchem RAID gehört.“
 
@@ -131,6 +131,14 @@ Seriennummer, damit man die echten Platten beschriften kann.
 - **Images:** mehrere Durchgänge wie bei ddrescue (erst die guten Bereiche, dann die schlechten), mit Karte der defekten Sektoren, Pause und Fortsetzen. Ein
   Image verhält sich überall wie eine Platte; VHDX und VMDK lassen sich ebenfalls öffnen.
 
+**Was beim Bauen von Etappe 2 dazukam:**
+
+- Die Karte der Sektoren ist eine Mapfile von ddrescue. Ein dort begonnenes Image lässt sich in ThixRescue fortsetzen und umgekehrt.
+- Antwortet die Platte nicht mehr (Kabel, hängendes Dock), hält das Image an. Vermeintliche Defekte seit dem letzten guten Lesen nimmt die App zurück.
+- Vor dem Fortsetzen vergleicht die App Stichproben, damit nie zwei Platten in einem Image landen.
+- Lücken in einem unfertigen Image gelten als unbekannt, nicht als leer. Deshalb stört ein halbes Image die Zuordnung nicht.
+- Ist ein Image fertig, liest die App nur noch daraus und schont die Platte.
+
 ## 5. Oberfläche
 
 | Seite | Inhalt |
@@ -146,7 +154,7 @@ Seriennummer, damit man die echten Platten beschriften kann.
 
 Das Mockup in [`mockup/`](../mockup) ist kein gezeichnetes Bild, sondern der Stack der anderen Desktop-Apps: .NET 10, Avalonia 11.3 und MatDesktop 0.6.1
 (unveränderte Kopie aus ThixFlash) samt Tabellen, Werkzeugleiste, Formularen und Aktionsleiste von dort. Nur die Akzentfarbe ist eigen. Platten,
-Verbünde und Plattenkarte sind inzwischen in der App; die übrigen Seiten ziehen mit ihrer Etappe um.
+Verbünde, Plattenkarte und Sichern sind inzwischen in der App; die übrigen Seiten ziehen mit ihrer Etappe um.
 
 Es zeigt erfundene Platten, öffnet keine echten und hat nur deutsche Texte (die App wird zweisprachig). Klickbar sind die Seiten, Suche und Filter bei Platten,
 Verbünden und Dateien, die Vorschläge im Aufbau und der Weg von der Platte über den Verbund zu den Dateien. Alles andere ist nur Ansicht: Drucken, Speichern,
@@ -186,7 +194,7 @@ liefert Daten von vielen Platten gleichzeitig.
 
 ## 7. Etappen
 
-Jede Etappe ist für sich benutzbar. Etappe 0 und 1 sind gebaut (18.12.2026); an echten Platten müssen sie sich noch bewähren.
+Jede Etappe ist für sich benutzbar. Etappe 0 und 1 sind seit 18.12.2026 gebaut, Etappe 2 seit 19.12.2026; an echten Platten müssen sie sich noch bewähren.
 
 | | Etappe | Fertig, wenn |
 | --- | --- | --- |

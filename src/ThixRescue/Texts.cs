@@ -1,4 +1,5 @@
 using ThixRescue.Core.Business;
+using ThixRescue.Core.Imaging;
 using ThixRescue.Core.Models;
 
 namespace ThixRescue;
@@ -46,9 +47,16 @@ internal static class Texts
     };
 
     /// <summary>Where the disk hangs, or when it was last examined.</summary>
-    public static string Link(DiskEntry entry) => entry.Device is { } device
-        ? device.IsSystem ? F("{0}, System", "{0}, system", Bus(device.Bus)) : Bus(device.Bus)
-        : F("Gemerkt, {0}", "Remembered, {0}", entry.Known!.Examined.ToLocalTime().ToString(IsGerman ? "dd.MM." : "MMM d", Culture));
+    public static string Link(DiskEntry entry)
+    {
+        var image = entry.Image is null ? "" : entry.Image.State == Core.Models.ImageState.Complete ? "Image" : T("Teil-Image", "Partial image");
+        if (entry.Device is { } device)
+        {
+            return string.Join(", ", new[] { Bus(device.Bus), device.IsSystem ? T("System", "system") : "", image }.Where(part => part.Length > 0));
+        }
+
+        return image.Length > 0 ? image : F("Gemerkt, {0}", "Remembered, {0}", entry.Known!.Examined.ToLocalTime().ToString(IsGerman ? "dd.MM." : "MMM d", Culture));
+    }
 
     public static string Health(DiskHealth health) => health switch
     {
@@ -214,6 +222,42 @@ internal static class Texts
         return disk.Traces.Count > 0 ? T("Spuren eines Verbunds", "Traces of an array")
             : disk.Table.Partitions.Count > 0 ? Count(disk.Table.Partitions.Count, T("Partition", "partition"), T("Partitionen", "partitions"))
             : Enumerable.Range(0, disk.Fingerprint.Count).All(disk.Fingerprint.IsBlank) ? T("Leer", "Empty") : T("Keine Metadaten", "No metadata");
+    }
+
+    /// <summary>How far an image is, with how bad it is.</summary>
+    public static (DiskHealth Severity, string Text) ImageState(DiskImage image)
+    {
+        if (image.State == Core.Models.ImageState.Complete)
+        {
+            return image.BadBytes == 0 ? (DiskHealth.Good, T("Vollständig", "Complete")) : (DiskHealth.Watch, F("Fertig, {0} nicht lesbar", "Finished, {0} unreadable", Ui.FormatSize(image.BadBytes)));
+        }
+
+        var percent = image.Fraction.ToString("P0", Culture);
+        return image.Obstacle switch
+        {
+            ImageObstacle.DiskGone => (DiskHealth.Bad, F("Platte weg bei {0}", "Disk gone at {0}", percent)),
+            ImageObstacle.TargetFull => (DiskHealth.Bad, F("Ziel voll bei {0}", "Target full at {0}", percent)),
+            ImageObstacle.TargetFailed => (DiskHealth.Bad, F("Schreibfehler bei {0}", "Write error at {0}", percent)),
+            _ => (DiskHealth.Watch, F("Angehalten bei {0}", "Paused at {0}", percent)),
+        };
+    }
+
+    /// <summary>What the image is doing right now: "nach R:\x.img · Durchgang 1: alles, was gut lesbar ist".</summary>
+    public static string ImagingPass(ImagingJob job)
+    {
+        if (job.IsComparison)
+        {
+            return F("Vergleiche mit {0}", "Comparing with {0}", job.Image.Path);
+        }
+
+        var pass = job.Progress?.Phase switch
+        {
+            ImagingPhase.Trimming => T("die Ränder der defekten Stellen", "the edges of the defective spots"),
+            ImagingPhase.Scraping => T("das Innere der defekten Stellen", "the inside of the defective spots"),
+            ImagingPhase.Retrying => F("defekte Sektoren, Versuch {0}", "defective sectors, try {0}", job.Progress.Round),
+            _ => T("alles, was gut lesbar ist", "everything that reads well"),
+        };
+        return F("nach {0} · jetzt: {1}", "to {0} · now: {1}", job.Image.Path, pass);
     }
 
     public static string Content(ContentKind kind) => kind switch

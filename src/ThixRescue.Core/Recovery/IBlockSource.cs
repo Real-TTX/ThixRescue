@@ -17,6 +17,9 @@ public interface IBlockSource
     byte[] Read(long offset, int count);
 }
 
+/// <summary>This part of an image was not read from its disk yet.</summary>
+public sealed class MissingAreaException() : IOException("This part of the image is missing.");
+
 /// <summary>A part of a source (a partition): its bytes count from 0.</summary>
 public sealed class BlockRange(IBlockSource source, long start, long length) : IBlockSource
 {

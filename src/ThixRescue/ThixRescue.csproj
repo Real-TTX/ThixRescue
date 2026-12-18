@@ -68,6 +68,15 @@
     <InternalsVisibleTo Include="ThixRescue.Tests" />
   </ItemGroup>
 
+  <!-- The readers of virtual disks are not marked trimmable: they stay whole. The self test proves it on the published program. -->
+  <ItemGroup>
+    <TrimmerRootAssembly Include="DiscUtils.Core" />
+    <TrimmerRootAssembly Include="DiscUtils.Streams" />
+    <TrimmerRootAssembly Include="DiscUtils.Vhdx" />
+    <TrimmerRootAssembly Include="DiscUtils.Vhd" />
+    <TrimmerRootAssembly Include="DiscUtils.Vmdk" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="Avalonia" Version="$(AvaloniaVersion)" />
     <PackageReference Include="Avalonia.Desktop" Version="$(AvaloniaVersion)" />

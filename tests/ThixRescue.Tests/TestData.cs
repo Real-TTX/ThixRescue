@@ -66,7 +66,7 @@ internal sealed class TestData : IDisposable
         };
         DiskService.Reset();
         DiskService.ListForTests = () => [.. Disks];
-        DiskAccess.OpenForTests = device => _contents.TryGetValue(device.Id, out var content) ? new MemoryDisk(content.Data, content.Health) : throw new IOException("not in the test");
+        DiskAccess.OpenForTests = device => device.IsFile ? new ImageFileDisk(device.Id) : _contents.TryGetValue(device.Id, out var content) ? new MemoryDisk(content.Data, content.Health, offset => BeforeRead?.Invoke(device.Id, offset)) : throw new IOException("not in the test");
         DiskService.Refresh();
     }
 
@@ -74,6 +74,9 @@ internal sealed class TestData : IDisposable
 
     /// <summary>The connected disks (add with <see cref="Connect"/>, take away with <see cref="Disconnect"/>).</summary>
     public List<DiskDevice> Disks { get; } = [];
+
+    /// <summary>Called with the disk and the place before every read; may wait, or throw what the disk would.</summary>
+    public Action<string, long>? BeforeRead { get; set; }
 
     /// <summary>How the system treats new disks in this test.</summary>
     public SafeAttachService.State SafeAttach { get; set; } = new(1, true);
@@ -106,10 +109,14 @@ internal sealed class TestData : IDisposable
 
     public void Dispose()
     {
+        BeforeRead = null;
+        ImagingService.StopAll(TimeSpan.FromSeconds(10));
         DiskService.Stop();
         DiskService.ListForTests = null;
         DiskService.Reset();
         DiskAccess.OpenForTests = null;
+        ImagingService.ShowSample(null);
+        DiskImage.ExistsForTests = null;
         SafeAttachService.ReadForTests = null;
         SafeAttachService.ApplyForTests = null;
         ProcessRunner.ForTests = null;
@@ -129,13 +136,33 @@ internal sealed class TestData : IDisposable
         }
     }
 
-    private sealed class MemoryDisk(byte[] data, HealthReport health) : IOpenDisk
+    /// <summary>An image file, read as the app reads it.</summary>
+    private sealed class ImageFileDisk(string path) : IOpenDisk
+    {
+        private readonly IBlockSource _source = Core.Imaging.ImageSources.Open(path);
+
+        public long Length => _source.Length;
+
+        public int SectorSize => _source.SectorSize;
+
+        public byte[] Read(long offset, int count) => _source.Read(offset, count);
+
+        public HealthReport ReadHealth() => new();
+
+        public void Dispose() => (_source as IDisposable)?.Dispose();
+    }
+
+    private sealed class MemoryDisk(byte[] data, HealthReport health, Action<long> beforeRead) : IOpenDisk
     {
         public long Length => data.Length;
 
         public int SectorSize => 512;
 
-        public byte[] Read(long offset, int count) => new MemorySource(data).Read(offset, count);
+        public byte[] Read(long offset, int count)
+        {
+            beforeRead(offset);
+            return new MemorySource(data).Read(offset, count);
+        }
 
         public HealthReport ReadHealth() => health;
 

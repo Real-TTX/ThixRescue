@@ -27,6 +27,7 @@ public sealed class DisksPage : UserControl, IRescuePage
     private readonly TextBlock _count = new();
     private readonly Button _examine = PageLayout.Primary("search", T("Untersuchen", "Examine"));
     private readonly Button _details = PageLayout.Button("info", "Details");
+    private readonly Button _save = PageLayout.Button("archive", T("Sichern", "Back up"));
     private readonly Button _image = PageLayout.Button("folder-open", T("Image öffnen …", "Open image …"));
     private readonly Button _forget = PageLayout.Delete(T("Vergessen", "Forget"));
     private bool _isFilling;
@@ -55,12 +56,13 @@ public sealed class DisksPage : UserControl, IRescuePage
         _table.RowActivated += (_, _) => OpenDetails();
         _examine.Click += async (_, _) => await ExamineAsync();
         _details.Click += (_, _) => OpenDetails();
+        _save.Click += (_, _) => (Ui.WindowOf(this) as MainWindow)?.ShowImages(Selected() is [{ Device: { } device }] ? device.Id : null);
         _image.Click += async (_, _) => await ChooseImageAsync();
         _forget.Click += async (_, _) => await ForgetAsync();
         Content = PageLayout.List(T("Platten", "Disks"),
             T("Platten anstecken, auch nacheinander: ThixRescue merkt sich jede und sortiert sie nach ihren Verbünden. Gelesen wird nur, geschrieben nie.",
                 "Connect disks, also one after the other: ThixRescue remembers each one and sorts them into their arrays. It only reads, it never writes."),
-            _toolbar, _message, _table, new ActionBar { Children = { _examine, _details, _image, _forget } }, _count, _running);
+            _toolbar, _message, _table, new ActionBar { Children = { _examine, _details, _save, _image, _forget } }, _count, _running);
         DiskService.Changed += (_, _) => Ui.Post(Show);
         SettingsService.Changed += (_, _) => Ui.Post(ShowSafeAttach);
         ExaminationService.Started += (_, _) => Ui.Post(UpdateActions);
@@ -86,15 +88,18 @@ public sealed class DisksPage : UserControl, IRescuePage
         _ = Task.Run(DiskService.Refresh);
     }
 
-    /// <summary>Reads the chosen disks; without a choice the connected ones that are not known yet, else all connected ones (never the system's by itself).</summary>
+    /// <summary>
+    /// Reads the chosen disks – from their finished image when there is one –; without a choice those at hand that are not known yet, else all at hand (never the
+    /// system's by itself).
+    /// </summary>
     public async Task ExamineAsync()
     {
-        var chosen = Selected().Where(entry => entry.IsConnected).Select(entry => entry.Device!).ToList();
+        var chosen = Selected().Where(entry => entry.Source is not null).Select(entry => entry.Source!).ToList();
         if (chosen.Count == 0)
         {
-            var connected = DiskService.Entries().Where(entry => entry.Device is { IsSystem: false }).ToList();
+            var connected = DiskService.Entries().Where(entry => entry.Device is { IsSystem: false } || entry.Image is not null).ToList();
             var unknown = connected.Where(entry => entry.Known is null).ToList();
-            chosen = [.. (unknown.Count > 0 ? unknown : connected).Select(entry => entry.Device!)];
+            chosen = [.. (unknown.Count > 0 ? unknown : connected).Select(entry => entry.Source!)];
         }
 
         _message.Hide();
@@ -140,6 +145,16 @@ public sealed class DisksPage : UserControl, IRescuePage
         }
         else
         {
+            // a disk in a bad state: the image comes before everything else
+            var failing = result.Examined.Where(disk => disk.Verdict == DiskHealth.Bad && DiskService.Find(disk.Id) is { Device.IsFile: false, Image: null }).ToList();
+            if (failing.Count > 0)
+            {
+                _message.Show(failing.Count == 1
+                    ? F("„{0}“ ist in schlechtem Zustand. Sichere sie als Image, bevor du sie weiter benutzt.", "“{0}” is in a bad state. Save it as an image before you use it any further.", failing[0].Model)
+                    : F("{0} sind in schlechtem Zustand. Sichere sie als Image, bevor du sie weiter benutzt.", "{0} are in a bad state. Save them as images before you use them any further.", Texts.Disks(failing.Count)), InfoSeverity.Warning);
+                return;
+            }
+
             _message.Show(newArrays > 0
                 ? F("{0} untersucht, {1} neu gefunden.", "{0} examined, {1} newly found.", Texts.Disks(result.Examined.Count), Texts.Arrays(newArrays))
                 : F("{0} untersucht.", "{0} examined.", Texts.Disks(result.Examined.Count)), InfoSeverity.Success);
@@ -157,7 +172,7 @@ public sealed class DisksPage : UserControl, IRescuePage
         {
             Title = T("Image einer Platte öffnen", "Open the image of a disk"),
             AllowMultiple = false,
-            FileTypeFilter = [new FilePickerFileType(T("Rohe Images", "Raw images")) { Patterns = ["*.img", "*.dd", "*.raw", "*.bin", "*.001"] }, FilePickerFileTypes.All],
+            FileTypeFilter = [new FilePickerFileType(T("Images und virtuelle Platten", "Images and virtual disks")) { Patterns = Core.Imaging.ImageSources.Patterns }, FilePickerFileTypes.All],
         });
         if (files.FirstOrDefault()?.TryGetLocalPath() is { } path)
         {
@@ -262,8 +277,9 @@ public sealed class DisksPage : UserControl, IRescuePage
     {
         _running.Refresh();
         var chosen = Selected();
-        var connected = DiskService.Entries().Any(entry => entry.Device is { IsSystem: false });
-        _examine.IsEnabled = !ExaminationService.IsBusy && !AccessPolicy.IsReadingDisabled && (chosen.Count == 0 ? connected : chosen.Any(entry => entry.IsConnected));
+        var connected = DiskService.Entries().Any(entry => entry.Device is { IsSystem: false } || entry.Image is not null);
+        _examine.IsEnabled = !ExaminationService.IsBusy && !AccessPolicy.IsReadingDisabled && (chosen.Count == 0 ? connected : chosen.Any(entry => entry.Source is not null));
+        _save.IsEnabled = !AccessPolicy.IsReadingDisabled && (chosen.Count == 0 || chosen is [{ Device: { IsFile: false, IsSystem: false } }]);
         _details.IsEnabled = chosen is [{ Known: not null }];
         _image.IsEnabled = !ExaminationService.IsBusy && !AccessPolicy.IsReadingDisabled;
         _forget.IsEnabled = !ExaminationService.IsBusy && chosen.Any(entry => entry.Known is not null || entry.Device is { IsFile: true });

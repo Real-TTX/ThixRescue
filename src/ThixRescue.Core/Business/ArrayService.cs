@@ -49,23 +49,24 @@ public static class ArrayService
     /// <summary>
     /// Nothing is ever saved onto a disk that is being rescued: refuses a path on a connected disk that belongs to an array or has defects.
     /// </summary>
-    public static void EnsureNoSource(string path)
+    public static void EnsureNoSource(string path, string field = "Target")
     {
         var full = Path.GetFullPath(path);
-        var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
         var target = DiskService.Entries()
             .Where(entry => entry.Device is { IsFile: false })
-            .SelectMany(entry => entry.Device!.Volumes.Where(volume => volume.MountPoint.Length > 0 && IsBelow(full, volume.MountPoint, comparison)).Select(volume => (Entry: entry, volume.MountPoint)))
+            .SelectMany(entry => entry.Device!.Volumes.Where(volume => volume.MountPoint.Length > 0 && IsBelow(full, volume.MountPoint)).Select(volume => (Entry: entry, volume.MountPoint)))
             .OrderByDescending(found => found.MountPoint.Length).Select(found => found.Entry).FirstOrDefault();
         if (target?.Known is { } known && !target.Device!.IsSystem && (Of(known.Id) is not null || known.Verdict == DiskHealth.Bad))
         {
             throw new BusinessException(F("„{0}“ gehört zu den untersuchten Platten. Bitte ein anderes Laufwerk wählen, damit dort nichts überschrieben wird.",
-                "“{0}” is one of the examined disks. Please choose another drive, so nothing on it is overwritten.", known.Model), "Target");
+                "“{0}” is one of the examined disks. Please choose another drive, so nothing on it is overwritten.", known.Model), field);
         }
     }
 
-    private static bool IsBelow(string path, string mountPoint, StringComparison comparison)
+    /// <summary>The path lies on the volume that is mounted there.</summary>
+    internal static bool IsBelow(string path, string mountPoint)
     {
+        var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
         var root = mountPoint.TrimEnd('/', '\\');
         return root.Length == 0 || (path.StartsWith(root, comparison) && (path.Length == root.Length || path[root.Length] is '/' or '\\'));
     }

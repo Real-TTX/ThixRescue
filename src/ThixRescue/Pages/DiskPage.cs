@@ -36,6 +36,8 @@ public sealed class DiskPage : UserControl, IRescuePage
         _save.Click += (_, _) => Save();
         var labels = PageLayout.Button("print", T("Plattenkarte", "Disk labels"));
         labels.Click += (_, _) => (Ui.WindowOf(this) as MainWindow)?.ShowLabels();
+        var save = PageLayout.Button("archive", T("Sichern", "Back up"));
+        save.Click += (_, _) => (Ui.WindowOf(this) as MainWindow)?.ShowImages(DiskService.Find(_id)?.Device is { IsFile: false } device ? device.Id : "");
         var back = PageLayout.Back();
         back.Click += (_, _) => (Ui.WindowOf(this) as MainWindow)?.ShowDisks();
         _assignTab = PageLayout.Tab(T("Zuordnung", "Assignment"), FormFields.Column(
@@ -46,7 +48,7 @@ public sealed class DiskPage : UserControl, IRescuePage
         };
         _tabs.SelectionChanged += (_, _) => _save.IsVisible = _tabs.SelectedItem == _assignTab;
         _save.IsVisible = false;
-        Content = PageLayout.Form(PageLayout.Header(_title, _subtitle), _message, _tabs, new ActionBar { Children = { _save, labels, back } });
+        Content = PageLayout.Form(PageLayout.Header(_title, _subtitle), _message, _tabs, new ActionBar { Children = { _save, save, labels, back } });
         Refresh();
     }
 
@@ -76,12 +78,12 @@ public sealed class DiskPage : UserControl, IRescuePage
 
         _title.Text = disk.Model.Length > 0 ? disk.Model : T("Platte ohne Namen", "Disk without a name");
         _subtitle.Text = string.Join(" · ", new[] { disk.Serial, Texts.DiskSize(disk.Size), Texts.Link(entry) }.Where(part => part.Length > 0));
-        _overview.Facts = [.. OverviewOf(disk)];
+        _overview.Facts = [.. OverviewOf(disk, entry.Image)];
         ShowMetadata(disk);
         ShowAssignment(disk);
     }
 
-    private static IEnumerable<MatFact> OverviewOf(KnownDisk disk)
+    private static IEnumerable<MatFact> OverviewOf(KnownDisk disk, DiskImage? image)
     {
         if (ArrayService.Of(disk.Id) is { } found)
         {
@@ -96,6 +98,11 @@ public sealed class DiskPage : UserControl, IRescuePage
 
         yield return new MatFact(T("Seriennummer", "Serial number"), disk.Serial.Length > 0 ? disk.Serial : T("Meldet die Platte nicht", "Not reported by the disk"), IsMono: disk.Serial.Length > 0);
         yield return new MatFact(T("Größe", "Size"), $"{Texts.DiskSize(disk.Size)} ({F("{0} Bytes", "{0} bytes", Ui.FormatCount(disk.Size))})");
+        if (image is not null)
+        {
+            yield return new MatFact("Image", $"{Texts.ImageState(image).Text}: {image.Path}");
+        }
+
         yield return new MatFact(T("Zustand", "Health"), Texts.Health(disk.Verdict));
         var health = disk.Health;
         if (health.PowerOnHours is { } hours)

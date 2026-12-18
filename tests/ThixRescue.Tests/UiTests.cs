@@ -120,6 +120,52 @@ public sealed class UiTests
     }
 
     [AvaloniaFact]
+    public void An_image_is_begun_in_the_form_paused_in_its_card_and_continued_from_the_list()
+    {
+        using var data = new TestData();
+        var failing = new HealthReport { PendingSectors = 200 }.Judge();
+        var disk = data.Connect("SN-9", Arrays.Content(24 << 20, 9), model: "WDC WD20EZRZ", health: failing);
+        var window = Open();
+        Wait(window, window.DisksPage.ExamineAsync());
+        Assert.Contains("Sichere sie als Image", window.DisksPage.Message.Text, StringComparison.Ordinal);
+
+        window.ShowImages(disk.Id);
+        Settle(window);
+        var page = window.ImagesPage;
+        Assert.EndsWith("WDC-WD20EZRZ-SN-9.img", page.Form.PathBox.Text, StringComparison.Ordinal);
+        page.Form.PathBox.Text = Path.Combine(data.Folder, "fehlt", "x.img");
+        Wait(window, page.Form.StartAsync());
+        Assert.Equal("Diesen Ordner gibt es nicht.", FieldError(window, "Path"));
+
+        data.BeforeRead = (_, offset) => Thread.Sleep(offset > 8 << 20 ? 400 : 0);
+        page.Form.PathBox.Text = Path.Combine(data.Folder, "x.img");
+        Wait(window, page.Form.StartAsync());
+        var card = Assert.IsType<ImagingCard>(Assert.Single(page.Cards.Children));
+        WaitUntil(window, () => card.Job.Progress is { Done: >= 8 << 20 });
+        Assert.StartsWith("Image von WDC WD20EZRZ · ", window.StatusLine, StringComparison.Ordinal);
+        Assert.Empty(page.Table.Items);
+        Save(window, "imaging");
+        card.StopButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        WaitUntil(window, () => page.Table.Items.Count == 1);
+        Assert.Empty(page.Cards.Children);
+        Assert.Contains("angehalten", page.Message.Text, StringComparison.Ordinal);
+        Assert.Contains(TextsOf(window), text => text.StartsWith("Angehalten bei", StringComparison.Ordinal));
+
+        data.BeforeRead = null;
+        page.Table.Select([page.Table.Items[0]]);
+        Settle(window);
+        page.ResumeButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        WaitUntil(window, () => page.Message.Text?.Contains("alles gelesen", StringComparison.Ordinal) == true);
+        Assert.Contains("Vollständig", TextsOf(window));
+
+        // the disk is now read from its image
+        window.ShowDisks();
+        Settle(window);
+        Assert.Contains("SATA, Image", TextsOf(window));
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void Connecting_safely_is_a_switch_that_says_what_it_did()
     {
         using var data = new TestData();
@@ -158,7 +204,7 @@ public sealed class UiTests
             Assert.Equal("8 Platten angeschlossen, 6 gemerkt", window.StatusLine);
             foreach (var (key, page, name) in new (PhysicalKey Key, Type Page, string Name)[]
                      {
-                         (PhysicalKey.Digit2, typeof(ArraysPage), "arrays"), (PhysicalKey.Comma, typeof(SettingsPage), "settings"), (PhysicalKey.Digit1, typeof(DisksPage), "disks"),
+                         (PhysicalKey.Digit2, typeof(ArraysPage), "arrays"), (PhysicalKey.Digit3, typeof(ImagesPage), "images"), (PhysicalKey.Comma, typeof(SettingsPage), "settings"), (PhysicalKey.Digit1, typeof(DisksPage), "disks"),
                      })
             {
                 window.KeyPressQwerty(key, CommandModifier);
@@ -202,6 +248,7 @@ public sealed class UiTests
         // 1x, the size the windows have on screen
         Assert.Equal((1180, 820), PictureSize(folder, "main-disks-dark.png"));
         Assert.Contains("main-arrays-light.png", report.Written);
+        Assert.Contains("main-images-light.png", report.Written);
         Assert.Equal((64, 64), PictureSize(folder, "tray-icon-windows.png"));
 
         // Clock, version and computer name run and read as before.
@@ -329,7 +376,7 @@ public sealed class UiTests
         var entries = tray.Menu.Build();
         Assert.Equal($"ThixRescue {AppInfo.Version}", entries[0].Text);
         Assert.Equal("ThixRescue öffnen", entries[3].Text);
-        Assert.Equal(["Platten", "Verbünde"], entries.Where(entry => entry.Role == MatTrayRole.Own).Select(entry => entry.Text));
+        Assert.Equal(["Platten", "Verbünde", "Sichern"], entries.Where(entry => entry.Role == MatTrayRole.Own).Select(entry => entry.Text));
         Assert.Equal(MatState.Running, Tray.TrayIcon.State);
         Assert.Equal("Beenden", entries[^1].Text);
 

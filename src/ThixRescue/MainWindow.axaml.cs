@@ -17,19 +17,21 @@ using ThixRescue.Pages;
 namespace ThixRescue;
 
 /// <summary>
-/// The main window: Platten (with the details of a disk), Verbünde (with the details of an array and the labels), the settings and About in one window
-/// (DESK-03/04). The middle of the title bar shows the running examination with its progress, or the disks connected. With "Anwendung ins Tray minimieren"
-/// (TrayBehavior) closing the window only hides it; without it closing ends ThixRescue like "Beenden". Keys: Ctrl/Cmd+1 and 2 the sections, +, settings,
+/// The main window: Platten (with the details of a disk), Verbünde (with the details of an array and the labels), Sichern (the images), the settings and About in one window
+/// (DESK-03/04). The middle of the title bar shows the running examination or image with its progress, or the disks connected. With "Anwendung ins Tray minimieren"
+/// (TrayBehavior) closing the window only hides it; without it closing ends ThixRescue like "Beenden". Keys: Ctrl/Cmd+1 … 3 the sections, +, settings,
 /// +B fold the menu, F5 refresh.
 /// </summary>
 public partial class MainWindow : MatWindow
 {
     private readonly Lazy<DisksPage> _disks = new(() => new DisksPage());
     private readonly Lazy<ArraysPage> _arrays = new(() => new ArraysPage());
+    private readonly Lazy<ImagesPage> _images = new(() => new ImagesPage());
     private readonly Lazy<SettingsPage> _settings = new(() => new SettingsPage());
     private readonly Lazy<AboutPage> _about = new(() => new AboutPage());
     private readonly MatNavItem _navDisks;
     private readonly MatNavItem _navArrays;
+    private readonly MatNavItem _navImages;
     private readonly MatNavItem _navSettings;
 
     public MainWindow()
@@ -52,8 +54,9 @@ public partial class MainWindow : MatWindow
         var command = Ui.CommandKey.Name;
         _navDisks = new MatNavItem("hard-drive", T("Platten", "Disks"), $"{command}+1");
         _navArrays = new MatNavItem("layers", T("Verbünde", "Arrays"), $"{command}+2");
+        _navImages = new MatNavItem("archive", T("Sichern", "Back up"), $"{command}+3");
         _navSettings = new MatNavItem("settings", T("Einstellungen", "Settings"), $"{command}+,");
-        Sidebar.Items.AddRange([_navDisks, _navArrays]);
+        Sidebar.Items.AddRange([_navDisks, _navArrays, _navImages]);
         Sidebar.Settings = _navSettings;
         Sidebar.Version = AppInfo.Version;
         Sidebar.Channel = AppInfo.Channel;
@@ -68,7 +71,17 @@ public partial class MainWindow : MatWindow
             SettingsService.Remember(current => current with { IsSidebarCollapsed = folded });
             ApplySidebar();
         };
-        StatusButton.Click += (_, _) => ShowDisks();
+        StatusButton.Click += (_, _) =>
+        {
+            if (!ExaminationService.IsBusy && ImagingService.IsBusy)
+            {
+                ShowImages();
+            }
+            else
+            {
+                ShowDisks();
+            }
+        };
         PlacementChanged += (_, placement) => SettingsService.Remember(current => current with
         {
             WindowX = placement.X,
@@ -85,6 +98,8 @@ public partial class MainWindow : MatWindow
         ExaminationService.Started += (_, _) => Ui.Post(RefreshStatus);
         ExaminationService.ProgressChanged += (_, _) => Ui.Post(RefreshStatus);
         ExaminationService.Finished += (_, _) => Ui.Post(RefreshStatus);
+        ImagingService.Changed += (_, _) => Ui.Post(RefreshStatus);
+        ImagingService.ProgressChanged += (_, _) => Ui.Post(RefreshStatus);
         ApplySidebar();
         RefreshStatus();
         ShowDisks();
@@ -109,6 +124,8 @@ public partial class MainWindow : MatWindow
     public DisksPage DisksPage => _disks.Value;
 
     public ArraysPage ArraysPage => _arrays.Value;
+
+    public ImagesPage ImagesPage => _images.Value;
 
     public SettingsPage SettingsPage => _settings.Value;
 
@@ -143,6 +160,16 @@ public partial class MainWindow : MatWindow
     public void ShowArrays() => Select(_navArrays, _arrays.Value);
 
     public void ShowArray(string letter) => Select(_navArrays, new ArrayPage(letter));
+
+    /// <summary>The images; the form of a new one for a disk when given.</summary>
+    public void ShowImages(string? deviceId = null)
+    {
+        Select(_navImages, _images.Value);
+        if (deviceId is not null)
+        {
+            _images.Value.ShowNew(deviceId);
+        }
+    }
 
     /// <summary>The labels of all disks, or of one array.</summary>
     public void ShowLabels(string? letter = null) => Select(_navArrays, new LabelsPage(letter));
@@ -223,6 +250,7 @@ public partial class MainWindow : MatWindow
         {
             Key.D1 => ShowDisks,
             Key.D2 => ShowArrays,
+            Key.D3 => () => ShowImages(),
             Key.OemComma => () => ShowSettings(),
             Key.B when !e.KeyModifiers.HasFlag(KeyModifiers.Shift) => ToggleSidebar,
             _ => null,
@@ -244,6 +272,10 @@ public partial class MainWindow : MatWindow
         {
             ShowArrays();
         }
+        else if (item == _navImages)
+        {
+            ShowImages();
+        }
         else
         {
             ShowDisks();
@@ -262,6 +294,17 @@ public partial class MainWindow : MatWindow
             StatusProgress.IsVisible = true;
             StatusProgress.Value = progress.Fraction;
             Title = $"{progress.Fraction.ToString("P0", Culture)} – ThixRescue";
+        }
+        else if (ImagingService.Jobs is { Count: > 0 } jobs)
+        {
+            var fraction = jobs.Average(job => job.Progress?.Fraction ?? 0);
+            StatusIcon.Icon = "archive";
+            StatusText.Text = jobs.Count == 1
+                ? F(jobs[0].IsComparison ? "Vergleiche {0} · {1:P0}" : "Image von {0} · {1:P0}", jobs[0].IsComparison ? "Comparing {0} · {1:P0}" : "Image of {0} · {1:P0}", jobs[0].Image.Model, fraction)
+                : F("{0} Images · {1:P0}", "{0} images · {1:P0}", jobs.Count, fraction);
+            StatusProgress.IsVisible = true;
+            StatusProgress.Value = fraction;
+            Title = $"{fraction.ToString("P0", Culture)} – ThixRescue";
         }
         else
         {
