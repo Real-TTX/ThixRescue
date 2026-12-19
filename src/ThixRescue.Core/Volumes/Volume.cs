@@ -73,6 +73,9 @@ public sealed class Volume
     /// <summary>Where it is read from: one source, or the devices of a Btrfs.</summary>
     internal IReadOnlyList<IBlockSource> Devices { get; init; } = [];
 
+    /// <summary>The disks of a virtual machine this volume lies on; for a pool all disks in it. Empty for a volume of real disks.</summary>
+    public IReadOnlyList<VirtualDisk> Disks { get; internal set; } = [];
+
     /// <summary>It was encrypted, and reads as if it had never been.</summary>
     public bool IsDecrypted { get; internal set; }
 

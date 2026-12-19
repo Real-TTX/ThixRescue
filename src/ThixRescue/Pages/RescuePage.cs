@@ -55,6 +55,7 @@ public sealed class RescuePage : UserControl, IRescuePage
     private readonly Button _save = PageLayout.Primary("save", T("Alles speichern nach …", "Save everything to …"));
     private readonly Button _mount = PageLayout.Button("monitor", T("Als Laufwerk einhängen", "Mount as a drive"));
     private readonly Button _image = PageLayout.Button("archive", T("Als Image speichern …", "Save as an image …"));
+    private readonly Button _disks = PageLayout.Button("server", T("VM-Festplatte speichern …", "Save the VM disk …"));
     private readonly Button _deleted = PageLayout.Button("trash", T("Gelöschte suchen", "Search deleted files"));
     private readonly Button _deep = PageLayout.Button("zoom-in", T("Tiefensuche …", "Deep search …"));
     private readonly Button _enter = PageLayout.Button("hard-drive", T("In Tabelle eintragen …", "Enter into the table …"));
@@ -126,6 +127,7 @@ public sealed class RescuePage : UserControl, IRescuePage
         _toolbar.Changed += (_, _) => ShowEntries();
         _save.Click += async (_, _) => await SaveAsync(isImage: false);
         _image.Click += async (_, _) => await SaveAsync(isImage: true);
+        _disks.Click += async (_, _) => await SaveAsync(isImage: true, isDisk: true);
         _mount.Click += async (_, _) => await (MountService.Of(CurrentVolume) is { } mounted ? UnmountAsync(mounted) : MountAsync());
         _build.Click += (_, _) => (Ui.WindowOf(this) as MainWindow)?.ShowArray(_sources[_source.SelectedIndex].Array!.Letter, showBuild: true);
         AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Bubble);
@@ -140,7 +142,7 @@ public sealed class RescuePage : UserControl, IRescuePage
         var top = new StackPanel { Spacing = 12, Children = { _job, Look.Line(8, _source, _reopen, _search), _notes, _volumes, _unlock, _path } };
         Content = PageLayout.List(T("Retten", "Rescue"), T("Dateien ansehen und auf ein anderes Laufwerk kopieren. Auf die Platte selbst kommt höchstens ihre Partitionstabelle, und nur, wenn du es sagst.",
                 "Look at the files and copy them to another drive. Nothing goes to the disk itself but its partition table, and only when you say so."),
-            _toolbar, _message, body, new ActionBar { Children = { _save, _enter, _deleted, _deep, _mount, _image, _build } }, _count, top);
+            _toolbar, _message, body, new ActionBar { Children = { _save, _enter, _deleted, _deep, _mount, _image, _disks, _build } }, _count, top);
         DiskService.Changed += (_, _) => Ui.Post(RefreshSources);
         RescueService.Changed += (_, _) => Ui.Post(ShowJob);
         RescueService.ProgressChanged += (_, _) => Ui.Post(() => (_job.Content as CopyCard)?.Refresh());
@@ -168,6 +170,8 @@ public sealed class RescuePage : UserControl, IRescuePage
     public Button MountButton => _mount;
 
     public Button ImageButton => _image;
+
+    public Button DisksButton => _disks;
 
     public Button SearchButton => _search;
 
@@ -584,7 +588,7 @@ public sealed class RescuePage : UserControl, IRescuePage
 
     // ---- Saving ------------------------------------------------------------------------------------------------------------------------
 
-    private async Task SaveAsync(bool isImage)
+    private async Task SaveAsync(bool isImage, bool isDisk = false)
     {
         if (TopLevel.GetTopLevel(this)?.StorageProvider is not { } storage)
         {
@@ -597,12 +601,13 @@ public sealed class RescuePage : UserControl, IRescuePage
         });
         if (folders.FirstOrDefault()?.TryGetLocalPath() is { } target)
         {
-            SaveTo(target, isImage);
+            SaveTo(target, isImage, isDisk);
         }
     }
 
     /// <summary>Saves the chosen files, or everything when none is chosen; or the volume itself as an image.</summary>
-    public void SaveTo(string target, bool isImage = false)
+    /// <param name="isDisk">Not the volume, but the whole disks of virtual machines it lies on.</param>
+    public void SaveTo(string target, bool isImage = false, bool isDisk = false)
     {
         if (CurrentVolume is not { } volume)
         {
@@ -612,7 +617,7 @@ public sealed class RescuePage : UserControl, IRescuePage
         _message.Hide();
         try
         {
-            _ = isImage ? RescueService.SaveImage(volume, target) : RescueService.Save(volume, [.. _table.SelectedItems.Cast<FileEntry>()], target, isDeleted: _toolbar.FilterIndex == OnlyDeleted);
+            _ = isDisk ? RescueService.SaveDisks(volume, target) : isImage ? RescueService.SaveImage(volume, target) : RescueService.Save(volume, [.. _table.SelectedItems.Cast<FileEntry>()], target, isDeleted: _toolbar.FilterIndex == OnlyDeleted);
             _lastTarget = target;
         }
         catch (BusinessException exception)
@@ -870,6 +875,9 @@ public sealed class RescuePage : UserControl, IRescuePage
         _mount.Content = mounted is null ? new IconLabel { Icon = "monitor", Text = T("Als Laufwerk einhängen", "Mount as a drive") } : new IconLabel { Icon = "x", Text = F("{0} trennen", "Unmount {0}", Texts.MountPath(mounted)) };
         _image.IsVisible = RescueService.CanSaveImage(CurrentVolume);
         _image.IsEnabled = isFree;
+        _disks.IsVisible = RescueService.CanSaveDisks(CurrentVolume);
+        _disks.IsEnabled = isFree;
+        _disks.Content = new IconLabel { Icon = "server", Text = CurrentVolume?.Disks.Count > 1 ? F("{0} VM-Festplatten speichern …", "Save {0} VM disks …", CurrentVolume.Disks.Count) : T("VM-Festplatte speichern …", "Save the VM disk …") };
         _deleted.IsVisible = SearchService.CanSearchDeleted(CurrentVolume);
         _deleted.IsEnabled = isFree;
         _deep.IsVisible = SearchService.DeepPlaces(_opened).Count > 0;

@@ -15,14 +15,19 @@ public static class MetadataScanner
     /// <param name="disk">The disk or image.</param>
     /// <param name="partitions">Its partitions (bytes); without them only the disk itself is looked at.</param>
     /// <param name="serial">The serial number of the disk. Intel RST stores the same on all members: only the serial number tells the place of this one.</param>
-    public static IReadOnlyList<Membership> Scan(IBlockSource disk, IReadOnlyList<(long Start, long Length)> partitions, string serial = "")
+    public static IReadOnlyList<Membership> Scan(IBlockSource disk, IReadOnlyList<(long Start, long Length)> partitions, string serial = "") => Scan(disk, partitions, area => Detect(area, serial));
+
+    /// <summary>The same for the disk of a virtual machine: it never hung on a RAID controller, so only what systems write themselves is looked for – a few KB instead of megabytes.</summary>
+    internal static IReadOnlyList<Membership> ScanVirtual(IBlockSource disk, IReadOnlyList<(long Start, long Length)> partitions) => Scan(disk, partitions, DetectSoftware);
+
+    private static IReadOnlyList<Membership> Scan(IBlockSource disk, IReadOnlyList<(long Start, long Length)> partitions, Func<MetadataArea, IEnumerable<Membership>> detect)
     {
         var found = new List<Membership>();
 
         // What lies at the end of the last partition may lie at the end of the disk, too. The smallest area that fits has it, so the disk comes last.
         foreach (var area in Areas(disk, partitions))
         {
-            foreach (var membership in Detect(area, serial))
+            foreach (var membership in detect(area))
             {
                 if (!found.Exists(known => IsSame(known, membership)))
                 {
@@ -66,6 +71,9 @@ public static class MetadataScanner
         .. SiliconImageDetector.Detect(area),
         .. ViaDetector.Detect(area),
     ];
+
+    private static IEnumerable<Membership> DetectSoftware(MetadataArea area) =>
+        [.. LinuxRaidDetector.Detect(area), .. LvmDetector.Detect(area), .. ZfsDetector.Detect(area), .. BtrfsDetector.Detect(area), .. DynamicDiskDetector.Detect(area), .. StorageSpacesDetector.Detect(area)];
 
     /// <summary>Found before in a smaller area that lies in this one.</summary>
     private static bool IsSame(Membership known, Membership found) =>

@@ -20,6 +20,9 @@ internal sealed class VolumeBuilder
     /// <summary>Blocks of 256 KiB that are kept of every disk of a pool.</summary>
     private const int KeptBlocks = 64;
 
+    /// <summary>Disks of virtual machines in disks of virtual machines: deeper nobody looks.</summary>
+    private const int MaximumNesting = 3;
+
     private readonly List<OpenedArray> _arrays = [];
     private readonly List<Volume> _volumes = [];
     private readonly List<(Membership Membership, Device Device)> _open = [];
@@ -31,8 +34,11 @@ internal sealed class VolumeBuilder
     private sealed record Device(string Name, IBlockSource Source, IReadOnlyList<Membership> Memberships, PartitionTable Table, Func<bool>? IsGone, bool IsDisk, bool IsComputed = false, Guid? DiskId = null);
 
     private readonly bool _isQuick;
+    private readonly string _within;
+    private readonly int _depth;
 
-    private VolumeBuilder(bool isQuick) => _isQuick = isQuick;
+    /// <param name="within">The disks of a virtual machine that are put together; empty for real ones.</param>
+    private VolumeBuilder(bool isQuick, string within = "", int depth = 0) => (_isQuick, _within, _depth) = (isQuick, within, depth);
 
     public sealed record Result(IReadOnlyList<OpenedArray> Arrays, IReadOnlyList<Volume> Volumes, IReadOnlyList<VirtualArray> Sources, IReadOnlyList<PartitionContainer> Containers);
 
@@ -76,6 +82,14 @@ internal sealed class VolumeBuilder
         }
 
         return result;
+    }
+
+    /// <summary>The disks of virtual machines alone, as they lie in a pool or volume group.</summary>
+    internal static Result BuildMachines(IReadOnlyList<VirtualDisk> disks)
+    {
+        var builder = new VolumeBuilder(isQuick: false);
+        builder.AddDisks(disks);
+        return builder.Finish();
     }
 
     private Result Finish()
@@ -262,7 +276,7 @@ internal sealed class VolumeBuilder
     private void Assemble(List<(Membership Membership, Device Device)> members)
     {
         var truth = members.Select(member => member.Membership).Where(membership => membership.Level != RaidLevel.Unknown).MaxBy(membership => membership.Events) ?? members[0].Membership;
-        var array = new OpenedArray { Kind = truth.Kind, Name = truth.ArrayName, Level = truth.Level, Places = truth.Places };
+        var array = new OpenedArray { Kind = truth.Kind, Name = Within(truth.ArrayName), Level = truth.Level, Places = truth.Places };
         if (members.TrueForAll(member => member.Membership.Place < 0 && member.Membership.Role is MemberRole.Spare or MemberRole.Journal))
         {
             return; // spare disks alone
@@ -316,6 +330,9 @@ internal sealed class VolumeBuilder
         Inspect(array.Name, truth.ArraySize > 0 && truth.ArraySize < source.Length ? new BlockRange(source, 0, truth.ArraySize) : source);
     }
 
+    /// <summary>A name with the machine it is in: the volume groups of all machines that were set up the same way have the same name.</summary>
+    private string Within(string name) => _within.Length == 0 ? name : $"{_within}/{name}";
+
     private static long LengthOf(Membership membership, Device device) => membership.DataLength > 0 ? membership.DataLength : Math.Max(0, device.Source.Length - membership.DataStart);
 
     private static ArrayGeometry? GeometryOf(Membership truth, List<(Membership Membership, Device Device)> members)
@@ -342,18 +359,18 @@ internal sealed class VolumeBuilder
         var first = members.MaxBy(member => member.Membership.Events);
         _volumes.Add(new Volume
         {
-            Location = first.Membership.ArrayName, Label = first.Membership.ArrayName, Kind = ContentKind.Btrfs, Size = first.Membership.ArraySize > 0 ? first.Membership.ArraySize : members.Sum(member => member.Membership.DataLength),
+            Location = Within(first.Membership.ArrayName), Label = first.Membership.ArrayName, Kind = ContentKind.Btrfs, Size = first.Membership.ArraySize > 0 ? first.Membership.ArraySize : members.Sum(member => member.Membership.DataLength),
             Devices = [.. members.Select(member => new BlockRange(member.Device.Source, member.Membership.AreaStart, member.Membership.AreaLength))],
         });
         var missing = Enumerable.Range(0, first.Membership.Places).Except(members.Select(member => member.Membership.Place)).ToList();
-        _arrays.Add(new OpenedArray { Kind = MetadataKind.Btrfs, Name = first.Membership.ArrayName, Level = first.Membership.Level, Places = first.Membership.Places, Missing = missing });
+        _arrays.Add(new OpenedArray { Kind = MetadataKind.Btrfs, Name = Within(first.Membership.ArrayName), Level = first.Membership.Level, Places = first.Membership.Places, Missing = missing });
     }
 
     private void AddUnsupported(List<(Membership Membership, Device Device)> members)
     {
         var truth = members.MaxBy(member => member.Membership.Events).Membership;
-        _arrays.Add(new OpenedArray { Kind = truth.Kind, Name = truth.ArrayName, Level = truth.Level, Places = truth.Places, Problem = OpenProblem.Unsupported });
-        _volumes.Add(new Volume { Name = truth.ArrayName, Size = truth.ArraySize, Problem = OpenProblem.Unsupported, Detail = truth.Kind switch { MetadataKind.StorageSpaces => "Storage Spaces", MetadataKind.AppleFusion => "Fusion Drive", _ => "LDM" } });
+        _arrays.Add(new OpenedArray { Kind = truth.Kind, Name = Within(truth.ArrayName), Level = truth.Level, Places = truth.Places, Problem = OpenProblem.Unsupported });
+        _volumes.Add(new Volume { Name = truth.ArrayName, Location = _within, Size = truth.ArraySize, Problem = OpenProblem.Unsupported, Detail = truth.Kind switch { MetadataKind.StorageSpaces => "Storage Spaces", MetadataKind.AppleFusion => "Fusion Drive", _ => "LDM" } });
     }
 
     /// <summary>A pool of ZFS: one volume with all its datasets, and the disks of virtual machines in it.</summary>
@@ -365,6 +382,7 @@ internal sealed class VolumeBuilder
             return; // spare disks and caches alone
         }
 
+        var before = _arrays.Count;
         foreach (var part in active.GroupBy(member => member.Membership.ArrayId).Select(group => group.ToList()))
         {
             var truth = part.MaxBy(member => member.Membership.Events).Membership;
@@ -376,7 +394,7 @@ internal sealed class VolumeBuilder
             var isComputed = missing.Count + outdated.Count <= spare;
             _arrays.Add(new OpenedArray
             {
-                Kind = MetadataKind.Zfs, Name = truth.ArrayName, Level = truth.Level, Places = truth.Places, Missing = isComputed ? [.. missing.Concat(outdated).Order()] : missing, Outdated = isComputed ? [] : outdated,
+                Kind = MetadataKind.Zfs, Name = Within(truth.ArrayName), Level = truth.Level, Places = truth.Places, Missing = isComputed ? [.. missing.Concat(outdated).Order()] : missing, Outdated = isComputed ? [] : outdated,
                 Problem = missing.Count > spare ? OpenProblem.TooManyMissing : OpenProblem.None,
             });
         }
@@ -384,24 +402,43 @@ internal sealed class VolumeBuilder
         var name = active[0].Membership.ArrayName;
         IReadOnlyList<IBlockSource> sources = [.. active.Select(member => new CachedSource(new MemberData(member.Device.Source, member.Membership.AreaStart, member.Membership.AreaLength, member.Device.IsGone), KeptBlocks))];
         var size = active.Select(member => member.Membership).DistinctBy(membership => membership.ArrayId).Sum(membership => membership.ArraySize);
+        FileSystems.ZfsPool? pool = null;
+        IReadOnlyList<VirtualDisk> disks;
         try
         {
-            var pool = FileSystems.ZfsPool.Open(sources);
-            if (pool.Found < pool.Places && _arrays.TrueForAll(array => array.Problem == OpenProblem.None))
-            {
-                _arrays.Add(new OpenedArray { Kind = MetadataKind.Zfs, Name = name, Level = RaidLevel.Pool, Places = pool.Places, Missing = [.. Enumerable.Range(0, pool.Places).Skip(pool.Found)], Problem = OpenProblem.TooManyMissing });
-            }
-
+            pool = FileSystems.ZfsPool.Open(sources);
             var tree = FileSystems.ZfsTree.Open(pool);
-            _volumes.Add(new Volume { Location = name, Label = name, Kind = ContentKind.Zfs, Size = size, Opener = () => FileSystems.ZfsTree.Open(pool) }.WithFiles(tree));
-            foreach (var disk in tree.Disks)
-            {
-                AddDisk(disk.Name[..Math.Max(0, disk.Name.LastIndexOf('/'))], disk.Name[(disk.Name.LastIndexOf('/') + 1)..], disk.Source);
-            }
+            AddMissingParts(pool, before);
+            disks = [.. tree.Disks.Select(disk => new VirtualDisk(Within(disk.Name), disk.Source.Length) { Source = disk.Source })];
+            _volumes.Add(new Volume { Location = Within(name), Label = name, Kind = ContentKind.Zfs, Size = size, Opener = () => FileSystems.ZfsTree.Open(pool), Disks = disks }.WithFiles(tree));
         }
         catch (IOException exception) when (exception is not SourceLostException)
         {
-            _volumes.Add(new Volume { Name = name, Kind = ContentKind.Zfs, Size = size, Problem = _arrays.Exists(array => array.Kind == MetadataKind.Zfs && array.Problem == OpenProblem.TooManyMissing) ? OpenProblem.TooManyMissing : OpenProblem.Damaged, Detail = exception.Message });
+            if (pool is not null)
+            {
+                AddMissingParts(pool, before);
+            }
+
+            _volumes.Add(new Volume { Name = name, Location = _within, Kind = ContentKind.Zfs, Size = size, Problem = _arrays.Skip(before).Any(array => array.Problem == OpenProblem.TooManyMissing) ? OpenProblem.TooManyMissing : OpenProblem.Damaged, Detail = exception.Message });
+            return;
+        }
+
+        AddDisks(disks);
+    }
+
+    /// <summary>Parts of a pool of which no disk is here at all. Files lie on them – unless it is only the log, which nothing but a crash needs.</summary>
+    /// <param name="before">Where the arrays of this pool begin.</param>
+    private void AddMissingParts(FileSystems.ZfsPool pool, int before)
+    {
+        var array = new OpenedArray { Kind = MetadataKind.Zfs, Name = Within(pool.Name), Level = RaidLevel.Pool, Places = pool.Places };
+        if (pool.Missing.Count > 0 && _arrays.Skip(before).All(part => part.Problem == OpenProblem.None))
+        {
+            _arrays.Add(array with { Missing = pool.Missing, Problem = OpenProblem.TooManyMissing });
+        }
+
+        if (pool.MissingLogs.Count > 0)
+        {
+            _arrays.Add(array with { Missing = pool.MissingLogs, IsLog = true });
         }
     }
 
@@ -468,6 +505,7 @@ internal sealed class VolumeBuilder
     {
         var groups = _physicalVolumes.Select(volume => LvmDetector.ReadGroup(new MetadataArea(volume.Source, 0, volume.Source.Length))).OfType<LvmVolumeGroup>()
             .GroupBy(group => group.Id).Select(versions => versions.MaxBy(group => group.Sequence)!);
+        var disks = new List<VirtualDisk>();
         foreach (var group in groups)
         {
             var present = new Dictionary<string, IBlockSource>();
@@ -478,43 +516,96 @@ internal sealed class VolumeBuilder
 
             _arrays.Add(new OpenedArray
             {
-                Kind = MetadataKind.Lvm, Name = group.Name, Level = RaidLevel.Pool, Places = group.PhysicalVolumes.Count,
+                Kind = MetadataKind.Lvm, Name = Within(group.Name), Level = RaidLevel.Pool, Places = group.PhysicalVolumes.Count,
                 Missing = [.. Enumerable.Range(0, group.PhysicalVolumes.Count).Where(place => !present.ContainsKey(group.PhysicalVolumes[place].Id))],
             });
             foreach (var volume in LogicalVolumes.Open(group, present))
             {
-                AddLogicalVolume(group.Name, volume);
+                var path = Within($"{group.Name}/{volume.Name}");
+                if (volume.Source is not null)
+                {
+                    disks.Add(new VirtualDisk(path, volume.Source.Length) { Source = volume.Source });
+                    continue;
+                }
+
+                var isKnown = volume.Type is "striped" or "linear" or "thin" or "mirror" or "cache" or "writecache" || volume.Type.StartsWith("raid", StringComparison.Ordinal);
+                _volumes.Add(new Volume { Name = volume.Name, Location = Within(group.Name), Size = volume.Size, Problem = isKnown ? OpenProblem.TooManyMissing : OpenProblem.Unsupported, Detail = isKnown ? "" : volume.Type });
             }
         }
+
+        AddDisks(disks);
     }
 
-    private void AddLogicalVolume(string group, LogicalVolume volume)
-    {
-        if (volume.Source is null)
-        {
-            var isKnown = volume.Type is "striped" or "linear" or "thin" or "mirror" or "cache" or "writecache" || volume.Type.StartsWith("raid", StringComparison.Ordinal);
-            _volumes.Add(new Volume { Name = volume.Name, Location = group, Size = volume.Size, Problem = isKnown ? OpenProblem.TooManyMissing : OpenProblem.Unsupported, Detail = isKnown ? "" : volume.Type });
-            return;
-        }
+    // ---- Disks of virtual machines ----------------------------------------------------------------------------------------------------
 
-        AddDisk(group, volume.Name, volume.Source);
-    }
-
-    /// <summary>A logical volume, or the disk of a virtual machine: that one has partitions of its own.</summary>
-    private void AddDisk(string location, string name, IBlockSource source)
+    /// <summary>
+    /// Logical volumes and the disks in a pool. Most hold a file system or have partitions of their own. One of a virtual machine may carry a volume group, a pool or a part of an array just like
+    /// a real disk; it is put together with the other disks of the same machine only.
+    /// </summary>
+    private void AddDisks(IReadOnlyList<VirtualDisk> disks)
     {
-        var table = PartitionReader.Read(source);
-        if (table.Partitions.Count > 0 && ContentReader.Read(source, 0) is null)
+        var members = new List<MachineDisk>();
+        foreach (var disk in disks)
         {
-            foreach (var partition in table.Partitions.Where(partition => partition.Start < source.Length))
+            var table = PartitionReader.Read(disk.Source!);
+            if (!_isQuick && _depth < MaximumNesting && MembershipsOf(disk.Source!, table) is { Count: > 0 } memberships)
             {
-                AddVolume(new BlockRange(source, partition.Start, partition.Length), $"{location}/{name}", partition.Name, partition.Index, partition.Length, isShownAlways: true);
+                members.Add(new MachineDisk(disk, table, memberships));
+            }
+            else
+            {
+                AddDisk(disk, table);
+            }
+        }
+
+        foreach (var group in MachineDisks.Group(members))
+        {
+            var inner = new VolumeBuilder(_isQuick, MachineDisks.NameOf(group), _depth + 1);
+            foreach (var member in group)
+            {
+                inner.Add(new Device(member.Disk.Path, member.Disk.Source!, member.Memberships, member.Table, null, IsDisk: false));
             }
 
+            // its containers stay out: nobody looks for lost partitions in every machine of a pool
+            var result = inner.Finish();
+            _arrays.AddRange(result.Arrays);
+            _sources.AddRange(result.Sources);
+            foreach (var volume in result.Volumes)
+            {
+                volume.Disks = volume.Disks.Count > 0 ? volume.Disks : [.. group.Select(member => member.Disk)];
+                _volumes.Add(volume);
+            }
+        }
+    }
+
+    /// <summary>What a disk of a virtual machine is a part of. Where a file system begins, that one counts: what it was formatted over is often still there.</summary>
+    private static IReadOnlyList<Membership> MembershipsOf(IBlockSource source, PartitionTable table)
+    {
+        var partitions = table.Partitions.Where(partition => partition.Start < source.Length).Select(partition => (partition.Start, Math.Min(partition.Length, source.Length - partition.Start)));
+        return [.. ArrayFinder.Outer(MetadataScanner.ScanVirtual(source, [.. partitions])).Where(membership => membership is not ({ Kind: MetadataKind.Zfs or MetadataKind.Lvm } or { Level: RaidLevel.Raid1, Kind: MetadataKind.LinuxRaid })
+            || ContentReader.Read(new BlockRange(source, membership.AreaStart, membership.AreaLength), 0) is null)];
+    }
+
+    /// <summary>A logical volume, or the disk of a virtual machine with ordinary partitions.</summary>
+    private void AddDisk(VirtualDisk disk, PartitionTable table)
+    {
+        var source = disk.Source!;
+        if (table.Partitions.Count == 0 || ContentReader.Read(source, 0) is not null)
+        {
+            AddVolume(source, disk.Path[..Math.Max(0, disk.Path.LastIndexOf('/'))], disk.Name, 0, source.Length, isShownAlways: true);
             return;
         }
 
-        AddVolume(source, location, name, 0, source.Length, isShownAlways: true);
+        var before = _volumes.Count;
+        foreach (var partition in table.Partitions.Where(partition => partition.Start < source.Length))
+        {
+            AddVolume(new BlockRange(source, partition.Start, partition.Length), disk.Path, partition.Name, partition.Index, partition.Length, isShownAlways: true);
+        }
+
+        foreach (var volume in _volumes.Skip(before))
+        {
+            volume.Disks = [disk];
+        }
     }
 }
 

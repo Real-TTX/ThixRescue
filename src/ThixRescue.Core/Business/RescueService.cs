@@ -398,19 +398,37 @@ public static class RescueService
 
         var source = volume.Devices[0];
         var name = new[] { volume.Label, volume.Name, volume.Location, T("Laufwerk", "Volume") }.First(name => name.Length > 0);
-        var tree = new ImageTree(name + ".img", source);
+        var tree = new ImageTree([(name + ".img", source)]);
         var image = new Volume { Label = volume.Label, Name = name, Location = volume.Location, Kind = volume.Kind, Size = source.Length, Opener = () => tree };
         return Start(volume, opened => new CopyJob(image, tree.List(tree.Root), ValidateTarget(opened, target), opened, isImage: true));
     }
 
-    /// <summary>A volume as a folder with a single file: the volume.</summary>
-    private sealed class ImageTree(string name, IBlockSource source) : IFileTree
+    /// <summary>Whether a volume lies on disks of a virtual machine, or is a pool with some in it: they can be saved whole, so that the machine can start again elsewhere.</summary>
+    public static bool CanSaveDisks(Volume? volume) => volume is { IsFound: false, Disks.Count: > 0 };
+
+    /// <summary>Saves the disks of virtual machines a volume lies on, or all of a pool, with all their partitions: each as one raw file.</summary>
+    public static CopyJob SaveDisks(Volume volume, string target)
+    {
+        if (!CanSaveDisks(volume))
+        {
+            throw new BusinessException(T("Dieses Laufwerk liegt auf keiner VM-Festplatte.", "This volume does not lie on the disk of a virtual machine."));
+        }
+
+        // the same name in two folders of the pool: there the folder belongs to it
+        var names = volume.Disks.GroupBy(disk => disk.Name, StringComparer.OrdinalIgnoreCase).Where(group => group.Count() > 1).Select(group => group.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var tree = new ImageTree([.. volume.Disks.Select(disk => ((names.Contains(disk.Name) ? disk.Path.Replace('/', '-') : disk.Name) + ".img", disk.Source!))]);
+        var images = new Volume { Name = volume.Disks.Count == 1 ? volume.Disks[0].Name : volume.Label, Location = volume.Location, Size = volume.Disks.Sum(disk => disk.Size), Opener = () => tree };
+        return Start(volume, opened => new CopyJob(images, tree.List(tree.Root), ValidateTarget(opened, target), opened, isImage: true));
+    }
+
+    /// <summary>Volumes or disks as a folder with one file each.</summary>
+    private sealed class ImageTree(IReadOnlyList<(string Name, IBlockSource Source)> images) : IFileTree
     {
         public FileEntry Root { get; } = new() { Name = "", Kind = FileKind.Folder };
 
-        public IReadOnlyList<FileEntry> List(FileEntry folder) => [new FileEntry { Name = name, Path = name, Size = source.Length }];
+        public IReadOnlyList<FileEntry> List(FileEntry folder) => [.. images.Select(image => new FileEntry { Name = image.Name, Path = image.Name, Size = image.Source.Length, Handle = image.Source })];
 
-        public Stream Open(FileEntry file) => source.AsStream();
+        public Stream Open(FileEntry file) => ((IBlockSource)file.Handle!).AsStream();
 
         public void Dispose()
         {

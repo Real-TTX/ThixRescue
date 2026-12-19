@@ -19,7 +19,8 @@ merkt sich jede und sortiert sie in ihre Verbünde.
 - **Verlorene Partitionen:** finden, ansehen und auf Wunsch wieder in die Partitionstabelle eintragen, mit Rückweg
 - **Gelöschte Dateien:** mit Namen und Ordner zurückholen, aus NTFS, FAT, exFAT, ext3, ext4 und APFS
 - **Tiefensuche:** findet Dateien nach einer Formatierung oder ganz ohne Dateisystem, mit alten Namen und Ordnern, wo sie noch da sind, sonst am Inhalt (über 60 Arten von Dateien)
-- **ZFS-Pools (TrueNAS):** Mirror und RAID-Z1 bis Z3, auch mit fehlenden Platten, samt Schnappschüssen und den Platten virtueller Maschinen
+- **ZFS-Pools (TrueNAS):** Mirror und RAID-Z1 bis Z3, auch mit fehlenden Platten oder ohne Partitionstabelle, samt Schnappschüssen
+- **Virtuelle Maschinen (Proxmox, TrueNAS):** die VM-Festplatten in einem Pool oder einer Volume-Gruppe öffnen, auch mit LVM, RAID oder ZFS darin, oder als Ganzes speichern
 - **BitLocker und LUKS:** öffnen mit Passwort, Wiederherstellungsschlüssel oder Schlüsseldatei, auch auf Verbünden und in verlorenen Partitionen
 - **Als Laufwerk einhängen:** ein geöffnetes Laufwerk erscheint im Explorer oder Finder, nur lesbar, für jedes Programm
 - **Bericht:** Platten, Verbünde und alles Gerettete als PDF, mit eigenem Titel und Notizen
@@ -99,6 +100,10 @@ Was sich nicht lesen lässt, füllt ThixRescue mit Nullen und schreibt die betro
 
 Statt einzelner Dateien geht auch das ganze Laufwerk: **Als Image speichern …** legt es als rohe Datei ab, fertig zusammengesetzt und, wenn es verschlüsselt war, entschlüsselt. Andere Programme
 können sie öffnen, ThixRescue auch.
+
+Liegen in einem Pool oder einer Volume-Gruppe Festplatten virtueller Maschinen, stehen deren Laufwerke mit in der Liste, dahinter der Name der VM-Festplatte. **VM-Festplatte speichern …** legt die
+ganze Festplatte mit allen Partitionen als rohe Datei ab; damit lässt sich die Maschine woanders wieder starten. Ist der Pool selbst ausgewählt, speichert der Knopf alle VM-Festplatten darin. Jede Datei
+wird so groß wie die VM-Festplatte, auch wenn darauf wenig liegt.
 
 ### Ein verschlüsseltes Laufwerk aufschließen
 
@@ -209,6 +214,8 @@ und schreibt nichts auf die Platte.
 - **Partitionen eintragen** geht nach „Sicher anschließen“ erst, wenn die Platte in der Datenträgerverwaltung online ist. Es geht nicht bei logischen Laufwerken in einer erweiterten Partition und nicht, wenn der Anfang der Partition beschädigt ist. Die Dateien lassen sich trotzdem retten.
 - **Tiefensuche:** Reine Textdateien haben keinen erkennbaren Anfang, sie kommen nur mit ihrem alten Namen zurück. Alte Namen gibt es nicht bei ext, Btrfs, XFS, ZFS und HFS+. Was ein Dateisystem
   gepackt ablegt (ZFS packt von Haus aus), erkennt die Suche nach Inhalt nicht.
+- **Geklonte virtuelle Maschinen** haben dieselben Kennungen. ThixRescue trennt sie am Namen ihrer Festplatten, wie Proxmox sie vergibt (`vm-100-disk-0`). Heißen sie anders und liegt eine Volume-Gruppe
+  über mehreren Festplatten, setzt es sie bei Klonen nicht zusammen, statt zu raten.
 - **ZFS:** dRAID, verschlüsselte Datasets und Pools, aus denen eine Platte entfernt wurde, gehen noch nicht. Prüfsummen der Art Edon-R prüft ThixRescue nicht.
 - **APFS:** Mit FileVault verschlüsselte Laufwerke und das versiegelte Systemlaufwerk von macOS gehen noch nicht. Die beiden Platten eines Fusion Drive ordnet ThixRescue einander zu, öffnen kann es sie
   nicht.

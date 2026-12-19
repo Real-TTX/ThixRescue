@@ -39,6 +39,40 @@ internal static class ZfsDetector
     /// <summary>What the best label of a member says: the pool, and the part of it the member is in. Null without one.</summary>
     public static XdrList? ReadConfiguration(IBlockSource member) => ReadLabel(new MetadataArea(member, 0, member.Length))?.Configuration;
 
+    /// <summary>
+    /// The member of a pool whose configuration stands at this place of a disk, when no partition table tells where it begins. The checksum is taken with the place within the member, so it
+    /// says which of the first two labels this is.
+    /// </summary>
+    public static (long Start, long Length)? FindMember(IBlockSource disk, long position)
+    {
+        var area = new MetadataArea(disk, 0, disk.Length);
+        if (!XdrList.CanParse(area.Read(position, MetadataArea.Sector)) || area.Read(position, ConfigurationSize) is not { } data)
+        {
+            return null;
+        }
+
+        foreach (var label in new[] { 0L, LabelSize })
+        {
+            var start = position - ConfigurationOffset - label;
+            if (start >= 0 && IsChecksumRight((byte[])data.Clone(), label + ConfigurationOffset) && XdrList.Parse(data) is { } configuration && configuration.Number("guid") != 0)
+            {
+                return (start, LengthOf(configuration, disk.Length - start));
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>How long the member is, so that the labels at its end are found, too: the part of the pool says how much of every disk it uses.</summary>
+    private static long LengthOf(XdrList configuration, long room)
+    {
+        var top = configuration.List("vdev_tree");
+        var used = Units.Counter(top?.Number("asize") ?? 0);
+        used = top?.Text("type") == "raidz" ? used / Math.Max(1, top.Lists("children").Count) : used;
+        var length = Units.Plus(Units.Plus(used, LabelSize - 1) / LabelSize * LabelSize, DataOffset + 2 * LabelSize);
+        return used > 0 && length > 0 && length <= room ? length : room;
+    }
+
     private static Label? ReadLabel(MetadataArea area)
     {
         var size = area.Length / LabelSize * LabelSize;

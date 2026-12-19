@@ -197,6 +197,9 @@ noch nichts davon probiert.
 - Eingehängt wird ohne Treiber: ThixRescue spielt Netzlaufwerk (SMB 2.1, nur lesend, nur auf der Loopback-Adresse), und Windows oder macOS verbinden sich damit. Ein Treiber wie Dokan oder macFUSE müsste
   installiert und auf dem Mac freigegeben werden. Windows kann das erst ab 11 24H2, vorher spricht es nur den Port 445 an, und der gehört Windows selbst.
 - „Als Image speichern“ stand im Mockup und kam dazu: ein Laufwerk, zusammengesetzt und entschlüsselt, als eine Datei.
+- Die Festplatten virtueller Maschinen in einem Pool sind Platten wie alle anderen, mit eigenen Volume-Gruppen und Pools. Nur sind Maschinen oft Klone mit denselben Kennungen. Zusammengesetzt wird deshalb
+  je Maschine und nie über zwei hinweg.
+- Fehlt einem Pool nur das Schreib-Log, fehlt keine Datei. Welche Teile er hat, steht im Pool selbst; das Label einer Platte kennt nur den eigenen Teil.
 - Der Bericht wird auf Seiten gezeichnet, die in der App genauso aussehen wie im PDF. Er nennt Platten, Verbünde, Images, Gerettetes und Änderungen an Platten, aber keine Dateinamen.
 - **Nicht gebaut:** die Seite „Fälle“ aus dem Mockup. Der Bericht deckt Titel und Notizen ab; mehrere Vorgänge nebeneinander gibt es nicht.
 

@@ -47,7 +47,10 @@ internal sealed class PartitionFinder
     private const int MaximumTries = 4000;
 
     /// <summary>Where NAS systems let their large partitions begin (sectors): the disk was "initialised" by a computer, and the first gigabytes say nothing.</summary>
-    private static readonly long[] UsualStarts = [.. new long[] { 2048, 4_982_528, 9_437_184, 9_453_280, 21_241_856, 21_257_952, 1_060_296, 2_120_584, 16_992_256, 20_973_568, 4_194_304 }.Select(sector => sector * 512)];
+    private static readonly long[] UsualStarts = [.. new long[] { 2048, 4_982_528, 9_437_184, 9_453_280, 21_241_856, 21_257_952, 1_060_296, 2_120_584, 16_992_256, 20_973_568, 4_194_304, 4_194_432 }.Select(sector => sector * 512)];
+
+    /// <summary>Where the first two labels of a member of a ZFS pool describe it (bytes from its beginning).</summary>
+    private static readonly long[] PoolLabels = [16 * 1024, 272 * 1024];
 
     private readonly PartitionContainer _container;
     private readonly IBlockSource _source;
@@ -78,6 +81,15 @@ internal sealed class PartitionFinder
             foreach (var offset in Signatures(data, data.Length).Where(offset => offset is < 2048 or 4096 && BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(offset)) is 0xA92B4EFC or 0x454C4241))
             {
                 finder.Examine(start + offset, data.AsSpan(offset));
+            }
+
+            // ZFS: the first label, and the second one in case the first is overwritten
+            foreach (var place in PoolLabels.Select(label => start + label))
+            {
+                if (finder.Read(place, Overlap) is { Length: >= 1024 } label && IsPoolLabel(label))
+                {
+                    finder.Examine(place, label);
+                }
             }
         }
 
@@ -176,7 +188,8 @@ internal sealed class PartitionFinder
             }
         }
 
-        return new PartitionSearchResult([.. kept.OrderBy(partition => partition.Start)], [.. _members.DistinctBy(member => member.Start).OrderBy(member => member.Start)], _searched, _unreadable, _cancellationToken.IsCancellationRequested);
+        // members that lie inside of a pool belong to its virtual machines, not to this disk
+        return new PartitionSearchResult([.. kept.OrderBy(partition => partition.Start)], [.. _members.Where(member => !_members.Exists(pool => pool.Kind == MetadataKind.Zfs && pool.Start < member.Start && member.Start < pool.Start + pool.Size)).DistinctBy(member => member.Start).OrderBy(member => member.Start)], _searched, _unreadable, _cancellationToken.IsCancellationRequested);
     }
 
     // ---- Reading ---------------------------------------------------------------------------------------------------------------------
@@ -300,6 +313,7 @@ internal sealed class PartitionFinder
                 || first is 0x534B554C or 0x4C554B53 && sector[4] == 0xBA && sector[5] == 0xBE // LUKS, and SKUL before the second description of its version 2
                 || first == 0x4556462D || BinaryPrimitives.ReadUInt32LittleEndian(sector[3..]) == 0x4556462D // -FVE: a description of BitLocker, or its boot sector
                 || BinaryPrimitives.ReadUInt32LittleEndian(sector[32..]) == 0x4253584E // NXSB
+                || IsPoolLabel(sector)
                 || sector.Slice(64, 8).SequenceEqual("_BHRfS_M"u8))
             {
                 found.Add(at);
@@ -308,6 +322,9 @@ internal sealed class PartitionFinder
 
         return found;
     }
+
+    /// <summary>The head of the list a label of ZFS begins with: its encoding, version 0, every name only once.</summary>
+    private static bool IsPoolLabel(ReadOnlySpan<byte> sector) => BinaryPrimitives.ReadUInt32LittleEndian(sector) is 0x0001 or 0x0101 && BinaryPrimitives.ReadUInt64BigEndian(sector[4..]) == 1;
 
     // ---- What begins there -------------------------------------------------------------------------------------------------------------
 
@@ -319,6 +336,12 @@ internal sealed class PartitionFinder
         }
 
         var bytes = data[..Math.Min(data.Length, 4096)].ToArray();
+        if (IsPoolLabel(bytes) && ZfsDetector.FindMember(_source, position) is { } pool)
+        {
+            AddMember(MetadataKind.Zfs, pool.Start, pool.Length);
+            return null;
+        }
+
         var fields = new Fields(bytes);
         switch (fields.UInt32(0))
         {

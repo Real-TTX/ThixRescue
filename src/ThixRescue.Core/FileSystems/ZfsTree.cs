@@ -161,6 +161,8 @@ internal sealed class ZfsTree : IFileTree
     /// <summary>A file may be larger than the pool, as long as it is mostly empty; but not like this.</summary>
     private const ulong LargestFile = 1UL << 56;
 
+    private const ulong LargestDescription = 16UL << 20;
+
     private readonly ZfsPool _pool;
     private readonly List<ZfsDisk> _disks = [];
     private ZfsObjects _objects = null!;
@@ -199,6 +201,7 @@ internal sealed class ZfsTree : IFileTree
                 _objects = new ZfsObjects(pool, state);
                 var directory = _objects.ReadList(1);
                 pool.Salt = directory.FirstOrDefault(value => value is { Name: "org.illumos:checksum_salt", Data.Length: 32 })?.Data;
+                pool.Description = TryRead(() => ReadDescription(directory.FirstOrDefault(value => value.Name == "config")?.Number ?? 0));
                 var root = ReadDataset(directory.FirstOrDefault(value => value.Name == "root_dataset")?.Number ?? 0, pool.Name, 0) ?? throw new IOException("The pool has no dataset.");
                 Root = new FileEntry { Name = "", Kind = FileKind.Folder, Handle = new Place(root, Place.Start, null) };
                 List(Root); // shows at once whether it can be read
@@ -233,6 +236,19 @@ internal sealed class ZfsTree : IFileTree
     }
 
     // ---- Datasets -------------------------------------------------------------------------------------------------------------------------
+
+    /// <summary>How the pool is put together: the same kind of list as in a label, with all its parts.</summary>
+    private XdrList? ReadDescription(ulong number)
+    {
+        if (number == 0 || _objects.Read(number) is not { } content || content.Bonus.UInt64(0) is not (> 0 and <= LargestDescription and var size))
+        {
+            return null;
+        }
+
+        var data = new byte[size];
+        content.Read(0, data);
+        return XdrList.Parse(data)?.List("vdev_tree");
+    }
 
     /// <param name="number">The object that describes the dataset and what lies below it.</param>
     private ZfsDataset? ReadDataset(ulong number, string path, int depth)

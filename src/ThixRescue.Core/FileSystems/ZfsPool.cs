@@ -153,8 +153,18 @@ internal sealed class ZfsPool
     /// <summary>How many parts the pool is made of.</summary>
     public int Places { get; }
 
-    /// <summary>How many of them have at least one disk here.</summary>
-    public int Found => _vdevs.Count;
+    /// <summary>All parts of the pool as it describes itself; null when that cannot be read. A label only knows the part its own disk is in.</summary>
+    public XdrList? Description { get; set; }
+
+    /// <summary>The parts without any disk here on which files lie (numbers from 0).</summary>
+    public IReadOnlyList<int> Missing => [.. Absent.Where(part => PartOf(part) is not { } known || known.Text("type") != "hole" && known.Number("is_log") == 0)];
+
+    /// <summary>The parts without any disk here that only hold the log of the last seconds.</summary>
+    public IReadOnlyList<int> MissingLogs => [.. Absent.Where(part => PartOf(part) is { } known && known.Text("type") != "hole" && known.Number("is_log") != 0)];
+
+    private IEnumerable<int> Absent => Enumerable.Range(0, Places).Where(part => !_vdevs.ContainsKey(part));
+
+    private XdrList? PartOf(int number) => Description?.Lists("children").FirstOrDefault(part => part.Number("id") == (ulong)number);
 
     /// <summary>The states of the pool, the newest first: the pointers to its root, and when they were written.</summary>
     public IReadOnlyList<(ZfsPointer Root, ulong Transaction, DateTimeOffset? Time)> States { get; private set; } = [];

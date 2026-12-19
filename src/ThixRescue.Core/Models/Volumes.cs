@@ -79,5 +79,8 @@ public sealed record OpenedArray
     /// <summary>The places whose disk was left behind by the array and had to be used all the same.</summary>
     public IReadOnlyList<int> Outdated { get; init; } = [];
 
+    /// <summary>What is missing is only the log of a pool: the last seconds before a crash, no files.</summary>
+    public bool IsLog { get; init; }
+
     public OpenProblem Problem { get; init; }
 }

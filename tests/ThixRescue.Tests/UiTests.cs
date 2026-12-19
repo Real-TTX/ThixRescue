@@ -426,6 +426,32 @@ public sealed class UiTests
     }
 
     [AvaloniaFact]
+    public async Task The_disks_of_machines_in_a_pool_without_its_log_are_saved_on_the_page()
+    {
+        using var data = new TestData();
+        var array = FixtureArray.Load("zfs-everything");
+        await ExaminationService.RunAsync([.. array.Disks.Select((disk, index) => data.Connect($"POOL{index}", disk.Source!))]);
+        var window = Open();
+        window.ShowRescue();
+        var page = window.RescuePage;
+        Wait(window, page.OpenAsync(RescueService.Sources()[0].Key));
+        page.Volumes.SelectedItem = RescueService.Current!.Volumes.Single(volume => volume.Kind == ContentKind.Zfs);
+        WaitUntil(window, () => page.Table.Items.Count > 0);
+        Assert.Equal((false, true, "VM-Festplatte speichern …"), (page.ImageButton.IsVisible, page.DisksButton.IsVisible, ((IconLabel)page.DisksButton.Content!).Text));
+        Save(window, "rescue-machines");
+        var target = Directory.CreateDirectory(Path.Combine(data.Folder, "Images")).FullName;
+        page.SaveTo(target, isImage: true, isDisk: true);
+        WaitUntil(window, () => page.Message.Text?.StartsWith("Das Image ist gespeichert", StringComparison.Ordinal) == true);
+        Assert.Equal("vm.img", Path.GetFileName(Assert.Single(Directory.GetFiles(target))));
+
+        // a volume that fills its disk has the button for the volume only
+        page.Volumes.SelectedItem = RescueService.Current!.Volumes.Single(volume => volume.Name == "vm");
+        Settle(window);
+        Assert.Equal((true, false), (page.ImageButton.IsVisible, page.DisksButton.IsVisible));
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void The_report_tells_the_disks_the_arrays_and_what_was_saved_and_becomes_a_pdf()
     {
         using var data = new TestData();

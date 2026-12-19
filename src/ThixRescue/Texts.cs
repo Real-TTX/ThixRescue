@@ -390,6 +390,13 @@ internal static class Texts
                 continue;
             }
 
+            if (array.IsLog)
+            {
+                notes.Add(F("{0}: Es fehlen nur die Platten mit dem Schreib-Log. Die Dateien sind lesbar; höchstens die letzten Sekunden vor einem Absturz fehlen.",
+                    "{0}: only the disks with the write log are missing. The files can be read; at most the last seconds before a crash are missing.", name));
+                continue;
+            }
+
             if (array.Outdated.Count > 0)
             {
                 notes.Add(F("{0}: Platz {1} ist veraltet, ohne diese Platte geht es aber nicht. Was sich nach ihrem Ausfall geändert hat, kann beschädigt sein.", "{0}: slot {1} is outdated, but it does not work without that disk. What changed after its failure may be damaged.", name, Places(array.Outdated)));
@@ -413,14 +420,17 @@ internal static class Texts
     {
         if (outcome.Job.IsImage && outcome is { IsStopped: false, Problem: null, Failed: 0 })
         {
-            return outcome.Damaged == 0 ? (T("Das Image ist gespeichert. „Image öffnen“ unter „Platten“ zeigt es wieder.", "The image is saved. “Open image” under “Disks” shows it again."), true)
-                : (F("Das Image ist gespeichert. Was nicht lesbar war, ist darin leer: siehe „{0}“.", "The image is saved. What could not be read is empty in it: see “{0}”.", Path.GetFileName(outcome.Report)), false);
+            return outcome is { Damaged: 0, Saved: > 1 } ? (F("{0} Images sind gespeichert. „Image öffnen“ unter „Platten“ zeigt sie wieder.", "{0} images are saved. “Open image” under “Disks” shows them again.", outcome.Saved), true)
+                : outcome.Damaged == 0 ? (T("Das Image ist gespeichert. „Image öffnen“ unter „Platten“ zeigt es wieder.", "The image is saved. “Open image” under “Disks” shows it again."), true)
+                : (outcome.Saved + outcome.Damaged > 1 ? F("Die Images sind gespeichert. Was nicht lesbar war, ist darin leer: siehe „{0}“.", "The images are saved. What could not be read is empty in them: see “{0}”.", Path.GetFileName(outcome.Report))
+                    : F("Das Image ist gespeichert. Was nicht lesbar war, ist darin leer: siehe „{0}“.", "The image is saved. What could not be read is empty in it: see “{0}”.", Path.GetFileName(outcome.Report)), false);
         }
 
         if (outcome.Job.IsImage)
         {
             var reason = outcome.Problem ?? (outcome.IsStopped ? T("Abgebrochen.", "Canceled.") : T("Das Laufwerk lässt sich nicht lesen.", "The volume cannot be read."));
-            return ($"{reason} {T("Es wurde kein Image gespeichert.", "No image was saved.")}", false);
+            var finished = outcome.Saved + outcome.Damaged;
+            return ($"{reason} {(finished == 0 ? T("Es wurde kein Image gespeichert.", "No image was saved.") : F("Fertig gespeichert: {0}.", "Saved completely: {0}.", Count((int)finished, T("Image", "image"), T("Images", "images"))))}", false);
         }
 
         var parts = new List<string> { F("{0} gespeichert", "{0} saved", Count((int)Math.Min(int.MaxValue, outcome.Saved), T("Datei", "file"), T("Dateien", "files"))) };

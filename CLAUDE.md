@@ -40,7 +40,7 @@ to MatCloud yet (planned app id `rescue`).
   input, and the images of real arrays in `tests/fixtures/data`), `FixtureTests` (all real arrays in one pile), `RecoveryTests` (fingerprint, relations, levels, Unraid, partition tables, traces, defects), `ImagingTests` (the map, the passes over damaged disks, pausing, a lost disk, a hung dock, another disk, a full drive, images in place of disks,
   virtual disks), `VolumeTests` (every arrangement of Linux md with every combination of missing disks; the files of all real arrays by their checksums), `LayoutTests` (finding the
   build without metadata), `RescueTests` (opening and saving as a person does it), `PartitionTests` (lost partitions), `DeletedTests` (deleted files, as Linux and as Windows leave them), `TableTests` (the sectors of a partition table, the writer with
-  everything that can go wrong, the way of a person), `PoolTests` (ZFS and APFS as Linux and macOS write them), `SearchTests` (the deep search: every kind of file, formatted disks, going on), `CryptTests` (LUKS and BitLocker as Linux and Windows
+  everything that can go wrong, the way of a person), `PoolTests` (ZFS and APFS as Linux and macOS write them), `MachineTests` (disks of virtual machines with LVM, md and ZFS of their own, copies of machines, pools without partition tables or log), `SearchTests` (the deep search: every kind of file, formatted disks, going on), `CryptTests` (LUKS and BitLocker as Linux and Windows
   write them, lost and damaged ones, the diffuser of Windows 7), `MountTests` (the server with a small client of its own, scrambled messages, the way of a person), `DamageTests` (file systems with random damage, the same in every run), `ServiceTests`
   (examining one after the other, recognising disks, letters, assigning by hand, the pipe to the reader, SMART, labels), `UiTests`, `LanguageTests` (English without a German
   word), `PlatformTests`, `UpdateChannelTests`. `THIXRESCUE_SCREENSHOTS=<folder>` keeps the screenshots, `THIXRESCUE_TEST_SYSTEM_CULTURE=en-US` plays an English CI runner.
@@ -72,7 +72,7 @@ src/ThixRescue.Core     (no UI)
                         of its own, sparse, a block is done when it is written, the map is saved after a flush), ImageSources (raw + map, VHDX, VHD, VMDK)
   Volumes/              ArrayGeometry (which byte lies where, all arrangements of md and Btrfs), ParityMath, VirtualArray (an array as a source: copies and parity for what is missing; a cache per
                         disk), LogicalVolumes + ThinPool (LVM), VolumeBuilder (metadata → arrays → volume groups → partitions → Volume), LayoutFinder (the build without metadata) with
-                        LandmarkScanner, LandmarkMap, ParityCheck, FileTest; StripePicture; PartitionFinder (partitions that are in no table), Volume
+                        LandmarkScanner, LandmarkMap, ParityCheck, FileTest; StripePicture; PartitionFinder (partitions that are in no table), Volume, MachineDisks (which disks of virtual machines belong together)
   FileSystems/          IFileTree: ExtTree + ExtJournal, BtrfsTree + BtrfsSpace, XfsTree, NtfsTree (NtfsVolume, NtfsPacking), FatTree, ExFatTree, ZfsTree (ZfsPool = vdevs and blocks, RaidZBlock, ZfsObjects, ZfsPacking, ZfsHashes),
                         ApfsTree (ApfsContainer, ApfsNodes = B-trees, ApfsRecords, AppleCompression) (own code), LibraryTree (DiscUtils: HFS+, ReFS); deleted files:
                         NtfsDeleted, FatDeleted, ExFatDeleted, ExtDeleted + ExtHistory, ApfsDeleted, RecycleBin → DeletedFile → CombinedTree (they stand among the others, with a FileCondition); FileSignature
@@ -127,6 +127,9 @@ disk. Never checked against real data: real controllers (DDF and Intel RST only 
 
 - **`VolumeBuilder`** works from the memberships of the examination: every array is put together, looked at for what lies on it, and so on (arrays on arrays, then volume groups over all of them).
   Outdated members are left out; when it does not work without, the one the array lost last is used and the person is told (`OpenedArray.Outdated`).
+- **Disks of virtual machines** (zvols, logical volumes): `VolumeBuilder.AddDisks` looks at each like at a real disk (`MetadataScanner.ScanVirtual`: no controllers). Those that carry a volume group, an array or a pool
+  are put together by a builder of their own per group of `MachineDisks.Group`. **Copies of a machine have the same ids: never put inner disks of two machines into one builder.** Where a file system begins, it wins
+  over the leftover of an older pool. `Volume.Disks` are the whole disks a volume lies on (`RescueService.SaveDisks`). Their containers are not searched for lost partitions.
 - **`VirtualArray`** reads blocks of 256 KiB per disk and all disks at once. A defect costs 4 KiB, not a chunk, because the rest is computed. `SourceLostException` (a disk was pulled out) is
   never a defect: it ends what is running.
 - **The numbers of the layouts are those of Linux md.** P and Q of every one are checked against the kernel (`tests/fixtures/layouts`): change `ArrayGeometry` only with those tests green.
@@ -142,7 +145,8 @@ disk. Never checked against real data: real controllers (DDF and Intel RST only 
 - **`PartitionFinder`:** a signature is only a hint, a find only counts when its file system opens (`FileCheck.Score`). The quick search reads the usual places and goes on from every find; the thorough one reads everything, first
   the gaps, then the partitions that are there (a file system that was formatted over). A copy of a beginning (last sector of NTFS, sector 6 of FAT32, the superblocks of ext and XFS) leads back to it: `PatchedSource`
   lays it over the damaged one. Which of two boot sectors is the copy says the place of the table (`HasTable`).
-- **Members of arrays** in partitions without a table join the memberships of their disk (`Membership.IsLost`) and survive a new examination. `UsualMembers` looks for them in every examination without metadata.
+- **Members of arrays** in partitions without a table join the memberships of their disk (`Membership.IsLost`) and survive a new examination. `UsualMembers` looks for them in every examination without metadata (md, LVM, and ZFS by
+  its first two labels: `ZfsDetector.FindMember` knows by the checksum which of the two it is, and from `asize` where the member ends).
 - **Deleted files never claim more than is known.** `FileCondition` comes from the bitmap of the file system as it is now; what was guessed is `Uncertain`. "Alles speichern" means `Volume.Present`, without deleted files.
 - NTFS: deleting only clears a flag of the record, the folder is checked by its sequence number (+1 when it was deleted, too). The driver ntfs3 of Linux also takes the name out. FAT: the rest of a file are the next free
   clusters; Windows clears the upper half of the first cluster number on FAT32. ext: only older versions of inodes and folders in the journal help, and they are read as the file system of that time (`ExtTree.At`).
@@ -163,7 +167,7 @@ disk. Never checked against real data: real controllers (DDF and Intel RST only 
 ## ZFS and APFS
 
 - **ZFS:** every top-level vdev is an array of its own (that is how the disks are sorted); `RescueService.DisksOf` and `VolumeBuilder.AddPool` take all of a pool together. Every block is checked by its checksum, and only then
-  believed; outdated members (an older label) are computed like missing ones and tried last. Skein and BLAKE3 need the salt of the pool. Not known: dRAID, removed devices ("indirect"), encrypted datasets, Edon-R (read, not checked).
+  believed; a label only knows its own vdev, the whole pool stands in its object "config" (`ZfsPool.Description`): a missing log is no missing data (`OpenedArray.IsLog`); outdated members (an older label) are computed like missing ones and tried last. Skein and BLAKE3 need the salt of the pool. Not known: dRAID, removed devices ("indirect"), encrypted datasets, Edon-R (read, not checked).
 - **APFS:** a container has several volumes, each a `Volume` with an `Opener`. Not known: FileVault, the sealed system volume, reading a Fusion Drive. A lost container goes back into the table as one partition.
 - **Snapshots** are folders with `FileEntry.IsAside`: left out when everything is saved.
 
