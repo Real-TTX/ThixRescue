@@ -3,8 +3,9 @@
 # Makes disks with APFS as macOS writes them: on image files that are attached as disks, so only on a throw-away Mac of GitHub (.github/workflows/fixtures.yml, set "apfs").
 #   tests/fixtures/build-mac.sh <folder>
 #
-# apfs-files: two volumes (one tells upper from lower case) with packed files, holes, links and clones; a third one is encrypted. apfs-deleted: files that were deleted.
-# apfs-fusion: one container over two disks.
+# apfs-files: two volumes (one tells upper from lower case) with packed files, holes, links and clones; a third one is encrypted. apfs-deleted: files that were deleted, on a small
+# container that forgets its older states at once. apfs-states: the same on a larger one that still knows them. apfs-formatted: the volume was erased and made anew. hfs-files: the
+# older file system.
 set -euo pipefail
 [[ -n ${GITHUB_ACTIONS:-} ]] || { echo "This script attaches disks: it only runs on GitHub." >&2; exit 1; }
 mkdir -p "${1:?the folder to write to}"
@@ -134,8 +135,9 @@ save apfs-files "$files"
 
 # ---- Deleted files ---------------------------------------------------------------------------------------------------------------------------
 
-deleted=$work/deleted.img
-mkfile -n 160m "$deleted"
+build_deleted() { # build_deleted <name> <size> <delete | format>
+local deleted=$work/$1.img
+mkfile -n "$2" "$deleted"
 disk=$(attach "$deleted")
 diskutil partitionDisk "$disk" 1 GPT APFS Loeschen 100%
 v=/Volumes/Loeschen
@@ -148,37 +150,24 @@ write_text "$v/Alt/Unterordner/liste.txt" 3000
 sync
 sleep 12 # so that the state is written as one of its own
 list_files "$v" deleted | jq -c 'select(.name != "bleibt.txt")' >"$work/files.jsonl"
-rm -r "$v/Fotos/Urlaub" "$v/Dokumente/brief.txt" "$v/gross.txt" "$v/Alt"
+if [[ $3 == format ]]; then
+  diskutil eraseVolume APFS Neu "$v"
+  v=/Volumes/Neu
+  write_text "$v/neu.txt" 3
+else
+  rm -r "$v/Fotos/Urlaub" "$v/Dokumente/brief.txt" "$v/gross.txt" "$v/Alt"
+fi
 sync
 sleep 5
 list_files "$v" live >>"$work/files.jsonl"
 diskutil apfs list | tee "$work/report.txt" >/dev/null
 diskutil eject "$disk" || hdiutil detach "$disk" -force
-save apfs-deleted "$deleted"
+save "$1" "$deleted"
+}
 
-# ---- One container over two disks --------------------------------------------------------------------------------------------------------------
-
-mkfile -n 100m "$work/fast.img"
-mkfile -n 160m "$work/slow.img"
-fast=$(attach "$work/fast.img")
-slow=$(attach "$work/slow.img")
-diskutil partitionDisk "$fast" 1 GPT free leer 100% || true
-diskutil partitionDisk "$slow" 1 GPT free leer 100% || true
-if container=$(sudo diskutil apfs createContainer -main "$fast" -secondary "$slow" | tee /dev/stderr | awk '/Disk from APFS operation|Created new APFS Container/ { print $NF }' | tail -1) && [[ -n $container ]]; then
-  diskutil apfs addVolume "$container" APFS Fusion
-  write_text /Volumes/Fusion/Dokumente/brief.txt 900
-  write_random /Volumes/Fusion/zufall.bin 60000000
-  write_text /Volumes/Fusion/gross.txt 90000
-  sync
-  list_files /Volumes/Fusion Fusion >"$work/files.jsonl"
-  diskutil apfs list "$container" | tee "$work/report.txt"
-  diskutil eject "$container" || true
-  hdiutil detach "$fast" -force || true
-  hdiutil detach "$slow" -force || true
-  save apfs-fusion "$work/fast.img" "$work/slow.img"
-else
-  echo "::warning::no container over two disks"
-fi
+build_deleted apfs-deleted 160m delete
+build_deleted apfs-states 2g delete
+build_deleted apfs-formatted 160m format
 
 # ---- HFS+ ---------------------------------------------------------------------------------------------------------------------------------------
 
