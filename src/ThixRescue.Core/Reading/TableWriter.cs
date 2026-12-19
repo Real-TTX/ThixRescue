@@ -132,7 +132,7 @@ internal static class TableWriterHost
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
                 isUnchanged = TryPutBack(disk, areas);
-                return new TableAnswer(Error: exception.Message, IsUnchanged: isUnchanged);
+                return new TableAnswer(Problem: ProblemOf(exception), Error: exception.Message, IsUnchanged: isUnchanged);
             }
 
             disk.Finish();
@@ -144,9 +144,12 @@ internal static class TableWriterHost
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or PlatformNotSupportedException)
         {
-            return new TableAnswer(Error: exception.Message, IsUnchanged: isUnchanged);
+            return new TableAnswer(Problem: ProblemOf(exception), Error: exception.Message, IsUnchanged: isUnchanged);
         }
     }
+
+    /// <summary>Windows refuses with ERROR_WRITE_PROTECT when the disk is read-only.</summary>
+    private static TableProblem? ProblemOf(Exception exception) => OperatingSystem.IsWindows() && exception.HResult == unchecked((int)0x80070013) ? TableProblem.ReadOnly : null;
 
     /// <summary>The way back: only when nothing else has changed the table since.</summary>
     private static List<TableArea> Back(IBlockSource disk, IReadOnlyList<TableArea> written)

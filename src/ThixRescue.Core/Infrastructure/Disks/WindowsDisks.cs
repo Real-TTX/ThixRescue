@@ -161,7 +161,8 @@ internal static class WindowsDisks
             WindowsNative.FileFlagNoBuffering | WindowsNative.FileFlagWriteThrough, IntPtr.Zero);
         if (handle.IsInvalid)
         {
-            throw new IOException($"The disk cannot be opened for writing (error {System.Runtime.InteropServices.Marshal.GetLastWin32Error()}).");
+            var error = System.Runtime.InteropServices.Marshal.GetLastWin32Error();
+            throw new IOException($"The disk cannot be opened for writing (error {error}).", unchecked((int)0x80070000) | error);
         }
 
         // Windows reads the new table and shows the partitions

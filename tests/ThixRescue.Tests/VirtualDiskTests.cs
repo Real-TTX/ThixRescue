@@ -41,7 +41,7 @@ public sealed class VirtualDiskTests(Xunit.Abstractions.ITestOutputHelper output
         var device = OperatingSystem.IsWindows() ? SystemDisks.List().Single(disk => disk.Id == id) : new DiskDevice { Id = id, Size = size };
         Assert.True(OperatingSystem.IsMacOS() || device is { Bus: DiskBus.Virtual, IsSystem: false }, $"{device.Bus}");
         var memory = Path.Combine(Variable("RUNNER_TEMP")!, "thixrescue-table.json");
-        var request = new TableRequest(id, device.Size, device.Serial, step == "enter" ? entries : [], step == "enter" ? [] : JsonSerializer.Deserialize<List<TableArea>>(await File.ReadAllTextAsync(memory), RescueStore.Json)!);
+        var request = new TableRequest(id, device.Size, device.Serial, step == "undo" ? [] : entries, step != "undo" ? [] : JsonSerializer.Deserialize<List<TableArea>>(await File.ReadAllTextAsync(memory), RescueStore.Json)!);
 
         var name = OperatingSystem.IsWindows() ? $"thixrescue-test-{Guid.NewGuid():N}" : Path.Combine("/tmp", $"thixrescue-test-{Guid.NewGuid():N}");
         await using var server = new NamedPipeServerStream(name, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
@@ -54,6 +54,12 @@ public sealed class VirtualDiskTests(Xunit.Abstractions.ITestOutputHelper output
         await server.WaitForConnectionAsync();
         var answer = TableWriterHost.Ask(server, request, areas => File.WriteAllText(memory, JsonSerializer.Serialize(areas, RescueStore.Json)));
         await host;
+        if (step == "protected") // Windows was told to keep the disk read-only
+        {
+            Assert.Equal((TableProblem.ReadOnly, false, true), (answer.Problem, answer.IsDone, answer.IsUnchanged));
+            return;
+        }
+
         Assert.True(answer.IsDone, $"{answer.Problem} {answer.Error}");
 
         using var after = SystemDisks.Open(id);

@@ -145,7 +145,7 @@ Je weniger seit dem Löschen geschrieben wurde, desto besser. Auf SSDs ist Gelö
   bei verschlüsselten Laufwerken gar nicht.
 - **Gelöschte Dateien:** Auf ext3 und ext4 hilft nur das Journal, also nur für die letzten Löschungen; auf ext2, Btrfs, XFS und HFS+ geht es noch nicht. FAT vergisst, wo die Teile einer
   zerstückelten Datei lagen, und den ersten Buchstaben kurzer Namen.
-- **Partitionen eintragen** geht nicht bei logischen Laufwerken in einer erweiterten Partition und nicht, wenn der Anfang der Partition beschädigt ist. Die Dateien lassen sich trotzdem retten.
+- **Partitionen eintragen** geht nach „Sicher anschließen“ erst, wenn die Platte in der Datenträgerverwaltung online ist. Es geht nicht bei logischen Laufwerken in einer erweiterten Partition und nicht, wenn der Anfang der Partition beschädigt ist. Die Dateien lassen sich trotzdem retten.
 - **Noch nicht lesbar:** ZFS, APFS, BitLocker und LUKS, Windows-Speicherplätze, dynamische Datenträger, Verbünde mitten im Umbau.
 - **Verweise** (symbolische Links) und Zugriffsrechte werden nicht mit gespeichert.
 - **SMART** geben viele USB-Docks nicht weiter. macOS meldet nur „gut“ oder „schlecht“.

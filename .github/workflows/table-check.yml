@@ -63,6 +63,10 @@ jobs:
           Write-Host '--- one partition is deleted, the other stays mounted'
           Remove-Partition -DriveLetter S -Confirm:$false
           Assert-Partitions 1
+          Set-Disk -Number $number -IsReadOnly $true # as "Sicher anschließen" leaves a disk
+          Invoke-Writer protected
+          Set-Disk -Number $number -IsReadOnly $false
+          Assert-Partitions 1
           Invoke-Writer enter
           Assert-Partitions 2
           Assert-Files 1 'zwei.bin'

@@ -44,6 +44,9 @@ public enum TableProblem
 
     /// <summary>The kind of the partition has no type for a table.</summary>
     Kind = 8,
+
+    /// <summary>The system does not let anybody write to the disk (Windows after "Sicher anschließen": offline and read-only).</summary>
+    ReadOnly = 9,
 }
 
 public sealed class TableException(TableProblem problem) : Exception($"The partition cannot be entered: {problem}.")
