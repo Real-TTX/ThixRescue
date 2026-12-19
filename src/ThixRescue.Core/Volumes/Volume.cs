@@ -34,6 +34,30 @@ public sealed class Volume
     /// <summary>The disk is missing; it is computed from the others (Unraid).</summary>
     public bool IsComputed { get; init; }
 
+    /// <summary>In no partition table: the search found it (<see cref="Business.SearchService"/>).</summary>
+    public bool IsLost { get; init; }
+
+    /// <summary>The beginning is damaged, the search found it by a copy of it.</summary>
+    public bool IsFromCopy { get; init; }
+
+    /// <summary>Where a found partition begins on its disk or array (bytes).</summary>
+    public long Start { get; init; }
+
+    /// <summary>What a found partition lies on.</summary>
+    internal PartitionContainer? Container { get; init; }
+
+    /// <summary>The deleted files that were found, wherever they were; null before the search.</summary>
+    public IReadOnlyList<FileEntry>? DeletedFiles
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return (_tree as CombinedTree)?.All;
+            }
+        }
+    }
+
     public bool HasFiles => Problem == OpenProblem.None && (Devices.Count > 0 || _tree is not null) && FileTrees.CanOpen(Kind);
 
     /// <summary>Where it is read from: one source, or the devices of a Btrfs.</summary>
@@ -50,6 +74,19 @@ public sealed class Volume
                 return _tree ??= !HasFiles ? throw new IOException("The volume has no files.")
                     : Kind == ContentKind.Btrfs ? BtrfsTree.Open(Devices) : FileTrees.Open(Kind, Devices[0]);
             }
+        }
+    }
+
+    /// <summary>The files without the deleted ones.</summary>
+    internal IFileTree Present => Files is CombinedTree combined ? combined.Present : Files;
+
+    /// <summary>From now on the deleted files stand among the others.</summary>
+    internal void ShowDeleted(IReadOnlyList<DeletedFile> deleted)
+    {
+        var tree = new CombinedTree(Present, deleted);
+        lock (_gate)
+        {
+            _tree = tree;
         }
     }
 

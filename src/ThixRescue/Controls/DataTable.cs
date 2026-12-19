@@ -26,6 +26,8 @@ public sealed record TableGroup(string Key, string Title, string Detail, string 
 public sealed class DataTable : Grid
 {
     private readonly IReadOnlyList<TableColumn> _columns;
+    private readonly HashSet<TableColumn> _hidden = [];
+    private Grid _header;
     private readonly ListBox _list = new();
     private readonly TextBlock _empty = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(4, 18), HorizontalAlignment = HorizontalAlignment.Left };
     private readonly Pager _pager;
@@ -38,16 +40,7 @@ public sealed class DataTable : Grid
         _columns = columns;
         _pager = new Pager(pageSize);
         RowDefinitions = new RowDefinitions("Auto,*,Auto");
-        var header = Row(columns.Select(column => (Control)new TextBlock
-        {
-            Text = column.Header,
-            FontSize = MatTokens.Type.FsXs,
-            FontWeight = FontWeight.SemiBold,
-            HorizontalAlignment = column.Alignment,
-            TextTrimming = TextTrimming.CharacterEllipsis,
-        }.Themed("MatText.Muted")).ToList());
-        header.Margin = new Thickness(MatTokens.Size.Space4 + 1, 0, MatTokens.Size.Space4 + 1, 6);
-        Children.Add(header);
+        Children.Add(_header = Header());
 
         _list.Theme = Ui.Theme("MatList");
         _list.ItemContainerTheme = Ui.Theme("MatCardRow");
@@ -234,6 +227,35 @@ public sealed class DataTable : Grid
         SelectionChanged?.Invoke(this, EventArgs.Empty);
     }
 
+    /// <summary>Shows or hides a column (a state that only some lists have); the rows follow with the next <see cref="Items"/>.</summary>
+    public void ShowColumn(TableColumn column, bool isShown)
+    {
+        if (isShown ? _hidden.Remove(column) : _hidden.Add(column))
+        {
+            Children.Remove(_header);
+            Children.Insert(0, _header = Header());
+        }
+    }
+
+    /// <summary>The headers that are shown (tests).</summary>
+    public IReadOnlyList<string> Headers => [.. Shown.Select(column => column.Header)];
+
+    private IReadOnlyList<TableColumn> Shown => [.. _columns.Where(column => !_hidden.Contains(column))];
+
+    private Grid Header()
+    {
+        var header = Row([.. Shown.Select(column => (Control)new TextBlock
+        {
+            Text = column.Header,
+            FontSize = MatTokens.Type.FsXs,
+            FontWeight = FontWeight.SemiBold,
+            HorizontalAlignment = column.Alignment,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+        }.Themed("MatText.Muted"))]);
+        header.Margin = new Thickness(MatTokens.Size.Space4 + 1, 0, MatTokens.Size.Space4 + 1, 6);
+        return header;
+    }
+
     private Control Build(object item)
     {
         if (item is TableGroup group)
@@ -245,7 +267,7 @@ public sealed class DataTable : Grid
             return title;
         }
 
-        var cells = _columns.Select(column =>
+        var cells = Shown.Select(column =>
         {
             var cell = column.Cell(item);
             cell.ClipToBounds = true;
@@ -259,7 +281,7 @@ public sealed class DataTable : Grid
     private Grid Row(IReadOnlyList<Control> cells)
     {
         var grid = new Grid { ColumnSpacing = 14 };
-        foreach (var column in _columns)
+        foreach (var column in Shown)
         {
             grid.ColumnDefinitions.Add(new ColumnDefinition(column.Width));
         }
@@ -298,7 +320,7 @@ public sealed class DataTable : Grid
     public static StackPanel TwoLines(string first, string second, string? icon = null)
     {
         // a grid, not a horizontal stack: the name gets the width that is left and is shortened with "…" (a stack would let it run over the next cell)
-        var top = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 8 };
+        var top = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = icon is null ? 0 : 8 };
         if (icon is not null)
         {
             top.Children.Add(new MatIcon { Icon = icon, Size = 15, VerticalAlignment = VerticalAlignment.Center }.Use(MatIcon.ForegroundProperty, "Mat.AccentText"));

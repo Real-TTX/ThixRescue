@@ -27,13 +27,22 @@ public sealed class OpenedSource
         _sources = result.Sources;
         Arrays = result.Arrays;
         Volumes = result.Volumes;
+        // an array is searched as a whole, and those of its disks that have lost their table: more of its parts may be there
+        Containers = source.Array is null ? result.Containers : [.. result.Containers.Where(container => container.DiskId is null || container.Table.Partitions.Count == 0)];
     }
 
     public RescueSource Source { get; }
 
     public IReadOnlyList<OpenedArray> Arrays { get; }
 
-    public IReadOnlyList<Volume> Volumes { get; }
+    /// <summary>What was found by the table and the metadata, then the partitions the search has found.</summary>
+    public IReadOnlyList<Volume> Volumes { get; private set; }
+
+    /// <summary>The disks and arrays in which partitions can have been lost.</summary>
+    internal IReadOnlyList<PartitionContainer> Containers { get; }
+
+    /// <summary>The bytes a thorough search reads.</summary>
+    public long SearchSize => Containers.Sum(container => container.Source.Length);
 
     /// <summary>Disks of the array that are not at hand: their contents are computed from the others.</summary>
     public IReadOnlyList<string> Absent => _disks?.Absent ?? [];
@@ -43,6 +52,16 @@ public sealed class OpenedSource
 
     /// <summary>Bytes that had to be computed from parity.</summary>
     internal long Computed => _sources.Sum(source => source.Computed);
+
+    /// <summary>Adds the partitions of a search; those an earlier one has found already stay as they are, with the files that are open.</summary>
+    internal void AddLost(PartitionContainer container, IReadOnlyList<LostPartition> partitions)
+    {
+        var added = partitions.Where(partition => !Volumes.Any(volume => volume.IsLost && volume.Container == container && volume.Start == partition.Start && volume.Kind == partition.Kind)).Select(partition => new Volume
+        {
+            IsLost = true, IsFromCopy = partition.FromCopy, Start = partition.Start, Container = container, Location = container.Name, Kind = partition.Kind, Label = partition.Label, Size = partition.Size, Devices = [partition.Source],
+        }).ToList();
+        Volumes = added.Count == 0 ? Volumes : [.. Volumes.Where(volume => !volume.IsLost), .. Volumes.Where(volume => volume.IsLost).Concat(added).OrderBy(volume => volume.Start)];
+    }
 
     internal void Close()
     {
@@ -97,16 +116,17 @@ public static class RescueService
 
     public static bool IsBusy => _job is not null;
 
-    /// <summary>What can be opened: the arrays, then the single disks with something on them.</summary>
+    /// <summary>What can be opened: the arrays, then the single disks – those with something on them first; on the others partitions can be searched.</summary>
     public static IReadOnlyList<RescueSource> Sources()
     {
         var arrays = ArrayService.List();
-        var inArrays = arrays.SelectMany(array => array.Members).Select(member => member.DiskId).ToHashSet();
+        // only the metadata says for certain that a disk has nothing of its own
+        var inArrays = arrays.Where(array => array.Evidence == EvidenceKind.Metadata).SelectMany(array => array.Members).Select(member => member.DiskId).ToHashSet();
         bool HasSomething(KnownDisk disk) => disk.Contents.Count > 0 || disk.Table.Partitions.Count > 0;
         return
         [
             .. arrays.Select(array => new RescueSource(array, null)),
-            .. DiskService.Entries().Where(entry => entry is { Known: not null, Source: not null } && !inArrays.Contains(entry.Known.Id) && HasSomething(entry.Known)).Select(entry => new RescueSource(null, entry)),
+            .. DiskService.Entries().Where(entry => entry is { Known: not null, Source: not null } && !inArrays.Contains(entry.Known.Id)).OrderByDescending(entry => HasSomething(entry.Known!)).Select(entry => new RescueSource(null, entry)),
         ];
     }
 
@@ -121,6 +141,11 @@ public static class RescueService
             {
                 return _current is { } open && open.Source.Key == source.Key ? open
                     : throw new BusinessException(T("Es werden gerade Dateien gespeichert. Warte, bis das fertig ist, oder brich es ab.", "Files are being saved right now. Wait until that is finished, or cancel it."));
+            }
+
+            if (SearchService.IsBusy || TableService.IsBusy)
+            {
+                throw new BusinessException(T("Es wird gerade noch gesucht. Warte, bis das fertig ist, oder brich es ab.", "A search is still running. Wait until it is finished, or cancel it."));
             }
 
             // metadata is put together anew, with all its parts; a saved build or one of the contents is used as it is
@@ -191,8 +216,9 @@ public static class RescueService
         }
     });
 
-    /// <summary>Saves files and folders to another drive; without any the whole volume, in a folder of its own.</summary>
-    public static CopyJob Save(Volume volume, IReadOnlyList<FileEntry> entries, string target)
+    /// <summary>Saves files and folders to another drive; without any the whole volume (what is there, without the deleted files), in a folder of its own.</summary>
+    /// <param name="isDeleted">The entries come from the list of the deleted files: they get their old folders; without any all of which something is left.</param>
+    public static CopyJob Save(Volume volume, IReadOnlyList<FileEntry> entries, string target, bool isDeleted = false)
     {
         AccessPolicy.EnsureReadingAllowed();
         var opened = _current is { } current && current.Volumes.Contains(volume) ? current : throw new BusinessException(T("Dieses Laufwerk ist nicht mehr geöffnet.", "This volume is no longer open."));
@@ -200,12 +226,12 @@ public static class RescueService
         CopyJob job;
         lock (Gate)
         {
-            if (_job is not null)
+            if (_job is not null || SearchService.IsBusy)
             {
-                throw new BusinessException(T("Es werden gerade schon Dateien gespeichert.", "Files are being saved already."));
+                throw new BusinessException(T("Es wird gerade schon gelesen. Warte, bis das fertig ist, oder brich es ab.", "Something is being read already. Wait until that is finished, or cancel it."));
             }
 
-            _job = job = new CopyJob(volume, entries, folder, opened);
+            _job = job = new CopyJob(volume, entries, folder, opened, isDeleted);
         }
 
         Changed?.Invoke(null, EventArgs.Empty);
@@ -216,6 +242,7 @@ public static class RescueService
     /// <summary>Stops saving and closes what is open (ThixRescue ends).</summary>
     public static void Close(TimeSpan patience)
     {
+        SearchService.StopAndWait(patience);
         if (_job is { } job)
         {
             job.Stop();

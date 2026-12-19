@@ -230,14 +230,20 @@ internal static class DiskAccess
         }
     }
 
-    private static async Task<ReaderClient> StartAsync(CancellationToken cancellationToken)
+    private static async Task<ReaderClient> StartAsync(CancellationToken cancellationToken) =>
+        new(await StartHelperAsync(ReaderHost.Argument, T("ThixRescue möchte Platten lesen. Geschrieben wird nichts.", "ThixRescue wants to read disks. Nothing is written."), WithoutRights, cancellationToken));
+
+    /// <summary>Starts this program with administrator rights as a helper and waits until it has connected to a pipe of its own.</summary>
+    /// <param name="prompt">What macOS says above the password (Windows shows its own text).</param>
+    /// <param name="refusal">The message when the person says no.</param>
+    internal static async Task<Stream> StartHelperAsync(string argument, string prompt, string refusal, CancellationToken cancellationToken)
     {
         var pipeName = OperatingSystem.IsWindows() ? $"thixrescue-{Guid.NewGuid():N}" : Path.Combine("/tmp", $"thixrescue-{Guid.NewGuid():N}");
         var options = PipeOptions.Asynchronous | (OperatingSystem.IsWindows() ? PipeOptions.CurrentUserOnly : PipeOptions.None);
         var server = new NamedPipeServerStream(pipeName, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, options, 1 << 20, 1 << 16);
         try
         {
-            using var starter = StartElevated(ReaderHost.Argument, pipeName);
+            using var starter = StartElevated(prompt, argument, pipeName);
             using var waiting = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             waiting.CancelAfter(ConfirmTimeout);
             var connect = server.WaitForConnectionAsync(waiting.Token);
@@ -246,17 +252,17 @@ internal static class DiskAccess
             {
                 await waiting.CancelAsync();
                 cancellationToken.ThrowIfCancellationRequested();
-                throw new BusinessException(WithoutRights);
+                throw new BusinessException(refusal);
             }
 
-            return new ReaderClient(server);
+            return server;
         }
         catch (Exception exception)
         {
             await server.DisposeAsync();
             if (exception is System.ComponentModel.Win32Exception { NativeErrorCode: 1223 })
             {
-                throw new BusinessException(WithoutRights);
+                throw new BusinessException(refusal);
             }
 
             throw;
@@ -267,7 +273,7 @@ internal static class DiskAccess
         "Without administrator rights ThixRescue cannot read disks. Nothing was examined.");
 
     /// <summary>This program once more with administrator rights: Windows asks (UAC), macOS wants the password. Throws Win32Exception 1223 when declined.</summary>
-    internal static Process? StartElevated(params string[] arguments)
+    internal static Process? StartElevated(string prompt, params string[] arguments)
     {
         var program = Environment.ProcessPath ?? throw new InvalidOperationException("The program path is unknown.");
         if (OperatingSystem.IsWindows())
@@ -288,7 +294,6 @@ internal static class DiskAccess
         }
 
         var command = $"{ShellQuote(program)} {string.Join(' ', arguments.Select(ShellQuote))} >/dev/null 2>&1";
-        var prompt = T("ThixRescue möchte Platten lesen. Geschrieben wird nichts.", "ThixRescue wants to read disks. Nothing is written.");
         var script = $"do shell script \"{AppleScriptEscape(command)}\" with prompt \"{AppleScriptEscape(prompt)}\" with administrator privileges";
         var osascript = new ProcessStartInfo("/usr/bin/osascript") { UseShellExecute = false, RedirectStandardError = true, RedirectStandardOutput = true };
         osascript.ArgumentList.Add("-e");

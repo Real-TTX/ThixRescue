@@ -91,6 +91,13 @@ internal static partial class MacDisks
         return new DeviceSource(File.OpenHandle(RawDeviceOf(id), FileMode.Open, FileAccess.Read, FileShare.ReadWrite), length, sectorSize);
     }
 
+    /// <summary>For the writer of partition tables (Reading/TableWriter.cs). macOS lets nobody write to a disk with mounted volumes, and reads the table anew when it is closed.</summary>
+    public static TableDisk OpenForTable(string id)
+    {
+        Diskutil("unmountDisk", id);
+        return new TableDisk(Open(id), File.OpenHandle(RawDeviceOf(id), FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite), _ => { });
+    }
+
     /// <summary>macOS only tells the verdict of the disk ("Verified", "Failing", "Not Supported"), not its values.</summary>
     public static HealthReport ReadHealth(string id)
     {

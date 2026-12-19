@@ -1,6 +1,6 @@
 # ThixRescue – Konzept
 
-Stand 18.12.2026, vom Owner freigegeben („Ja, anfangen“). **Gebaut: Etappe 0 bis 3.** Auftrag des Owners: „Neues Projekt wie ThixFlash, nur eine Anwendung wie ReclaiMe Pro: RAID-Finder,
+Stand 18.12.2026, vom Owner freigegeben („Ja, anfangen“). **Gebaut: Etappe 0 bis 4.** Auftrag des Owners: „Neues Projekt wie ThixFlash, nur eine Anwendung wie ReclaiMe Pro: RAID-Finder,
 Rekonstruktion und Datenrettung, gelöschte Partitionen wiederherstellen, komplette Recovery-Struktur. Ich will damit rausfinden, welche Platte zu
 welchem RAID gehört.“
 
@@ -145,12 +145,28 @@ Seriennummer, damit man die echten Platten beschriften kann.
   Stripe-Größe und Rotation sagen sie, auf welchem Platz ihre Platte steckt. Das klappt auch mit einer fehlenden Platte, weil sich deren Inhalt berechnen lässt.
 - Auf Platten mit 500 GB bis 4 TB dauert das Rechnen rund eine Sekunde, dazu kommt das Lesen von einigen hundert MB je Platte.
 - ext, Btrfs und XFS liest eigener Code. DiscUtils brach schon bei falschen Zählern ab, kannte das Journal und die zweite Kopie von Btrfs nicht und scheiterte bei XFS an Umlauten.
-  NTFS, FAT, exFAT, HFS+ und ReFS liest weiter DiscUtils.
+  NTFS, FAT, exFAT, HFS+ und ReFS las zunächst weiter DiscUtils (siehe Etappe 4).
 - Bei Btrfs prüft die App jede Prüfsumme. Eine Platte mit falschem Inhalt fällt also auf, statt stillschweigend kaputte Dateien zu liefern.
 - Der Knopf „Als Image speichern“ aus dem Mockup fehlt noch.
 
 **Geprüft (19.12.2026):** alle 28 Anordnungen von Linux md mit jeder erlaubten Kombination fehlender Platten; die Dateien aus 25 echten Verbünden und Laufwerken per Prüfsumme, darunter
 SHR, LVM mit Thin-Pool und ein ext4 nach einem Stromausfall.
+
+**Was beim Bauen von Etappe 4 dazukam:**
+
+- NTFS, FAT und exFAT liest jetzt eigener Code. DiscUtils blieb bei beschädigten Einträgen der MFT endlos hängen, ohne noch zu lesen, also auch ohne dass man es abbrechen konnte. Nur HFS+ und
+  ReFS laufen noch darüber.
+- Platten aus einem NAS, die Windows „initialisiert“ hat, findet schon das Untersuchen: Es sieht an den Stellen nach, an denen Synology, QNAP und andere ihre Partitionen beginnen lassen.
+- Die gründliche Suche liest auch in den vorhandenen Partitionen und findet dort ein Dateisystem, über das neu formatiert wurde, solange eine Kopie seines Anfangs übrig ist.
+- Windows löscht auf einem großen FAT32 die halbe Nummer des ersten Clusters. ThixRescue prüft alle möglichen Stellen am Inhalt; passt keine sicher, steht dort „Lage unsicher“.
+- Linux leert bei ext die Liste der Blöcke einer gelöschten Datei. Das Journal enthält ältere Fassungen der Inodes und Ordner, daraus kommen Namen, Ordner und Inhalte zurück.
+- Der Papierkorb von Windows zeigt seine Dateien unter dem alten Namen.
+- Von Windows selbst gepackte Dateien („compact /exe“, LZX und XPRESS) werden entpackt, auch gelöschte.
+- Eine leere Platte bekommt eine GPT. Nur Sticks, Speicherkarten und Platten mit altem Startcode bekommen die einfache Tabelle (MBR).
+
+**Geprüft (19.12.2026):** zehn Laufwerke mit gelöschten Dateien, geschrieben von Linux und von Windows, jede Datei per Prüfsumme; rund 67.000 zufällige Beschädigungen ohne Absturz oder
+Hänger. Das Schreiben der Tabelle lief auf virtuellen Platten unter Windows und macOS: Beide Systeme zeigten die Partition danach selbst an, die Dateien stimmten, und der Rückweg stellte
+den alten Zustand her. Mit einer echten Platte wurde noch nichts davon probiert.
 
 ## 5. Oberfläche
 
@@ -158,7 +174,7 @@ SHR, LVM mit Thin-Pool und ein ext4 nach einem Stromausfall.
 | --- | --- |
 | **Platten** (Start) | alle angeschlossenen und gemerkten Platten und Images, Zustand, erkannter Inhalt, „Untersuchen“ |
 | **Verbünde** | die Karten aus 3.4, „Öffnen“, „Parameter suchen“, Plattenkarte drucken |
-| **Retten** | Partitionen, Ordner, Vorschau, gelöschte Dateien, „Speichern nach …“ |
+| **Retten** | Partitionen, auch verlorene, Ordner, Vorschau, gelöschte Dateien, „Speichern nach …“, „In Tabelle eintragen …“ |
 | **Sichern** | Images anlegen, fortsetzen, Karte der defekten Sektoren |
 | **Fälle** | ein Vorgang mit Platten, Ergebnissen und Notizen; lässt sich schließen und später fortsetzen |
 | **Einstellungen**, **Über** | wie in ThixFlash |
@@ -207,7 +223,7 @@ liefert Daten von vielen Platten gleichzeitig.
 
 ## 7. Etappen
 
-Jede Etappe ist für sich benutzbar. Etappe 0 und 1 sind seit 18.12.2026 gebaut, Etappe 2 und 3 seit 19.12.2026; an echten Platten müssen sie sich noch bewähren.
+Jede Etappe ist für sich benutzbar. Etappe 0 und 1 sind seit 18.12.2026 gebaut, Etappe 2, 3 und 4 seit 19.12.2026; an echten Platten müssen sie sich noch bewähren.
 
 | | Etappe | Fertig, wenn |
 | --- | --- | --- |
@@ -226,6 +242,7 @@ Sichern steht vor dem Öffnen, weil sterbende Platten nicht warten.
 - **Nie eine echte Platte:** Platten sind in allen Tests Image-Dateien, wie bei ThixFlash.
 - **Echte Formate:** Ein eigener Workflow auf einem Linux-Runner von GitHub baut kleine Verbünde mit den echten Werkzeugen (mdadm auch für DDF und Intel, LVM,
   Btrfs, ZFS) und legt sie als Testdaten ab. Das läuft bewusst nicht auf den eigenen Servern, weil md-Geräte dort den Kernel des Hosts betreffen.
+- **Echte Systeme:** Ein zweiter Workflow lässt den Schreibteil auf virtuellen Platten unter Windows und macOS laufen; das System muss die Partitionen danach selbst erkennen.
 - **Härtefälle:** Platten mischen, weglassen, altern lassen, Metadaten löschen, Sektoren unlesbar machen.
 - **Nur am echten Gerät prüfbar:** Controller-Platten, USB-Docks (manche verändern Sektorgröße oder Plattenende), SMART über USB, alles auf dem Mac.
 

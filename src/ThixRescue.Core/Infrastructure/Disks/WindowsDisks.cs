@@ -154,6 +154,20 @@ internal static class WindowsDisks
         return new DeviceSource(handle, length is { Length: 8 } ? BitConverter.ToInt64(length, 0) : BitConverter.ToInt64(geometry, 24), sectorSize is 512 or 4096 ? sectorSize : 512);
     }
 
+    /// <summary>For the writer of partition tables (Reading/TableWriter.cs), which runs in a process of its own.</summary>
+    public static TableDisk OpenForTable(string id)
+    {
+        var handle = WindowsNative.CreateFileW(id, WindowsNative.GenericRead | WindowsNative.GenericWrite, WindowsNative.FileShareRead | WindowsNative.FileShareWrite, IntPtr.Zero, WindowsNative.OpenExisting,
+            WindowsNative.FileFlagNoBuffering | WindowsNative.FileFlagWriteThrough, IntPtr.Zero);
+        if (handle.IsInvalid)
+        {
+            throw new IOException($"The disk cannot be opened for writing (error {System.Runtime.InteropServices.Marshal.GetLastWin32Error()}).");
+        }
+
+        // Windows reads the new table and shows the partitions
+        return new TableDisk(Open(id), handle, finished => WindowsNative.DeviceIoControl(finished, WindowsNative.IoctlDiskUpdateProperties, null, 0, null, 0, out _, IntPtr.Zero));
+    }
+
     /// <summary>
     /// The serial number as it is printed on the disk. Old ATA drivers hand it over as hexadecimal text with swapped pairs ("2020202057202d44…"), some end it
     /// with a dot.

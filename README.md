@@ -13,14 +13,16 @@ merkt sich jede und sortiert sie in ihre Verbünde.
 - **Seriennummer und SMART-Zustand** jeder Platte
 - **Plattenkarte:** Etiketten als PDF mit Verbund, Platz und Seriennummer
 - **Sichern:** eine Platte als Image, erst die guten Bereiche, dann die defekten, mit Karte der Sektoren; jederzeit anhalten und fortsetzen
-- **Verbund öffnen:** RAID 0, 1, 10, 5, 6, 50 und 60, auch mit fehlenden Platten, dazu LVM und Synology SHR; nichts wird auf die Platten geschrieben
+- **Verbund öffnen:** RAID 0, 1, 10, 5, 6, 50 und 60, auch mit fehlenden Platten, dazu LVM und Synology SHR; dabei wird nur gelesen
 - **Aufbau suchen:** ohne Metadaten findet ThixRescue Reihenfolge, Stripe-Größe und Rotation selbst
 - **Dateien retten:** Ordner ansehen, Bilder vorab prüfen und auf ein anderes Laufwerk speichern; NTFS, ext2–4, Btrfs, XFS, FAT, exFAT, HFS+
+- **Verlorene Partitionen:** finden, ansehen und auf Wunsch wieder in die Partitionstabelle eintragen, mit Rückweg
+- **Gelöschte Dateien:** mit Namen und Ordner zurückholen, aus NTFS, FAT, exFAT, ext3 und ext4
 - **Mit Images arbeiten wie mit Platten:** rohe Images, auch von ddrescue, und virtuelle Platten (VHDX, VHD, VMDK)
 
 ![Verbünde mit ihren Plätzen, einer veralteten und einer fehlenden Platte](docs/images/main-arrays-light.png)
 
-Als Nächstes folgen gelöschte Partitionen und Dateien; der Plan steht in [docs/CONCEPT.md](docs/CONCEPT.md).
+Als Nächstes folgt die Tiefensuche nach Dateien ohne Dateisystem; der Plan steht in [docs/CONCEPT.md](docs/CONCEPT.md).
 
 ## Screenshots
 
@@ -39,6 +41,10 @@ Als Nächstes folgen gelöschte Partitionen und Dateien; der Plan steht in [docs
 | Aufbau | Retten |
 |---|---|
 | ![Vorschläge, Werte und die Lage der Daten auf den Platten](docs/images/main-array-build-light.png) | ![Laufwerke, Ordner und Vorschau](docs/images/main-rescue-dark.png) |
+
+| Gelöschte Dateien | Partitionen suchen |
+|---|---|
+| ![Wiedergefundene Partition mit gelöschten Dateien und ihrem Zustand](docs/images/main-rescue-deleted-light.png) | ![Die ganze Platte wird abgesucht](docs/images/main-rescue-search-dark.png) |
 
 ## So geht's
 
@@ -78,6 +84,35 @@ Unter **Verbünde** den Verbund wählen und auf **Dateien ansehen** klicken.
 
 Was sich nicht lesen lässt, füllt ThixRescue mit Nullen und schreibt die betroffenen Dateien in eine Liste neben die geretteten.
 
+### Eine verlorene Partition wiederfinden
+
+Wurde eine Partition gelöscht oder die Platte „initialisiert“, ist meist nur der Eintrag in der Tabelle weg. Die Dateien sind noch da.
+
+1. Platte untersuchen, dann in ihren Details auf **Öffnen** oder unter **Retten** auswählen.
+2. **Partitionen suchen** sieht in wenigen Sekunden dort nach, wo Partitionen üblicherweise anfangen und aufhören. **Gründlich suchen** liest die ganze Platte, bei 4 TB
+   also einige Stunden, und findet auch Partitionen, über die neu formatiert wurde.
+3. Gefundene Partitionen stehen bei den Laufwerken. Sieh dir die Dateien an und speichere sie auf ein anderes Laufwerk.
+4. Nur wenn die Platte weiter benutzt werden soll: **In Tabelle eintragen …** schreibt die Partition zurück. ThixRescue sichert vorher die alten Sektoren, **Rückgängig machen**
+   setzt sie zurück (später auch in den Details der Platte).
+
+Platten aus einem NAS erkennt ThixRescue auch nach dem Initialisieren: Liegen ihre Partitionen an den üblichen Stellen, stehen sie gleich nach dem Untersuchen im richtigen Verbund.
+
+### Gelöschte Dateien zurückholen
+
+Unter **Retten** das Laufwerk wählen und auf **Gelöschte suchen** klicken. Die Liste zeigt jede Datei mit ihrem alten Ordner und diesem Zustand:
+
+| Zustand | Bedeutung |
+|---|---|
+| **Papierkorb** | liegt unversehrt im Papierkorb, unter ihrem alten Namen |
+| **Gelöscht, vollständig** | der Platz ist noch frei, der Inhalt sollte ganz sein |
+| **Gelöscht, Lage unsicher** | das Dateisystem weiß nicht mehr, wo alle Teile lagen: bitte prüfen |
+| **Gelöscht, teils überschrieben** | andere Dateien benutzen einen Teil des Platzes |
+| **Gelöscht, überschrieben** | der alte Inhalt ist sehr wahrscheinlich weg |
+
+**Speichern nach …** legt die Dateien in ihre alten Ordner. „Alles speichern“ bei den übrigen Ansichten lässt gelöschte Dateien weg.
+
+Je weniger seit dem Löschen geschrieben wurde, desto besser. Auf SSDs ist Gelöschtes oft nach Sekunden endgültig weg, weil das Laufwerk den Platz selbst leert (TRIM).
+
 ### Wie sicher ist das Ergebnis?
 
 | Angabe | Bedeutung |
@@ -88,7 +123,9 @@ Was sich nicht lesen lässt, füllt ThixRescue mit Nullen und schreibt die betro
 
 ## Sicher für deine Daten
 
-- **ThixRescue schreibt nie auf eine untersuchte Platte.** Der Teil mit Administratorrechten öffnet Platten ohne Schreibrecht und kann nur lesen.
+- **Untersuchen, Sichern, Suchen und Retten lesen nur.** Der Teil mit Administratorrechten öffnet Platten dafür ohne Schreibrecht und kennt keinen Befehl zum Schreiben.
+- **Die einzige Ausnahme ist die Partitionstabelle**, und nur nach deinem Ja. Das macht ein eigenes Programm, das nur diese eine Änderung ausführt und nur den Anfang und das Ende
+  der Platte beschreiben kann. Vorher liegen die alten Sektoren in einer Datei. Bei Platten aus einem Verbund, der Systemplatte und Images ist es gesperrt.
 - Alles Auswerten läuft ohne Administratorrechte.
 - Gemerkt werden Metadaten und Prüfwerte von einigen Tausend Stichproben (etwa 140 KB je Platte). Dateien lassen sich daraus nicht zurückgewinnen. Alles
   bleibt auf deinem Computer.
@@ -106,6 +143,9 @@ Was sich nicht lesen lässt, füllt ThixRescue mit Nullen und schreibt die betro
 - **Das laufende System** sichert ThixRescue nicht.
 - **Der Aufbau** lässt sich nur suchen, wenn ein Dateisystem seine Lage verrät: NTFS, ext4, Btrfs oder XFS. Bei exFAT, FAT und HFS+ klappt es mit höchstens fünf Platten,
   bei verschlüsselten Laufwerken gar nicht.
+- **Gelöschte Dateien:** Auf ext3 und ext4 hilft nur das Journal, also nur für die letzten Löschungen; auf ext2, Btrfs, XFS und HFS+ geht es noch nicht. FAT vergisst, wo die Teile einer
+  zerstückelten Datei lagen, und den ersten Buchstaben kurzer Namen.
+- **Partitionen eintragen** geht nicht bei logischen Laufwerken in einer erweiterten Partition und nicht, wenn der Anfang der Partition beschädigt ist. Die Dateien lassen sich trotzdem retten.
 - **Noch nicht lesbar:** ZFS, APFS, BitLocker und LUKS, Windows-Speicherplätze, dynamische Datenträger, Verbünde mitten im Umbau.
 - **Verweise** (symbolische Links) und Zugriffsrechte werden nicht mit gespeichert.
 - **SMART** geben viele USB-Docks nicht weiter. macOS meldet nur „gut“ oder „schlecht“.

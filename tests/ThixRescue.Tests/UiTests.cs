@@ -236,6 +236,71 @@ public sealed class UiTests
         window.Close();
     }
 
+    [AvaloniaFact]
+    public async Task A_lost_partition_and_deleted_files_come_back_on_the_page()
+    {
+        using var data = new TestData();
+        var array = FixtureArray.Load("win-exfat");
+        var image = ((SparseImage)array.Disks[0].Source!).Copy();
+        var device = data.Connect("KARTE1", image);
+        TableTests.UseWriter(() => data.Disks[0], image);
+        await ExaminationService.RunAsync([device]);
+        var window = Open();
+        window.ShowDisk(DiskService.Known.Single().Id);
+        Settle(window);
+        Press(((DiskPage)window.CurrentPage!).OpenButton);
+        var page = window.RescuePage;
+        WaitUntil(window, () => page.Table.Items.Count > 0);
+        Assert.Equal((false, true, true), (page.EnterButton.IsVisible, page.DeletedButton.IsVisible, page.SearchButton.IsEnabled));
+        Assert.DoesNotContain("Zustand", page.Table.Headers);
+
+        // deleted files: listed from the whole card, saved into their old folders
+        Wait(window, page.SearchDeletedAsync());
+        Assert.StartsWith("8 gelöschte Dateien gefunden", page.Message.Text, StringComparison.Ordinal);
+        Assert.Equal((3, 8), (page.Toolbar.FilterIndex, page.Table.Items.Count));
+        Assert.Contains("Zustand", page.Table.Headers);
+        Assert.Contains("Alle gelöschten speichern nach …", TextsOf(window));
+        Save(window, "rescue-deleted");
+        var target = Path.Combine(data.Folder, "Gerettet");
+        Directory.CreateDirectory(target);
+        page.SaveTo(target);
+        WaitUntil(window, () => page.Message.Text?.StartsWith("8 Dateien gespeichert", StringComparison.Ordinal) == true);
+        foreach (var file in array.Files.Where(file => file.Volume == "deleted"))
+        {
+            Assert.Equal(file.Sha256, Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(Path.Combine(target, "karte - gelöschte Dateien", file.Name)))));
+        }
+
+        // "everything" is what is there, without the deleted ones
+        page.Toolbar.FilterIndex = 0;
+        Settle(window);
+        page.SaveTo(target);
+        WaitUntil(window, () => page.Message.Text?.StartsWith("3 Dateien gespeichert", StringComparison.Ordinal) == true);
+        Assert.Equal(["WPSettings.dat", "bleibt auch.bin", "bleibt.txt"], Directory.GetFiles(Path.Combine(target, "karte"), "*", SearchOption.AllDirectories).Select(Path.GetFileName).Order(StringComparer.Ordinal));
+
+        // the partition: found, shown, entered into the table, taken out again
+        Wait(window, page.SearchPartitionsAsync(isThorough: false));
+        Assert.StartsWith("1 verlorene Partition gefunden", page.Message.Text, StringComparison.Ordinal);
+        Assert.Equal((true, "verloren", true), (page.CurrentVolume!.IsLost, page.CurrentVolume.Label, page.EnterButton.IsVisible));
+        Assert.Contains(page.Table.Items, entry => ((Core.FileSystems.FileEntry)entry).Name == "verloren.txt");
+        Save(window, "rescue-lost");
+        var plan = TableService.Plan([page.CurrentVolume]);
+        Assert.Contains("„verloren“", Texts.Question(plan), StringComparison.Ordinal);
+        Assert.Contains("noch kein Image", Texts.Question(plan), StringComparison.Ordinal);
+        Wait(window, page.WriteAsync(plan));
+        Assert.StartsWith("Die Partition steht wieder in der Tabelle", page.Message.Text, StringComparison.Ordinal);
+        Assert.Equal(2, page.Volumes.ItemCount);
+        Assert.False(page.EnterButton.IsVisible);
+
+        window.ShowDisk(DiskService.Known.Single().Id);
+        var disk = (DiskPage)window.CurrentPage!;
+        Assert.False(disk.UndoButton.IsVisible);
+        disk.ShowMetadata();
+        Settle(window);
+        Assert.True(disk.UndoButton.IsVisible);
+        Assert.Contains("Von ThixRescue geändert", TextsOf(window));
+        window.Close();
+    }
+
     private static void Press(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 
     [AvaloniaFact]

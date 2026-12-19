@@ -21,15 +21,16 @@ internal sealed class VolumeBuilder
     private readonly List<(Membership Membership, Device Device)> _open = [];
     private readonly List<(string Id, IBlockSource Source)> _physicalVolumes = [];
     private readonly List<VirtualArray> _sources = [];
+    private readonly List<PartitionContainer> _containers = [];
 
     /// <summary>A disk, or an array that was put together.</summary>
-    private sealed record Device(string Name, IBlockSource Source, IReadOnlyList<Membership> Memberships, PartitionTable Table, Func<bool>? IsGone, bool IsDisk, bool IsComputed = false);
+    private sealed record Device(string Name, IBlockSource Source, IReadOnlyList<Membership> Memberships, PartitionTable Table, Func<bool>? IsGone, bool IsDisk, bool IsComputed = false, Guid? DiskId = null);
 
     private readonly bool _isQuick;
 
     private VolumeBuilder(bool isQuick) => _isQuick = isQuick;
 
-    public sealed record Result(IReadOnlyList<OpenedArray> Arrays, IReadOnlyList<Volume> Volumes, IReadOnlyList<VirtualArray> Sources);
+    public sealed record Result(IReadOnlyList<OpenedArray> Arrays, IReadOnlyList<Volume> Volumes, IReadOnlyList<VirtualArray> Sources, IReadOnlyList<PartitionContainer> Containers);
 
     /// <param name="isQuick">Many builds are tried: inside of the array only volume groups are looked for, not the metadata of controllers, which lies in the last 32 MB.</param>
     public static Result Build(IReadOnlyList<VolumeDisk> disks, ArrayBuild? build = null, bool isQuick = false)
@@ -39,7 +40,7 @@ internal sealed class VolumeBuilder
         {
             foreach (var disk in disks.Where(disk => disk.Source is not null))
             {
-                builder.Add(new Device(disk.Name, disk.Source!, ArrayFinder.Outer(disk.Memberships), disk.Table, disk.IsGone, IsDisk: true));
+                builder.Add(new Device(disk.Name, disk.Source!, ArrayFinder.Outer(disk.Memberships), disk.Table, disk.IsGone, IsDisk: true, DiskId: disk.Id));
             }
         }
         else if (build.Level == RaidLevel.Unraid)
@@ -57,7 +58,7 @@ internal sealed class VolumeBuilder
         }
 
         builder.AddVolumeGroups();
-        return new Result(builder._arrays, [.. builder._volumes.OrderByDescending(volume => volume.HasFiles).ThenByDescending(volume => volume.Problem == OpenProblem.None).ThenByDescending(volume => volume.Size)], builder._sources);
+        return new Result(builder._arrays, [.. builder._volumes.OrderByDescending(volume => volume.HasFiles).ThenByDescending(volume => volume.Problem == OpenProblem.None).ThenByDescending(volume => volume.Size)], builder._sources, builder._containers);
     }
 
     // ---- What lies on a disk or array --------------------------------------------------------------------------------------
@@ -82,6 +83,12 @@ internal sealed class VolumeBuilder
         foreach (var partition in device.Table.Partitions.Where(partition => partition.Start < device.Source.Length && !IsTaken(partition.Start)))
         {
             AddVolume(new BlockRange(device.Source, partition.Start, partition.Length), device.Name, partition.Name, partition.Index, partition.Length, !device.IsDisk, device.IsComputed);
+        }
+
+        // a metadata area over the whole disk leaves nothing to lose; else partitions may be missing between the others
+        if (!areas.Exists(area => area.Start <= 0 && area.End >= device.Source.Length))
+        {
+            _containers.Add(new PartitionContainer(device.Name, device.Source, device.Table, [.. areas, .. device.Table.Partitions.Select(partition => (partition.Start, partition.End))], device.DiskId));
         }
 
         if (device.Table.Partitions.Count == 0 && !IsTaken(0))

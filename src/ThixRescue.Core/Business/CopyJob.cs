@@ -17,7 +17,8 @@ public sealed record CopyProgress(long Files, long TotalFiles, long Bytes, long 
 }
 
 /// <summary>How saving ended. Damaged files are there, with zeros where nothing could be read; they and what is missing are listed in the file <see cref="Report"/>.</summary>
-public sealed record CopyOutcome(CopyJob Job, bool IsStopped, string? Problem, long Saved, long AlreadyThere, long Damaged, long Failed, string? Report);
+/// <param name="Doubtful">Deleted files whose place may hold something else by now.</param>
+public sealed record CopyOutcome(CopyJob Job, bool IsStopped, string? Problem, long Saved, long AlreadyThere, long Damaged, long Failed, string? Report, long Doubtful = 0);
 
 /// <summary>
 /// Saves files and folders of a volume. Nothing that exists is overwritten: a file that is already there with the same size and time is left out – so saving can be
@@ -38,6 +39,7 @@ public sealed class CopyJob
     private readonly CancellationTokenSource _stop = new();
     private readonly IReadOnlyList<FileEntry> _entries;
     private readonly OpenedSource _opened;
+    private readonly bool _isDeleted;
     private readonly List<(string Path, string Reason)> _problems = [];
     private readonly Stopwatch _watch = new();
     private Action _report = () => { };
@@ -53,11 +55,13 @@ public sealed class CopyJob
     private long _alreadyThere;
     private long _damaged;
     private long _failed;
+    private long _doubtful;
 
     /// <summary>The drive refuses to write: saving ends, because the next file would fail, too.</summary>
     private sealed class TargetException(Exception inner) : Exception(inner.Message, inner);
 
-    internal CopyJob(Volume volume, IReadOnlyList<FileEntry> entries, string target, OpenedSource opened) => (Volume, _entries, Target, _opened) = (volume, entries, target, opened);
+    internal CopyJob(Volume volume, IReadOnlyList<FileEntry> entries, string target, OpenedSource opened, bool isDeleted = false) =>
+        (Volume, _entries, Target, _opened, _isDeleted) = (volume, entries, target, opened, isDeleted);
 
     public Volume Volume { get; }
 
@@ -81,12 +85,14 @@ public sealed class CopyJob
         var isStopped = false;
         try
         {
-            var tree = Volume.Files;
-            var entries = _entries.Count > 0 ? _entries : tree.List(tree.Root);
+            // everything means everything that is there; deleted files are only saved when they are asked for
+            var tree = _entries.Count > 0 || _isDeleted ? Volume.Files : Volume.Present;
+            var entries = _entries.Count > 0 ? _entries : _isDeleted ? [.. (Volume.DeletedFiles ?? []).Where(file => file.Condition is not (FileCondition.Overwritten or FileCondition.NameOnly))] : tree.List(tree.Root);
             var target = Target;
             if (_entries.Count == 0)
             {
-                target = Path.Combine(target, SafeName(new[] { Volume.Label, Volume.Name, T("Gerettete Dateien", "Rescued files") }.First(name => name.Length > 0)));
+                var name = new[] { Volume.Label, Volume.Name, T("Gerettete Dateien", "Rescued files") }.First(name => name.Length > 0);
+                target = Path.Combine(target, SafeName(_isDeleted ? F("{0} - gelöschte Dateien", "{0} - deleted files", name) : name));
             }
 
             Count(tree, entries, 0);
@@ -94,7 +100,14 @@ public sealed class CopyJob
             _isCounting = false;
             _watch.Start();
             Create(target);
-            CopyAll(tree, entries, target, 0);
+            if (_isDeleted)
+            {
+                CopyToFolders(tree, entries, target);
+            }
+            else
+            {
+                CopyAll(tree, entries, target, 0);
+            }
         }
         catch (OperationCanceledException)
         {
@@ -115,7 +128,7 @@ public sealed class CopyJob
 
         _isCounting = false;
         Report(isLast: true);
-        return new CopyOutcome(this, isStopped, problem, _saved, _alreadyThere, _damaged, _failed, WriteList());
+        return new CopyOutcome(this, isStopped, problem, _saved, _alreadyThere, _damaged, _failed, WriteList(), _doubtful);
     }
 
     // ---- Counting ----------------------------------------------------------------------------------------------------------------
@@ -191,6 +204,17 @@ public sealed class CopyJob
         }
     }
 
+    /// <summary>Files from a list: each goes into the folder it was in.</summary>
+    private void CopyToFolders(IFileTree tree, IReadOnlyList<FileEntry> entries, string target)
+    {
+        foreach (var group in entries.Where(entry => entry.Kind == FileKind.File).GroupBy(entry => entry.Path.LastIndexOf('/') is var slash && slash < 0 ? "" : entry.Path[..slash]))
+        {
+            var folder = group.Key.Split('/', StringSplitOptions.RemoveEmptyEntries).Take(MaximumDepth).Aggregate(target, (path, name) => Path.Combine(path, SafeName(name)));
+            Create(folder);
+            CopyAll(tree, [.. group], folder, 0);
+        }
+    }
+
     private void CopyFolder(IFileTree tree, FileEntry folder, string path, int depth)
     {
         Create(path);
@@ -232,7 +256,13 @@ public sealed class CopyJob
                 var bad = Copy(content, file.Size, path + PartExtension);
                 Write(() => File.Move(path + PartExtension, path));
                 SetTime(() => File.SetLastWriteTimeUtc(path, file.Modified!.Value.UtcDateTime), file.Modified);
-                if (bad == 0)
+                if (file.Condition is FileCondition.Uncertain or FileCondition.PartlyOverwritten or FileCondition.Overwritten)
+                {
+                    _doubtful++;
+                    _problems.Add((file.Path, file.Condition == FileCondition.Uncertain ? T("Gelöscht, die Lage auf der Platte ist nur erschlossen: bitte prüfen", "Deleted, its place on the disk is only inferred: please check")
+                        : T("Gelöscht und zum Teil überschrieben: bitte prüfen", "Deleted and partly overwritten: please check")));
+                }
+                else if (bad == 0)
                 {
                     _saved++;
                 }

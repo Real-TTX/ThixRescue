@@ -11,7 +11,7 @@ public sealed class ConfirmDialog : MatWindow
 {
     private bool _confirmed;
 
-    private ConfirmDialog(string title, string message, string confirmText, bool isDestructive, bool hasCancel)
+    private ConfirmDialog(string title, string message, string confirmText, bool isDestructive, bool hasCancel, string? icon = null)
     {
         Title = title;
         Width = 440;
@@ -23,7 +23,7 @@ public sealed class ConfirmDialog : MatWindow
 
         var confirm = new Button
         {
-            Content = new IconLabel { Icon = isDestructive ? "trash" : "check", Text = confirmText },
+            Content = new IconLabel { Icon = icon ?? (isDestructive ? "trash" : "check"), Text = confirmText },
             IsDefault = !isDestructive,
             Theme = Ui.Theme(isDestructive ? "MatButton.Danger" : "MatButton.Primary"),
         };
@@ -49,8 +49,9 @@ public sealed class ConfirmDialog : MatWindow
     }
 
     /// <summary>Asks the question; true when the user confirmed.</summary>
-    public static Task<bool> AskAsync(Window? owner, string title, string message, string confirmText, bool isDestructive = false) =>
-        ShowAsync(new ConfirmDialog(title, message, confirmText, isDestructive, hasCancel: true), owner);
+    /// <param name="isDestructive">Enter cancels, and the button is red – with a bin, unless it has another icon.</param>
+    public static Task<bool> AskAsync(Window? owner, string title, string message, string confirmText, bool isDestructive = false, string? icon = null) =>
+        ShowAsync(new ConfirmDialog(title, message, confirmText, isDestructive, hasCancel: true, icon), owner);
 
     /// <summary>A message with only an "OK" button.</summary>
     public static Task ShowMessageAsync(Window? owner, string title, string message) =>

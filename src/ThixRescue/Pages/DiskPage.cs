@@ -21,7 +21,10 @@ public sealed class DiskPage : UserControl, IRescuePage
     private readonly NumericUpDown _place = new() { Minimum = 1, Maximum = 128, Increment = 1, FormatString = "0", MinWidth = 160 };
     private readonly MatFormField _placeField;
     private readonly Button _save = PageLayout.Primary("save", T("Speichern", "Save"));
+    private readonly Button _open = PageLayout.Button("folder-open", T("Öffnen", "Open"));
+    private readonly Button _undo = PageLayout.Button("undo", T("Alte Tabelle zurücksetzen", "Put the old table back"));
     private readonly TabControl _tabs;
+    private readonly TabItem _metadataTab;
     private readonly TabItem _assignTab;
     private List<string?> _choices = [];
 
@@ -38,17 +41,19 @@ public sealed class DiskPage : UserControl, IRescuePage
         labels.Click += (_, _) => (Ui.WindowOf(this) as MainWindow)?.ShowLabels();
         var save = PageLayout.Button("archive", T("Sichern", "Back up"));
         save.Click += (_, _) => (Ui.WindowOf(this) as MainWindow)?.ShowImages(DiskService.Find(_id)?.Device is { IsFile: false } device ? device.Id : "");
+        _open.Click += (_, _) => (Ui.WindowOf(this) as MainWindow)?.ShowRescue(_id.ToString("D"));
+        _undo.Click += async (_, _) => await UndoAsync();
         var back = PageLayout.Back();
         back.Click += (_, _) => (Ui.WindowOf(this) as MainWindow)?.ShowDisks();
         _assignTab = PageLayout.Tab(T("Zuordnung", "Assignment"), FormFields.Column(
             FormFields.Field(T("Gehört zu", "Belongs to"), _array, "Array", T("Was du hier wählst, geht vor allem, was ThixRescue findet.", "Your choice here overrides everything ThixRescue finds.")), _placeField));
+        _metadataTab = PageLayout.Tab(T("Partitionen und Metadaten", "Partitions and metadata"), _metadata);
         _tabs = new TabControl
         {
-            Items = { PageLayout.Tab(T("Übersicht", "Overview"), _overview), PageLayout.Tab(T("Partitionen und Metadaten", "Partitions and metadata"), _metadata), _assignTab },
+            Items = { PageLayout.Tab(T("Übersicht", "Overview"), _overview), _metadataTab, _assignTab },
         };
-        _tabs.SelectionChanged += (_, _) => _save.IsVisible = _tabs.SelectedItem == _assignTab;
-        _save.IsVisible = false;
-        Content = PageLayout.Form(PageLayout.Header(_title, _subtitle), _message, _tabs, new ActionBar { Children = { _save, save, labels, back } });
+        _tabs.SelectionChanged += (_, _) => ShowActions();
+        Content = PageLayout.Form(PageLayout.Header(_title, _subtitle), _message, _tabs, new ActionBar { Children = { _save, _open, save, labels, _undo, back } });
         Refresh();
     }
 
@@ -59,6 +64,10 @@ public sealed class DiskPage : UserControl, IRescuePage
     public NumericUpDown PlaceBox => _place;
 
     public Button SaveButton => _save;
+
+    public Button OpenButton => _open;
+
+    public Button UndoButton => _undo;
 
     public InfoBar Message => _message;
 
@@ -81,6 +90,35 @@ public sealed class DiskPage : UserControl, IRescuePage
         _overview.Facts = [.. OverviewOf(disk, entry.Image)];
         ShowMetadata(disk);
         ShowAssignment(disk);
+        ShowActions();
+    }
+
+    private void ShowActions()
+    {
+        _save.IsVisible = _tabs.SelectedItem == _assignTab;
+        _undo.IsVisible = _tabs.SelectedItem == _metadataTab && TableService.LastChange(_id) is not null;
+    }
+
+    /// <summary>Takes back what ThixRescue wrote into the partition table of this disk.</summary>
+    private async Task UndoAsync()
+    {
+        if (TableService.LastChange(_id) is not { } backup || !await Dialogs.ConfirmDialog.AskAsync(Ui.WindowOf(this), T("Alte Tabelle zurücksetzen?", "Put the old table back?"),
+                F("ThixRescue hat die Partitionstabelle am {0} geändert. Jetzt kommen die Sektoren von vorher zurück, die Dateien bleiben unberührt.", "ThixRescue changed the partition table on {0}. Now the sectors from before come back, the files stay untouched.", Ui.FormatDateTime(backup.Written)),
+                T("Zurücksetzen", "Put back"), isDestructive: true, icon: "undo"))
+        {
+            return;
+        }
+
+        try
+        {
+            await TableService.UndoAsync(backup);
+            Refresh();
+            _message.Show(T("Die alte Tabelle steht wieder da.", "The old table is back."), InfoSeverity.Success);
+        }
+        catch (BusinessException exception)
+        {
+            _message.Show(exception.Message, InfoSeverity.Error);
+        }
     }
 
     private static IEnumerable<MatFact> OverviewOf(KnownDisk disk, DiskImage? image)
@@ -166,6 +204,11 @@ public sealed class DiskPage : UserControl, IRescuePage
             partitions.Add(new MatFact(T("Partitionen", "Partitions"), T("Keine gefunden", "None found")));
         }
 
+        if (TableService.LastChange(disk.Id) is { } change)
+        {
+            partitions.Add(new MatFact(T("Von ThixRescue geändert", "Changed by ThixRescue"), F("{0}, eingetragen: {1}", "{0}, entered: {1}", Ui.FormatDateTime(change.Written), string.Join(", ", change.Entries.Select(entry => $"{Texts.Content(entry.Kind)} {entry.Name}".Trim())))));
+        }
+
         Add(T("Partitionen", "Partitions"), partitions);
         foreach (var membership in disk.Memberships)
         {
@@ -204,6 +247,11 @@ public sealed class DiskPage : UserControl, IRescuePage
         if (membership.DataStart > 0)
         {
             yield return new MatFact(T("Daten beginnen bei", "Data begins at"), F("{0} Bytes", "{0} bytes", Ui.FormatCount(membership.DataStart)));
+        }
+
+        if (membership.IsLost)
+        {
+            yield return new MatFact("Partition", T("Steht in keiner Tabelle mehr, wurde aber gefunden", "Is in no table any more, but was found"));
         }
 
         yield return new MatFact("Format", membership.Format);

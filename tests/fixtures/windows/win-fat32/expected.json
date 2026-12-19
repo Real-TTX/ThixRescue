@@ -1,0 +1,92 @@
+{
+  "array": "win-fat32",
+  "kernel": "Microsoft Windows NT 10.0.26100.0",
+  "partitions": [],
+  "members": [
+    {
+      "file": "0.img.br",
+      "serial": "",
+      "memberships": []
+    }
+  ],
+  "files": [
+    {
+      "volume": "deleted",
+      "name": "Fotos/Urlaub/bild1.bin",
+      "size": 300000,
+      "time": 1797672280,
+      "sha256": "4b66aa7924b5181d738ebf8f05ac16332d00a0ec097ab3fb28eda0d8db3ed70f"
+    },
+    {
+      "volume": "deleted",
+      "name": "Fotos/Urlaub/Ein langer Dateiname mit Umlauten äöü und Leerzeichen.txt",
+      "size": 26,
+      "time": 1797672280,
+      "sha256": "ac69db5026963f7f4c88a40a59fc1025244969ea78031a6cb7e40d83bbc2344f"
+    },
+    {
+      "volume": "deleted",
+      "name": "Dokumente/brief.txt",
+      "size": 27635,
+      "time": 1797672280,
+      "sha256": "4ae2c2703bc25f727517d008c4e47443c0cff1b8ce27ad296f035aff69cc8e44"
+    },
+    {
+      "volume": "deleted",
+      "name": "Dokumente/leer.txt",
+      "size": 0,
+      "time": 1797672280,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "volume": "deleted",
+      "name": "gross.txt",
+      "size": 2073024,
+      "time": 1797672280,
+      "sha256": "37214efbec38166b16a1f6e9ee65f7f996d3add85b7bb30dd41f62ebf0820216"
+    },
+    {
+      "volume": "deleted",
+      "name": "Fotos/stueckweise.bin",
+      "size": 720000,
+      "time": 1797672280,
+      "sha256": "b75283e509d0d5462711573828c3e86d5899d66634e10007d3664a4177e7dfc0"
+    },
+    {
+      "volume": "deleted",
+      "name": "Alt/liste.txt",
+      "size": 96308,
+      "time": 1797672280,
+      "sha256": "ee8aa51a3bfc2f5575ac64a375b3133e097d7654d82be7c0e2df66d99de77456"
+    },
+    {
+      "volume": "deleted",
+      "name": "Alt/Unterordner/Tief/daten.bin",
+      "size": 100000,
+      "time": 1797672280,
+      "sha256": "72f934518119f5e850b0a30b85f4a8c07391f9b96cd08217771becc063ba99b1"
+    },
+    {
+      "volume": "live",
+      "name": "voll.bin",
+      "size": 83886080,
+      "time": 1797672280,
+      "sha256": "33a3a11d54de8ede604c243cedfde1ef4b534d5ea3279c9dd57df314045c23df"
+    },
+    {
+      "volume": "live",
+      "name": "bleibt.txt",
+      "size": 80,
+      "time": 1797672280,
+      "sha256": "6a5f58f336d84346ef791859e48250bcaa1fadc38fbe66321d6440747c98419a"
+    },
+    {
+      "volume": "live",
+      "name": "Fotos/bleibt auch.bin",
+      "size": 360000,
+      "time": 1797672280,
+      "sha256": "708dd7453109c885afa59e5704e186b060defd70fa1cee8c62407d719898fb57"
+    }
+  ],
+  "reports": {}
+}

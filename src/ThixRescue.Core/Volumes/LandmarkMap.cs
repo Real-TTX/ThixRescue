@@ -85,43 +85,6 @@ internal sealed class LandmarkMap
 
     // ---- ext -----------------------------------------------------------------------------------------------------------------------
 
-    private readonly struct ExtNumbers(Fields super)
-    {
-        public int BlockSize { get; } = 1024 << (int)Math.Min(super.UInt32(24), 6);
-
-        private readonly long _first = super.UInt32(20);
-        private readonly long _perGroup = super.UInt32(32);
-
-        public int DescriptorSize { get; } = (super.UInt32(96) & 0x80) != 0 && super.UInt16(254) is 64 ? 64 : 32;
-
-        public long Blocks { get; } = super.UInt32(4) | ((super.UInt32(96) & 0x80) != 0 ? (long)super.UInt32(336) << 32 : 0);
-
-        public long Groups => (Blocks - _first + _perGroup - 1) / _perGroup;
-
-        public long TableSize => Math.Min(Groups * DescriptorSize, 64 << 20);
-
-        public long StartOf(long group) => group == 0 ? 1024 : (_first + group * _perGroup) * BlockSize;
-
-        public long TableOf(long group) => (_first + group * _perGroup + 1) * BlockSize;
-
-        public long GroupOf(long block) => (block - _first) / _perGroup;
-
-        public IEnumerable<long> GroupsWithSuper()
-        {
-            var groups = Groups;
-            var found = new SortedSet<long> { 0, 1 };
-            foreach (long root in (long[])[3, 5, 7])
-            {
-                for (var power = root; power < groups; power *= root)
-                {
-                    found.Add(power);
-                }
-            }
-
-            return found.Where(group => group < groups);
-        }
-    }
-
     private static IEnumerable<LandmarkMap> Ext(IReadOnlyList<Landmark> landmarks)
     {
         foreach (var main in MainSupers(landmarks, LandmarkKind.ExtSuper, 104))
@@ -465,5 +428,43 @@ internal sealed class LandmarkMap
         }
 
         return null;
+    }
+}
+
+/// <summary>Where the groups of an ext file system lie, with the copies of its superblock and of the descriptions of the groups.</summary>
+internal readonly struct ExtNumbers(Fields super)
+{
+    public int BlockSize { get; } = 1024 << (int)Math.Min(super.UInt32(24), 6);
+
+    private readonly long _first = super.UInt32(20);
+    private readonly long _perGroup = super.UInt32(32);
+
+    public int DescriptorSize { get; } = (super.UInt32(96) & 0x80) != 0 && super.UInt16(254) is 64 ? 64 : 32;
+
+    public long Blocks { get; } = super.UInt32(4) | ((super.UInt32(96) & 0x80) != 0 ? (long)super.UInt32(336) << 32 : 0);
+
+    public long Groups => (Blocks - _first + _perGroup - 1) / _perGroup;
+
+    public long TableSize => Math.Min(Groups * DescriptorSize, 64 << 20);
+
+    public long StartOf(long group) => group == 0 ? 1024 : (_first + group * _perGroup) * BlockSize;
+
+    public long TableOf(long group) => (_first + group * _perGroup + 1) * BlockSize;
+
+    public long GroupOf(long block) => (block - _first) / _perGroup;
+
+    public IEnumerable<long> GroupsWithSuper()
+    {
+        var groups = Groups;
+        var found = new SortedSet<long> { 0, 1 };
+        foreach (long root in (long[])[3, 5, 7])
+        {
+            for (var power = root; power < groups; power *= root)
+            {
+                found.Add(power);
+            }
+        }
+
+        return found.Where(group => group < groups);
     }
 }

@@ -1,5 +1,6 @@
 using ThixRescue.Core.Models;
 using ThixRescue.Core.Recovery.Metadata;
+using ThixRescue.Core.Volumes;
 
 namespace ThixRescue.Core.Recovery;
 
@@ -25,6 +26,12 @@ public static class DiskExaminer
         cancellationToken.ThrowIfCancellationRequested();
         var partitions = table.Partitions.Where(partition => partition.Start < disk.Length).ToList();
         var memberships = MetadataScanner.Scan(disk, [.. partitions.Select(partition => (partition.Start, Math.Min(partition.Length, disk.Length - partition.Start)))], serial);
+        if (memberships.Count == 0 && PartitionFinder.UsualMembers(disk, table) is { Count: > 0 } lost)
+        {
+            // the table is gone, the parts of the arrays are not
+            memberships = [.. MetadataScanner.Scan(disk, [.. lost.Select(member => (member.Start, member.Size))], serial).Where(membership => lost.Any(member => member.Start == membership.AreaStart)).Select(membership => membership with { IsLost = true })];
+        }
+
         var contents = Contents(disk, partitions);
         cancellationToken.ThrowIfCancellationRequested();
         progress?.Report(0.05);
@@ -40,6 +47,13 @@ public static class DiskExaminer
         var (fingerprint, unreadable) = Sample(disk, collector, progress, cancellationToken);
         traces.AddRange(collector.Found);
         return new Examination(table, contents, memberships, traces, fingerprint, unreadable);
+    }
+
+    /// <summary>Only the partition table and what begins in its partitions.</summary>
+    internal static (PartitionTable Table, IReadOnlyList<ContentInfo> Contents) ReadTable(IBlockSource disk)
+    {
+        var table = PartitionReader.Read(disk);
+        return (table, Contents(disk, [.. table.Partitions.Where(partition => partition.Start < disk.Length)]));
     }
 
     private static List<ContentInfo> Contents(IBlockSource disk, List<PartitionInfo> partitions)

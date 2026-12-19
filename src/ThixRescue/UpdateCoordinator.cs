@@ -56,7 +56,7 @@ internal static class UpdateCoordinator
         App.Instance.ExitApplication(forUpdate: true);
     }
 
-    private static bool IsBusy => ExaminationService.IsBusy || ImagingService.IsBusy || RescueService.IsBusy;
+    private static bool IsBusy => ExaminationService.IsBusy || ImagingService.IsBusy || RescueService.IsBusy || SearchService.IsBusy || TableService.IsBusy;
 
     private static async Task CheckInBackgroundAsync()
     {

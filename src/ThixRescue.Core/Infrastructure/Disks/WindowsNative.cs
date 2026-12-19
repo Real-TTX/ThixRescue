@@ -10,14 +10,17 @@ namespace ThixRescue.Core.Infrastructure.Disks;
 internal static class WindowsNative
 {
     public const uint GenericRead = 0x80000000;
+    public const uint GenericWrite = 0x40000000;
     public const uint FileShareRead = 0x1;
     public const uint FileShareWrite = 0x2;
     public const uint OpenExisting = 3;
     public const uint FileFlagNoBuffering = 0x20000000;
+    public const uint FileFlagWriteThrough = 0x80000000;
 
     public const uint IoctlStorageQueryProperty = 0x002D1400;
     public const uint IoctlDiskGetDriveGeometryEx = 0x000700A0;
     public const uint IoctlDiskGetLengthInfo = 0x0007405C;
+    public const uint IoctlDiskUpdateProperties = 0x00070140;
     public const uint IoctlVolumeGetVolumeDiskExtents = 0x00560000;
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]

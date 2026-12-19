@@ -152,6 +152,9 @@ public sealed record Membership
     /// <summary>The usable size of the whole array (bytes); 0: not known.</summary>
     public long ArraySize { get; init; }
 
+    /// <summary>It lies in a partition that is in no table any more; the search for lost partitions has found it.</summary>
+    public bool IsLost { get; init; }
+
     /// <summary>The format and its version as experts know it ("md 1.2", "DDF 2.0", "IMSM 1.3.00").</summary>
     public string Format { get; init; } = "";
 }

@@ -40,6 +40,22 @@ internal static partial class SystemDisks
         throw new PlatformNotSupportedException();
     }
 
+    /// <summary>Opens a disk to change its partition table; only the process of <see cref="Reading.TableWriterHost"/> does so.</summary>
+    public static TableDisk OpenForTable(string id)
+    {
+        if (!IsDeviceId(id))
+        {
+            throw new IOException($"{id} is no disk.");
+        }
+
+        if (OperatingSystem.IsWindows())
+        {
+            return WindowsDisks.OpenForTable(id);
+        }
+
+        return OperatingSystem.IsMacOS() ? MacDisks.OpenForTable(id) : throw new PlatformNotSupportedException();
+    }
+
     public static HealthReport ReadHealth(string id)
     {
         if (OperatingSystem.IsWindows())

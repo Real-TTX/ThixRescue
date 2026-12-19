@@ -41,13 +41,14 @@ internal sealed class TrayIcon : IDisposable
         ImagingService.ProgressChanged += OnImaging;
         RescueService.Changed += OnChanged;
         RescueService.ProgressChanged += OnSaving;
+        SearchService.Changed += OnChanged;
     }
 
     /// <summary>The model of the menu (MatTray builds the menu from it).</summary>
     public MatTrayMenu Menu => _menu;
 
     /// <summary>The state of the tray: a running examination waits (amber), else ready.</summary>
-    public static MatState State => ExaminationService.IsBusy || ImagingService.IsBusy || RescueService.IsBusy ? MatState.Waiting : MatState.Running;
+    public static MatState State => ExaminationService.IsBusy || ImagingService.IsBusy || RescueService.IsBusy || SearchService.IsBusy ? MatState.Waiting : MatState.Running;
 
     /// <summary>The mark the tray icons are drawn from: the logo on Windows, the template image (black on transparent) on macOS.</summary>
     public static Bitmap Mark(bool? template = null) =>
@@ -73,6 +74,7 @@ internal sealed class TrayIcon : IDisposable
         ImagingService.ProgressChanged -= OnImaging;
         RescueService.Changed -= OnChanged;
         RescueService.ProgressChanged -= OnSaving;
+        SearchService.Changed -= OnChanged;
         _tray.Dispose();
     }
 

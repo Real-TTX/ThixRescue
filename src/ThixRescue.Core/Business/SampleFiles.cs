@@ -72,8 +72,31 @@ internal sealed class SampleFiles : IFileTree
             new Volume { Location = "DiskStation:0", Kind = ContentKind.Ext, Label = "1.42.6-5004", Size = 2_550_005_760 }.WithFiles(new SampleFiles()),
         };
         return new OpenedSource(new RescueSource(array, null), null, new VolumeBuilder.Result(
-            [new OpenedArray { Kind = MetadataKind.LinuxRaid, Name = "DiskStation:2", Level = RaidLevel.Raid5, Places = 4, Missing = [2] }], volumes, []));
+            [new OpenedArray { Kind = MetadataKind.LinuxRaid, Name = "DiskStation:2", Level = RaidLevel.Raid5, Places = 4, Missing = [2] }], volumes, [], []));
     }
+
+    /// <summary>The disk with defects, whose only partition is in no table any more: it was found, and the deleted files on it, too.</summary>
+    public static OpenedSource OpenedDisk()
+    {
+        var disk = DiskService.Entries().Single(entry => entry.Serial == "WD-WCC4M6KD11PE");
+        var nothing = new MemorySource(new byte[4096]);
+        var container = new PartitionContainer(disk.Model, nothing, new PartitionTable(), [], disk.Known!.Id);
+        var volume = new Volume { IsLost = true, Start = 1 << 20, Container = container, Location = disk.Model, Kind = ContentKind.Ntfs, Label = T("Fotoarchiv", "Photo archive"), Size = disk.Size - (2 << 20), Devices = [nothing] }.WithFiles(new SampleFiles());
+        DeletedFile Deleted(string folder, string name, long size, int minutes, FileCondition condition) => new(name, folder, size, Summer.AddMinutes(minutes), condition, () => new SampleFiles().Open(new FileEntry { Name = name, Size = size }));
+        volume.ShowDeleted(
+        [
+            Deleted(T("Dokumente", "Documents"), T("Steuer 2019.pdf", "Taxes 2019.pdf"), 1_840_000, 90_000, FileCondition.InBin),
+            Deleted(Trip, "IMG_4473.jpg", 6_020_000, 2, FileCondition.Deleted),
+            Deleted(Trip, "IMG_4474.jpg", 6_310_000, 5, FileCondition.Deleted),
+            Deleted(Trip, "IMG_4481.jpg", 5_870_000, 760, FileCondition.PartlyOverwritten),
+            Deleted(Trip, T("Wasserfall.mp4", "Waterfall.mp4"), 288_000_000, 800, FileCondition.Deleted),
+            Deleted(T("Musik", "Music"), T("Alte Aufnahmen.zip", "Old recordings.zip"), 734_000_000, -200_000, FileCondition.Overwritten),
+        ]);
+        return new OpenedSource(new RescueSource(null, disk), null, new VolumeBuilder.Result([], [volume], [], [container]));
+    }
+
+    /// <summary>The whole disk is being searched, a third is done.</summary>
+    public static SearchProgress Searching => new(SearchKind.AllPartitions, 0.34, TimeSpan.FromMinutes(148), IsStopping: false);
 
     /// <summary>The folder the pictures show.</summary>
     public static IReadOnlyList<string> Folders => [Photos, "2019", Norway];

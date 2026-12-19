@@ -6,7 +6,7 @@ namespace ThixRescue.Core.FileSystems;
 /// The journal of ext3 and ext4 after a crash: the transactions that were finished hold newer versions of blocks than their places on the disk. Only where they are
 /// is kept; they are read when the block is needed. Big endian, and every block of the journal's own begins with its magic number.
 /// </summary>
-internal sealed class ExtJournal
+internal sealed class ExtJournal : IExtOverlay
 {
     private const uint Magic = 0xC03B3998;
 
@@ -18,6 +18,9 @@ internal sealed class ExtJournal
     private const uint FeatureChecksum2 = 0x8;
     private const uint FeatureChecksum3 = 0x10;
     private const uint FeatureFastCommit = 0x20;
+
+    /// <summary>The entry of a block in a descriptor: the block it is a version of.</summary>
+    internal readonly record struct Tag(long Target, bool IsEscaped, uint Checksum);
 
     private const uint TagEscaped = 1;
     private const uint TagSameId = 2;
@@ -41,12 +44,7 @@ internal sealed class ExtJournal
         }
 
         var features = super.UInt32(4) == 4 ? super.UInt32(40) : 0;
-        var end = Math.Min(blocks, super.UInt32(16));
-        if ((features & FeatureFastCommit) != 0)
-        {
-            end -= super.UInt32(84) is var fast and > 0 ? fast : 256;
-        }
-
+        var end = EndOf(super, blocks);
         long first = super.UInt32(20);
         if (first <= 0 || first >= end)
         {
@@ -81,9 +79,9 @@ internal sealed class ExtJournal
                 switch (block.UInt32(4))
                 {
                     case TypeDescriptor:
-                        foreach (var (target, isEscaped) in ReadTags(block, features, blockSize))
+                        foreach (var tag in ReadTags(block, features, blockSize))
                         {
-                            current.Add((target, Next(), isEscaped));
+                            current.Add((tag.Target, Next(), tag.IsEscaped));
                             steps++;
                         }
 
@@ -147,7 +145,15 @@ internal sealed class ExtJournal
         }
     }
 
-    private static IEnumerable<(long Target, bool IsEscaped)> ReadTags(Fields block, uint features, int blockSize)
+    /// <summary>Where the transactions end: the last blocks may be kept for fast commits.</summary>
+    internal static long EndOf(Fields super, long blocks)
+    {
+        var features = super.UInt32(4) == 4 ? super.UInt32(40) : 0;
+        var end = Math.Min(blocks, super.UInt32(16));
+        return (features & FeatureFastCommit) == 0 ? end : end - (super.UInt32(84) is var fast and > 0 ? fast : 256);
+    }
+
+    internal static IEnumerable<Tag> ReadTags(Fields block, uint features, int blockSize)
     {
         var isVersion3 = (features & FeatureChecksum3) != 0;
         var is64Bit = (features & Feature64Bit) != 0;
@@ -156,7 +162,7 @@ internal sealed class ExtJournal
         for (var position = 12; position + size <= end;)
         {
             var flags = isVersion3 ? block.UInt32(position + 4) : block.UInt16(position + 6);
-            yield return (block.UInt32(position) | (is64Bit ? (long)block.UInt32(position + 8) << 32 : 0), (flags & TagEscaped) != 0);
+            yield return new Tag(block.UInt32(position) | (is64Bit ? (long)block.UInt32(position + 8) << 32 : 0), (flags & TagEscaped) != 0, isVersion3 ? block.UInt32(position + 12) : 0);
             if ((flags & TagLast) != 0)
             {
                 yield break;

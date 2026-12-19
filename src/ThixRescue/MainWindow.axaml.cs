@@ -76,7 +76,7 @@ public partial class MainWindow : MatWindow
         };
         StatusButton.Click += (_, _) =>
         {
-            if (!ExaminationService.IsBusy && RescueService.IsBusy)
+            if (!ExaminationService.IsBusy && (RescueService.IsBusy || SearchService.IsBusy))
             {
                 ShowRescue();
             }
@@ -109,6 +109,8 @@ public partial class MainWindow : MatWindow
         ImagingService.ProgressChanged += (_, _) => Ui.Post(RefreshStatus);
         RescueService.Changed += (_, _) => Ui.Post(RefreshStatus);
         RescueService.ProgressChanged += (_, _) => Ui.Post(RefreshStatus);
+        SearchService.Changed += (_, _) => Ui.Post(RefreshStatus);
+        SearchService.ProgressChanged += (_, _) => Ui.Post(RefreshStatus);
         ApplySidebar();
         RefreshStatus();
         ShowDisks();
@@ -329,6 +331,14 @@ public partial class MainWindow : MatWindow
             StatusProgress.IsVisible = true;
             StatusProgress.Value = progress.Fraction;
             Title = $"{progress.Fraction.ToString("P0", Culture)} – ThixRescue";
+        }
+        else if (SearchService.Progress is { } search)
+        {
+            StatusIcon.Icon = "search";
+            StatusText.Text = search.Kind == SearchKind.DeletedFiles ? F("Suche gelöschte Dateien · {0:P0}", "Searching for deleted files · {0:P0}", search.Fraction) : F("Suche Partitionen · {0:P0}", "Searching for partitions · {0:P0}", search.Fraction);
+            StatusProgress.IsVisible = true;
+            StatusProgress.Value = search.Fraction;
+            Title = $"{search.Fraction.ToString("P0", Culture)} – ThixRescue";
         }
         else if (RescueService.Job is { } copy)
         {

@@ -144,7 +144,7 @@ public static class SafeAttachService
 
         try
         {
-            using var process = DiskAccess.StartElevated(Argument, policy, automount);
+            using var process = DiskAccess.StartElevated("", Argument, policy, automount);
             if (process is null)
             {
                 return false;

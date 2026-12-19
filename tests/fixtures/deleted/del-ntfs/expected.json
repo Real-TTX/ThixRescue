@@ -1,0 +1,92 @@
+{
+  "array": "del-ntfs",
+  "kernel": "7.0.0-1024-azure",
+  "partitions": [],
+  "members": [
+    {
+      "file": "0.img.br",
+      "serial": "",
+      "memberships": []
+    }
+  ],
+  "files": [
+    {
+      "volume": "deleted",
+      "name": "Alt/Unterordner/Tief/daten.bin",
+      "size": 102400,
+      "time": 1797670961,
+      "sha256": "d9633bab73b91b774d116f447ac4509cb664ba2e53ccd42d7afc94b0e9d65004"
+    },
+    {
+      "volume": "deleted",
+      "name": "Alt/liste.txt",
+      "size": 108886,
+      "time": 1797670961,
+      "sha256": "5486f63d6aa709aa038f554bc409053b8cecaa587ea70967c9d46deee39dc452"
+    },
+    {
+      "volume": "deleted",
+      "name": "Dokumente/brief.txt",
+      "size": 13893,
+      "time": 1797670961,
+      "sha256": "2e57c67a8bbe706a08d6638ec67da02b67b3743ae7d35948cbcf8d1f45cae0a5"
+    },
+    {
+      "volume": "deleted",
+      "name": "Dokumente/leer.txt",
+      "size": 0,
+      "time": 1797670961,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "volume": "deleted",
+      "name": "Fotos/Urlaub/Ein langer Dateiname mit Umlauten äöü und Leerzeichen.txt",
+      "size": 6,
+      "time": 1797670961,
+      "sha256": "c962fa1be311981f0f965857e89b000707f9cea07a069d073461308f3019200f"
+    },
+    {
+      "volume": "deleted",
+      "name": "Fotos/Urlaub/bild1.bin",
+      "size": 307200,
+      "time": 1797670961,
+      "sha256": "67c49ad5732c0b8fe68f08858b69c18fa315dbe013534cbe7e60861b4231979d"
+    },
+    {
+      "volume": "deleted",
+      "name": "Fotos/stueckweise.bin",
+      "size": 720000,
+      "time": 1797670965,
+      "sha256": "864e402ac8515389f5984e20422722ef02bed08bbdd8099c1aa91e085a8844db"
+    },
+    {
+      "volume": "deleted",
+      "name": "Gepackt/packed.txt",
+      "size": 528894,
+      "time": 1797670961,
+      "sha256": "1443bc74f9382c1f256bf59a41737fda51a9fdf77c83306735797c864a6685b9"
+    },
+    {
+      "volume": "deleted",
+      "name": "gross.bin",
+      "size": 4788895,
+      "time": 1797670961,
+      "sha256": "52ecaed6c269043703c6bfff09b6848da63a3bcbf5d168d980bb85990f480fa7"
+    },
+    {
+      "volume": "live",
+      "name": "Fotos/bleibt auch.bin",
+      "size": 360000,
+      "time": 1797670965,
+      "sha256": "7a8b9a6b38c0ed656cd27f17406ffb55bf91ad4940b133d314438efd865da00c"
+    },
+    {
+      "volume": "live",
+      "name": "bleibt.txt",
+      "size": 16,
+      "time": 1797670961,
+      "sha256": "92038facfddfba5f4ae1eee9b9dd8bf974d14f2a0cd577edabe8c5721d2e2ba5"
+    }
+  ],
+  "reports": {}
+}

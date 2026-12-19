@@ -34,7 +34,7 @@
               </Grid>
             </Border>
             <TextBlock TextWrapping="Wrap" LineHeight="21"
-                       Text="{mat:T 'ThixRescue findet heraus, welche Platte zu welchem RAID gehört: aus den Metadaten von Synology, QNAP, Dell, LSI, Intel, ZFS und anderen, und ohne Metadaten aus der Parität der Inhalte. Die Platten dürfen nacheinander angesteckt werden. ThixRescue liest nur und schreibt nie auf eine untersuchte Platte.', 'ThixRescue finds out which disk belongs to which RAID: from the metadata of Synology, QNAP, Dell, LSI, Intel, ZFS and others, and without metadata from the parity of the contents. The disks may be connected one after the other. ThixRescue only reads and never writes to an examined disk.'}" />
+                       Text="{mat:T 'ThixRescue findet heraus, welche Platte zu welchem RAID gehört: aus den Metadaten von Synology, QNAP, Dell, LSI, Intel, ZFS und anderen, und ohne Metadaten aus der Parität der Inhalte. Die Platten dürfen nacheinander angesteckt werden. ThixRescue liest nur. Die einzige Ausnahme ist eine Partitionstabelle, und nur, wenn du es ausdrücklich sagst.', 'ThixRescue finds out which disk belongs to which RAID: from the metadata of Synology, QNAP, Dell, LSI, Intel, ZFS and others, and without metadata from the parity of the contents. The disks may be connected one after the other. ThixRescue only reads. The one exception is a partition table, and only when you explicitly say so.'}" />
             <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto">
               <TextBlock Text="Build" Theme="{StaticResource MatText.Muted}" Margin="0,3,24,3" />
               <TextBlock Grid.Column="1" x:Name="BuildText" Margin="0,3" />

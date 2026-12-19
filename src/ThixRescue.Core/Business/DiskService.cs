@@ -203,6 +203,61 @@ public static class DiskService
         Changed?.Invoke(null, EventArgs.Empty);
     }
 
+    /// <summary>Metadata in partitions that are in no table: the disk can join its array again. Returns how many are new.</summary>
+    internal static int AddLostMembers(Guid id, IReadOnlyList<Membership> memberships)
+    {
+        var count = 0;
+        Change(id, disk =>
+        {
+            var added = memberships.Where(membership => !disk.Memberships.Any(known => known.AreaStart == membership.AreaStart && known.Kind == membership.Kind)).Select(membership => membership with { IsLost = true }).ToList();
+            count = added.Count;
+            return count == 0 ? disk : disk with { Memberships = [.. disk.Memberships, .. added] };
+        });
+        return count;
+    }
+
+    /// <summary>The partition table was written: what stands there now.</summary>
+    internal static async Task ReadTableAsync(Guid id)
+    {
+        if (Find(id) is not { Device: { } device })
+        {
+            return;
+        }
+
+        try
+        {
+            using var disk = await Reading.DiskAccess.OpenAsync(device, CancellationToken.None);
+            var (table, contents) = await Task.Run(() => Recovery.DiskExaminer.ReadTable(disk));
+            Change(id, before => before with { Table = table, Contents = contents });
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or BusinessException)
+        {
+            Log.Warning($"The new table of {device.Id} cannot be read: {exception.Message}");
+        }
+    }
+
+    private static void Change(Guid id, Func<KnownDisk, KnownDisk> change)
+    {
+        lock (Gate)
+        {
+            var known = KnownList();
+            var index = known.FindIndex(disk => disk.Id == id);
+            if (index < 0 || change(known[index]) is var changed && changed == known[index])
+            {
+                return;
+            }
+
+            known[index] = changed;
+            RescueStore.SaveDisk(changed);
+        }
+
+        Changed?.Invoke(null, EventArgs.Empty);
+    }
+
+    /// <summary>Something else stands at the place of a lost partition now.</summary>
+    private static bool IsReplaced(Membership membership, Recovery.Examination examination) =>
+        examination.Memberships.Any(other => other.AreaStart == membership.AreaStart) || examination.Table.Partitions.Any(partition => partition.Start < membership.AreaStart + membership.AreaLength && partition.End > membership.AreaStart);
+
     /// <summary>Keeps what an examination found – as a new disk, or as the one it was before.</summary>
     internal static KnownDisk Remember(DiskDevice device, HealthReport health, Recovery.Examination examination)
     {
@@ -228,7 +283,7 @@ public static class DiskService
                 Health = isCopy ? before?.Health ?? health : health,
                 Table = examination.Table,
                 Contents = examination.Contents,
-                Memberships = examination.Memberships,
+                Memberships = [.. examination.Memberships, .. (before?.Memberships ?? []).Where(membership => membership.IsLost && !IsReplaced(membership, examination))],
                 Traces = examination.Traces,
                 Fingerprint = before is null ? examination.Fingerprint : examination.Fingerprint.FilledFrom(before.Fingerprint),
                 UnreadableSamples = examination.UnreadableSamples,

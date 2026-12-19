@@ -5,8 +5,9 @@ Guidance for working in this repository. Keep it in sync with the code: update i
 ## What ThixRescue is
 
 **Which disk belongs to which RAID** – and later a whole data recovery like ReclaiMe Pro – for Windows and macOS. The plan with its seven stages is
-[docs/CONCEPT.md](docs/CONCEPT.md) (German); **built so far: stage 0 (scaffolding), stage 1 (sorting disks into arrays), stage 2 (images) and stage 3 (opening arrays, saving
-files)**. `mockup/` shows the pages of the later stages with sample data (Fälle, deleted files); it is the plan as it was approved, the built pages have gone past it.
+[docs/CONCEPT.md](docs/CONCEPT.md) (German); **built so far: stage 0 (scaffolding), stage 1 (sorting disks into arrays), stage 2 (images), stage 3 (opening arrays, saving
+files) and stage 4 (lost partitions, deleted files, writing the partition table)**. `mockup/` shows the pages of the later stages with sample data (Fälle); it is the plan as it was approved, the built pages have gone
+past it.
 
 Stack: **.NET 10**, C#, **Avalonia 11.3** with **MatDesktop** (toolkit of MatDesign, a copy), SQLite. The app follows MatDesign's rules DESK, TRAY and SETUP. The
 scaffolding (setup, updates, autostart, tray, self test, snapshots, CI) comes from ThixFlash. UI in **German and English**, code and comments English. Not connected
@@ -14,13 +15,18 @@ to MatCloud yet (planned app id `rescue`).
 
 ## Safety – never break these
 
-- **The elevated process can only read.** `ReaderHost` opens devices with `GENERIC_READ` / `FileAccess.Read`; `ReaderOperation` has no operation that writes. Never add
-  one: writing a partition table (stage 4) gets a helper of its own. What the bytes mean is worked out in the app, without rights.
+- **The elevated reader can only read.** `ReaderHost` opens devices with `GENERIC_READ` / `FileAccess.Read`; `ReaderOperation` has no operation that writes. Never add
+  one. What the bytes mean is worked out in the app, without rights.
+- **Only `TableWriterHost` writes to a disk, and only partition tables.** It is a process of its own ("--table-writer <pipe>") for one single change: it checks the disk (id, size, serial number, not the
+  system), works out the sectors itself (`TableBuilder`) or puts back what it wrote before, hands the old sectors over, waits until the app has saved them (`tables/` in the data folder),
+  writes, reads again, and takes everything back when that differs. `TableBuilder.IsTableArea` (the first and last 64 KiB) is checked in the writer and once more in `TableDisk`. Never widen it, never give
+  the writer another job. `TableService.Plan` refuses members of arrays, the system disk, images and partitions whose beginning is damaged; the person is always asked.
 - **An image is never overwritten, and never mixed from two disks:** `ImagingService.Validate` refuses an existing file, `EnsureSameDisk` compares the disk with what is in the image before it goes on.
 - **Nothing is ever saved onto a disk that is being rescued:** every file the app writes to a place the person chooses goes through `ArrayService.EnsureNoSource`.
 - **Saving files never overwrites:** `CopyJob` writes to a `.part` file, gives a new name when something else is there, and names every file that is not whole.
 - **Tests and agents never open a real disk, never run diskpart and never change the treatment of new disks:** `DiskService.ListForTests`, `DiskAccess.OpenForTests`,
-  `SafeAttachService.ReadForTests` / `ApplyForTests`, `ProcessRunner.ForTests`.
+  `SafeAttachService.ReadForTests` / `ApplyForTests`, `ProcessRunner.ForTests`, `TableService.ConnectForTests`. The one exception, `VirtualDiskTests`, only does something on a runner of GitHub with the virtual disk of
+  `table-check.yml`.
 - Input is damaged or hostile by nature: every length and offset is checked, a detector never throws for bad content, loops are bounded.
 - mdadm, util-linux and ddrescue are GPL/LGPL: take knowledge of the formats, never code.
 
@@ -30,12 +36,15 @@ to MatCloud yet (planned app id `rescue`).
 - `dotnet test tests/ThixRescue.Tests` (about a minute; groups may run side by side with `--no-build --filter`): `MetadataTests` (the detectors: made-up superblocks, mutated
   input, and the images of real arrays in `tests/fixtures/data`), `FixtureTests` (all real arrays in one pile), `RecoveryTests` (fingerprint, relations, levels, Unraid, partition tables, traces, defects), `ImagingTests` (the map, the passes over damaged disks, pausing, a lost disk, a hung dock, another disk, a full drive, images in place of disks,
   virtual disks), `VolumeTests` (every arrangement of Linux md with every combination of missing disks; the files of all real arrays by their checksums), `LayoutTests` (finding the
-  build without metadata), `RescueTests` (opening and saving as a person does it), `DamageTests` (file systems with random damage), `ServiceTests`
+  build without metadata), `RescueTests` (opening and saving as a person does it), `PartitionTests` (lost partitions), `DeletedTests` (deleted files, as Linux and as Windows leave them), `TableTests` (the sectors of a partition table, the writer with
+  everything that can go wrong, the way of a person), `DamageTests` (file systems with random damage, the same in every run), `ServiceTests`
   (examining one after the other, recognising disks, letters, assigning by hand, the pipe to the reader, SMART, labels), `UiTests`, `LanguageTests` (English without a German
   word), `PlatformTests`, `UpdateChannelTests`. `THIXRESCUE_SCREENSHOTS=<folder>` keeps the screenshots, `THIXRESCUE_TEST_SYSTEM_CULTURE=en-US` plays an English CI runner.
-- **Fixtures:** `.github/workflows/fixtures.yml` (by hand, one set at a time: data, volumes, large, layouts) runs `tests/fixtures/build-fixtures.sh` on a Linux runner of GitHub (real mdadm, LVM,
-  ZFS, file systems on loop devices) and uploads the images; `node tests/fixtures/pack.mjs <folder> <set>` packs them into `tests/fixtures/<set>`. `large` has disks of terabytes of which
+- **Fixtures:** `.github/workflows/fixtures.yml` (by hand, one set at a time: data, volumes, large, layouts, deleted, windows) runs `tests/fixtures/build-fixtures.sh` on a Linux runner of GitHub (real mdadm, LVM,
+  ZFS, file systems on loop devices) – `build-windows.ps1` on a Windows runner for the set windows – and uploads the images; `node tests/fixtures/pack.mjs <folder> <set>` packs them into `tests/fixtures/<set>`. `large` has disks of terabytes of which
   only the written blocks are kept (`SparseImage`); a search can only be judged on those. `FixtureTests` sorts all of them in one pile, with and without metadata. Never run that script on one of our servers: md devices are the host's kernel.
+- **After a change of `TableBuilder`, `TableWriter` or `TableDisk`: run `.github/workflows/table-check.yml`** (by hand, or push to the branch `table-check`). The real writer works on virtual disks of throw-away computers;
+  Windows and macOS themselves must show the partitions and read their files.
 - Snapshots: `dotnet run --project src/ThixRescue -- --snapshot docs/images [--language en]` (SampleData, pinned clock). A new page: add it to `Snapshot.cs` and look at it.
 - `ThixRescue.exe --self-test <report>` checks the published, trimmed program; CI runs it.
 - `THIXRESCUE_DATA_DIR=<folder>` runs an instance of its own. Icons: `node tools/render-icon.mjs` (needs ../Matthix.Apps).
@@ -48,23 +57,24 @@ src/ThixRescue.Core     (no UI)
   Models/               Disks (DiskDevice = connected now, DiskBus, HealthReport + Judge), KnownDisk (an examined disk; PartitionTable, ContentInfo, Trace, ArrayMember, FoundArray,
                         Certainty, EvidenceKind), Membership (what RAID metadata says: MetadataKind, RaidLevel, ParityLayout, MemberRole), AppSettings
   Recovery/             IBlockSource (BlockRange, MemorySource), DiskExaminer (one disk: about 60 MB read), PartitionReader (GPT + its copy, MBR + logical drives,
-                        both sector sizes), ContentReader (file systems; TraceCollector = UUIDs in XFS/Btrfs metadata blocks), Fingerprint, RelationFinder, ArrayFinder
+                        both sector sizes), TableBuilder (the sectors of a table with further partitions), ContentReader (file systems; TraceCollector = UUIDs in XFS/Btrfs metadata blocks), Fingerprint, RelationFinder, ArrayFinder
   Recovery/Metadata/    MetadataScanner and one detector per format
   Imaging/              RescueMap (what is in the image; saved as a ddrescue mapfile with who the disk is), ImagingEngine (the passes: Copying, Trimming, Scraping, Retrying), ImageWriter (a thread
                         of its own, sparse, a block is done when it is written, the map is saved after a flush), ImageSources (raw + map, VHDX, VHD, VMDK)
   Volumes/              ArrayGeometry (which byte lies where, all arrangements of md and Btrfs), ParityMath, VirtualArray (an array as a source: copies and parity for what is missing; a cache per
                         disk), LogicalVolumes + ThinPool (LVM), VolumeBuilder (metadata → arrays → volume groups → partitions → Volume), LayoutFinder (the build without metadata) with
-                        LandmarkScanner, LandmarkMap, ParityCheck, FileTest; StripePicture
-  FileSystems/          IFileTree: ExtTree + ExtJournal, BtrfsTree + BtrfsSpace, XfsTree (own code), LibraryTree (DiscUtils: NTFS, FAT, exFAT, HFS+, ReFS)
+                        LandmarkScanner, LandmarkMap, ParityCheck, FileTest; StripePicture; PartitionFinder (partitions that are in no table), Volume
+  FileSystems/          IFileTree: ExtTree + ExtJournal, BtrfsTree + BtrfsSpace, XfsTree, NtfsTree (NtfsVolume, NtfsPacking), FatTree, ExFatTree (own code), LibraryTree (DiscUtils: HFS+, ReFS); deleted files:
+                        NtfsDeleted, FatDeleted, ExFatDeleted, ExtDeleted + ExtHistory, RecycleBin → DeletedFile → CombinedTree (they stand among the others, with a FileCondition); FileSignature
   Reading/              ReaderProtocol (frames), ReaderHost ("--disk-reader <pipe>", elevated, read-only), ReaderClient, DiskAccess (file, in process, or the elevated reader –
-                        started once, one UAC question, until the app ends)
+                        started once, one UAC question, until the app ends); TableWriterHost ("--table-writer <pipe>", elevated, one change, then gone)
   Business/             static classes: DiskService (watcher, known disks, recognising, images, Assign), ExaminationService (16 disks at once), ImagingService (jobs, the checks of the form, going on,
                         comparing), ArrayService (letters, manual assignment, EnsureNoSource), LayoutService (the build of an array: metadata, search, by hand, saved),
-                        RescueService (the one opened source) + CopyJob (saving files), SafeAttachService, SettingsService, AccessPolicy, SampleData, setup/update/autostart from the scaffolding
-  Infrastructure/       Disks/ (WindowsDisks, WindowsHealth, MacDisks, DeviceSource, SystemDisks), RescueStore (SQLite rescue.db: Disk, DiskImage, ArrayLabel, ArrayBuild), …
+                        RescueService (the one opened source) + CopyJob (saving files), SearchService (lost partitions, deleted files; one search at a time), TableService (plan, write, undo), SafeAttachService, SettingsService, AccessPolicy, SampleData, setup/update/autostart from the scaffolding
+  Infrastructure/       Disks/ (WindowsDisks, WindowsHealth, MacDisks, DeviceSource, TableDisk, SystemDisks), RescueStore (SQLite rescue.db: Disk, DiskImage, ArrayLabel, ArrayBuild), …
   Platform/             KeepAwake (while an image is made), Mac/MacMountGuard (refuses mounts through the disk arbitration)
 src/ThixRescue          pages DisksPage, DiskPage, ArraysPage, ArrayPage, LabelsPage, RescuePage, ImagesPage (+ ImageForm), SettingsPage, AboutPage; Labels/LabelSheet (PDF with Skia); Controls/Look,
-                        ExaminationPanel, BuildPanel, StripeMap, CopyCard, ImagingCard, SectorMap;
+                        ExaminationPanel, BuildPanel, StripeMap, CopyCard, SearchCard, ImagingCard, SectorMap;
                         Texts = the words of every model value
 ```
 
@@ -111,6 +121,17 @@ disk. Never checked against real data: real controllers (DDF and Intel RST only 
 - **File systems never trust a number from the disk.** Everything ends in an `IOException`, a damaged part never hides the rest of a folder. ext replays its journal in memory, Btrfs checks
   every checksum and takes the other copy; the log of XFS and of NTFS is not replayed.
 
+## Lost partitions, deleted files
+
+- **`PartitionFinder`:** a signature is only a hint, a find only counts when its file system opens (`FileCheck.Score`). The quick search reads the usual places and goes on from every find; the thorough one reads everything, first
+  the gaps, then the partitions that are there (a file system that was formatted over). A copy of a beginning (last sector of NTFS, sector 6 of FAT32, the superblocks of ext and XFS) leads back to it: `PatchedSource`
+  lays it over the damaged one. Which of two boot sectors is the copy says the place of the table (`HasTable`).
+- **Members of arrays** in partitions without a table join the memberships of their disk (`Membership.IsLost`) and survive a new examination. `UsualMembers` looks for them in every examination without metadata.
+- **Deleted files never claim more than is known.** `FileCondition` comes from the bitmap of the file system as it is now; what was guessed is `Uncertain`. "Alles speichern" means `Volume.Present`, without deleted files.
+- NTFS: deleting only clears a flag of the record, the folder is checked by its sequence number (+1 when it was deleted, too). The driver ntfs3 of Linux also takes the name out. FAT: the rest of a file are the next free
+  clusters; Windows clears the upper half of the first cluster number on FAT32. ext: only older versions of inodes and folders in the journal help, and they are read as the file system of that time (`ExtTree.At`).
+- **DiscUtils can run in circles on damaged records without reading anything,** so nobody can stop it. That is why NTFS, FAT and exFAT have their own readers. HFS+ and ReFS still go through it.
+
 ## Conventions
 
 - Microsoft C# conventions, file-scoped namespaces, `_camelCase` fields, readable names, early returns.
@@ -129,4 +150,4 @@ disk. Never checked against real data: real controllers (DDF and Intel RST only 
 ## Never verified here
 
 Real disks behind a controller or a dock (the raw device of macOS is checked with an attached image file on the Mac mini, 19.12.2026); the UAC start of the reader; "Sicher anschließen" (the diskpart script) on a real Windows; the password dialog and the serial numbers
-of ioreg on a real Mac.
+of ioreg on a real Mac; writing a partition table to a real disk (virtual ones on Windows and macOS: 19.12.2026), and the UAC start of the writer.

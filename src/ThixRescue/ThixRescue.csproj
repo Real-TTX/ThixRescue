@@ -76,8 +76,6 @@
     <TrimmerRootAssembly Include="DiscUtils.Vhd" />
     <TrimmerRootAssembly Include="DiscUtils.Vmdk" />
     <TrimmerRootAssembly Include="DiscUtils.Ntfs" />
-    <TrimmerRootAssembly Include="DiscUtils.Fat" />
-    <TrimmerRootAssembly Include="DiscUtils.ExFat" />
     <TrimmerRootAssembly Include="DiscUtils.HfsPlus" />
     <TrimmerRootAssembly Include="DiscUtils.ReFs" />
   </ItemGroup>

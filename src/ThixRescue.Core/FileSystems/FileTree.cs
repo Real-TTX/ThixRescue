@@ -26,6 +26,9 @@ public sealed class FileEntry
 
     public FileKind Kind { get; init; }
 
+    /// <summary>Whether it is an ordinary file or a deleted one, and what is left of it.</summary>
+    public FileCondition Condition { get; init; }
+
     public long Size { get; init; }
 
     public DateTimeOffset? Modified { get; init; }
@@ -70,6 +73,9 @@ internal static class FileTrees
         ContentKind.Ext => ExtTree.Open(source),
         ContentKind.Btrfs => BtrfsTree.Open([source]),
         ContentKind.Xfs => XfsTree.Open(source),
+        ContentKind.Fat => FatTree.Open(source),
+        ContentKind.Ntfs => NtfsTree.Open(source),
+        ContentKind.ExFat => ExFatTree.Open(source),
         _ when CanOpen(kind) => LibraryTree.Open(kind, source),
         _ => throw new IOException($"{kind} has no files to show."),
     };

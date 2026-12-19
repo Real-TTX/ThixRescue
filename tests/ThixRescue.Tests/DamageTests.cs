@@ -17,19 +17,47 @@ public sealed class DamageTests
     [InlineData("large-btrfs", ContentKind.Btrfs)]
     [InlineData("large-xfs", ContentKind.Xfs)]
     [InlineData("large-ntfs", ContentKind.Ntfs)]
+    [InlineData("del-fat32", ContentKind.Fat)]
+    [InlineData("del-fat16", ContentKind.Fat)]
+    [InlineData("del-exfat", ContentKind.ExFat)]
     public async Task Damaged_structures_never_end_in_more_than_an_io_error(string name, ContentKind kind)
     {
-        var volume = VolumeBuilder.Build(FixtureArray.Load(name).Disks).Volumes.First(candidate => candidate.Kind == kind);
+        await Scramble(VolumeBuilder.Build(FixtureArray.Load(name).Disks).Volumes.First(candidate => candidate.Kind == kind).Devices[0], source => ReadAll(kind, source));
+    }
+
+    [Theory]
+    [InlineData("del-ntfs", ContentKind.Ntfs)]
+    [InlineData("del-fat32", ContentKind.Fat)]
+    [InlineData("del-fat16", ContentKind.Fat)]
+    [InlineData("del-exfat", ContentKind.ExFat)]
+    [InlineData("del-ext4", ContentKind.Ext)]
+    [InlineData("del-ext3", ContentKind.Ext)]
+    public Task The_search_for_deleted_files_survives_damage_as_well(string name, ContentKind kind) => Scramble(FixtureArray.Load(name).Disks[0].Source!, source => ReadDeleted(kind, source));
+
+    /// <summary>Found by a long run: sizes of exabytes in the first record of the MFT and in an inode, which were believed.</summary>
+    [Theory]
+    [InlineData("del-ntfs", ContentKind.Ntfs, 100_156)]
+    [InlineData("del-ext4", ContentKind.Ext, 101_195)]
+    public async Task Sizes_beyond_the_disk_are_not_believed(string name, ContentKind kind, int seed)
+    {
+        var source = new Scrambled(FixtureArray.Load(name).Disks[0].Source!, seed, 1 + seed % 8);
+        var work = Task.Run(() => ReadAll(kind, source) | ReadDeleted(kind, source));
+        Assert.True(await Task.WhenAny(work, Task.Delay(TimeSpan.FromSeconds(20))) == work, "does not end");
+        await work;
+    }
+
+    private static async Task Scramble(IBlockSource whole, Func<IBlockSource, bool> read)
+    {
         var random = new Random(11);
-        var (read, refused) = (0, 0);
+        var (succeeded, refused) = (0, 0);
         for (var round = 0; round < 60; round++)
         {
-            var source = new Scrambled(volume.Devices[0], random.Next(), 1 + round / 6);
-            var work = Task.Run(() => ReadAll(kind, source));
+            var source = new Scrambled(whole, random.Next(), 1 + round / 6);
+            var work = Task.Run(() => read(source));
             Assert.True(await Task.WhenAny(work, Task.Delay(TimeSpan.FromSeconds(20))) == work, $"round {round} does not end");
             if (await work)
             {
-                read++;
+                succeeded++;
             }
             else
             {
@@ -37,10 +65,10 @@ public sealed class DamageTests
             }
         }
 
-        Assert.True(read > 0 && read + refused == 60, $"{read} read, {refused} refused");
+        Assert.True(succeeded > 0 && succeeded + refused == 60, $"{succeeded} read, {refused} refused");
     }
 
-    private static bool ReadAll(ContentKind kind, IBlockSource source)
+    internal static bool ReadAll(ContentKind kind, IBlockSource source)
     {
         try
         {
@@ -75,6 +103,25 @@ public sealed class DamageTests
         }
     }
 
+    internal static bool ReadDeleted(ContentKind kind, IBlockSource source)
+    {
+        try
+        {
+            var present = FileTrees.Open(kind, source);
+            using var tree = new CombinedTree(present, DeletedFiles.Find(kind, source, present, null, CancellationToken.None));
+            foreach (var entry in tree.All.Take(300).Where(entry => entry.Condition != FileCondition.NameOnly))
+            {
+                Read(tree, entry);
+            }
+
+            return true;
+        }
+        catch (IOException)
+        {
+            return false;
+        }
+    }
+
     private static void Read(IFileTree tree, FileEntry file)
     {
         try
@@ -90,7 +137,7 @@ public sealed class DamageTests
     }
 
     /// <summary>Puts random bytes over some places of the blocks that are read, always the same ones for a seed.</summary>
-    private sealed class Scrambled(IBlockSource source, int seed, int strength) : IBlockSource
+    internal sealed class Scrambled(IBlockSource source, int seed, int strength) : IBlockSource
     {
         public long Length => source.Length;
 
@@ -101,7 +148,7 @@ public sealed class DamageTests
             var data = source.Read(offset, count);
             for (var page = offset / 4096; page * 4096 < offset + data.Length; page++)
             {
-                var random = new Random(HashCode.Combine(seed, page));
+                var random = new Random(unchecked((int)(page * 0x9E3779B1L ^ page >> 7) * 31 + seed)); // the same damage in every run
                 if (random.Next(100) >= strength * 4)
                 {
                     continue;

@@ -1,0 +1,85 @@
+{
+  "array": "del-ntfs3",
+  "kernel": "7.0.0-1024-azure",
+  "partitions": [],
+  "members": [
+    {
+      "file": "0.img.br",
+      "serial": "",
+      "memberships": []
+    }
+  ],
+  "files": [
+    {
+      "volume": "deleted",
+      "name": "Alt/Unterordner/Tief/daten.bin",
+      "size": 102400,
+      "time": 1797670968,
+      "sha256": "ac4a6856f7f35f364bbf545fdb6f23ddf29391f39e4b3608db68cde766b81b49"
+    },
+    {
+      "volume": "deleted",
+      "name": "Alt/liste.txt",
+      "size": 108886,
+      "time": 1797670968,
+      "sha256": "5486f63d6aa709aa038f554bc409053b8cecaa587ea70967c9d46deee39dc452"
+    },
+    {
+      "volume": "deleted",
+      "name": "Dokumente/brief.txt",
+      "size": 13893,
+      "time": 1797670968,
+      "sha256": "2e57c67a8bbe706a08d6638ec67da02b67b3743ae7d35948cbcf8d1f45cae0a5"
+    },
+    {
+      "volume": "deleted",
+      "name": "Dokumente/leer.txt",
+      "size": 0,
+      "time": 1797670968,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "volume": "deleted",
+      "name": "Fotos/Urlaub/Ein langer Dateiname mit Umlauten äöü und Leerzeichen.txt",
+      "size": 6,
+      "time": 1797670968,
+      "sha256": "c962fa1be311981f0f965857e89b000707f9cea07a069d073461308f3019200f"
+    },
+    {
+      "volume": "deleted",
+      "name": "Fotos/Urlaub/bild1.bin",
+      "size": 307200,
+      "time": 1797670968,
+      "sha256": "51cb92f2e2853d4359a07d5db51119ae10a14e36b6bbef73a7808ada25289dca"
+    },
+    {
+      "volume": "deleted",
+      "name": "Fotos/stueckweise.bin",
+      "size": 720000,
+      "time": 1797670968,
+      "sha256": "84be5dc460634f2496a09ef4b54b09764f1cbe4269035998b3802ca18af5b8b4"
+    },
+    {
+      "volume": "deleted",
+      "name": "gross.bin",
+      "size": 4788895,
+      "time": 1797670968,
+      "sha256": "52ecaed6c269043703c6bfff09b6848da63a3bcbf5d168d980bb85990f480fa7"
+    },
+    {
+      "volume": "live",
+      "name": "Fotos/bleibt auch.bin",
+      "size": 360000,
+      "time": 1797670968,
+      "sha256": "a4762691b16c93a8cb4259607696b6af86792f87099798d717f314a0ecc41cab"
+    },
+    {
+      "volume": "live",
+      "name": "bleibt.txt",
+      "size": 16,
+      "time": 1797670968,
+      "sha256": "92038facfddfba5f4ae1eee9b9dd8bf974d14f2a0cd577edabe8c5721d2e2ba5"
+    }
+  ],
+  "reports": {}
+}

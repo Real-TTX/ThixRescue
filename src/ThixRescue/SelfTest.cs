@@ -146,6 +146,49 @@ internal static class SelfTest
             return Texts.Build(found[0].Build);
         });
 
+        await Check("a lost partition is found and entered, a deleted file comes back", async () =>
+        {
+            // 66 MB without a table; the file system begins at 1 MiB, one of its files is deleted
+            var disk = new byte[66 * 1024 * 1024];
+            var files = WriteNtfs();
+            FreeRecord(files, "archiv.zip");
+            files.CopyTo(disk, 1 << 20);
+            var path = Path.Combine(AppPaths.DataDirectory, "self-test-lost.img");
+            await File.WriteAllBytesAsync(path, disk);
+            DiskService.AddImage(path);
+            await ExaminationService.RunAsync(DiskService.Connected);
+            var opened = await RescueService.OpenAsync(RescueService.Sources().Single());
+            var found = await SearchService.SearchPartitionsAsync(isThorough: false);
+            Ensure(found.Found == 1 && opened.Volumes.Single() is { IsLost: true, Label: "Test", Start: 1 << 20 }, $"{found.Found} partitions found");
+            var deleted = await SearchService.SearchDeletedAsync(opened.Volumes[0]);
+            Ensure(deleted.Found == 1 && opened.Volumes[0].DeletedFiles![0] is { Name: "archiv.zip", Size: > 3_000_000 }, $"{deleted.Found} deleted files found");
+            var entries = opened.Volumes.Select(volume => new Core.Recovery.TableEntry(volume.Start, volume.Size, volume.Kind, volume.Label)).ToList();
+            RescueService.Close(TimeSpan.Zero);
+
+            // the writer with its pipe, on the disk in memory
+            var device = new DiskDevice { Id = "memory", Size = disk.Length };
+            var name = OperatingSystem.IsWindows() ? $"thixrescue-{Guid.NewGuid():N}" : Path.Combine("/tmp", $"thixrescue-{Guid.NewGuid():N}");
+            await using var server = new System.IO.Pipes.NamedPipeServerStream(name, System.IO.Pipes.PipeDirection.InOut, 1, System.IO.Pipes.PipeTransmissionMode.Byte, System.IO.Pipes.PipeOptions.Asynchronous);
+            var host = Task.Run(() =>
+            {
+                using var client = new System.IO.Pipes.NamedPipeClientStream(".", name, System.IO.Pipes.PipeDirection.InOut, System.IO.Pipes.PipeOptions.Asynchronous);
+                client.Connect(5000);
+                Core.Reading.TableWriterHost.Serve(client, () => [device], _ => new TableInMemory(disk));
+            });
+            await server.WaitForConnectionAsync();
+            var saved = 0;
+            var answer = Core.Reading.TableWriterHost.Ask(server, new Core.Reading.TableRequest(device.Id, device.Size, "", entries, []), areas => saved = areas.Count);
+            await host;
+            var table = Core.Recovery.PartitionReader.Read(new Core.Recovery.MemorySource(disk));
+            Ensure(answer.IsDone && saved > 0 && table.Partitions.Single().Start == 1 << 20, $"not written: {answer.Problem} {answer.Error}");
+            foreach (var entry in DiskService.Entries())
+            {
+                DiskService.Forget(entry);
+            }
+
+            return $"{table.Style}, {saved} areas";
+        });
+
         await Check("known disks (SQLite), arrays and labels (PDF)", () =>
         {
             SampleData.Create();
@@ -275,6 +318,26 @@ internal static class SelfTest
         }
     }
 
+    /// <summary>A disk in memory whose table is written.</summary>
+    private sealed class TableInMemory(byte[] data) : Core.Reading.ITableDisk
+    {
+        public long Length => data.Length;
+
+        public int SectorSize => 512;
+
+        public byte[] Read(long offset, int count) => data.AsSpan((int)offset, (int)Math.Min(count, data.Length - offset)).ToArray();
+
+        public void Write(long offset, byte[] content) => content.CopyTo(data, offset);
+
+        public void Finish()
+        {
+        }
+
+        public void Dispose()
+        {
+        }
+    }
+
     /// <summary>64 MB with an NTFS that holds a text, an archive and the empty system file every NTFS gets.</summary>
     private static byte[] WriteNtfs()
     {
@@ -301,6 +364,19 @@ internal static class SelfTest
         }
 
         return content;
+    }
+
+    /// <summary>Deletes a file as NTFS does: its record is marked as free, everything in it stays.</summary>
+    private static void FreeRecord(byte[] files, string name)
+    {
+        for (var at = 0; at < files.Length; at += 1024)
+        {
+            var record = files.AsSpan(at, 1024);
+            if (record.StartsWith("FILE"u8) && record.IndexOf(Encoding.Unicode.GetBytes(name)) > 0)
+            {
+                record[22] &= 0xFE;
+            }
+        }
     }
 
     /// <summary>Three files of 32 MB: two disks of data (given, or at random) and their parity, which wanders every 64 KB.</summary>

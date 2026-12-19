@@ -87,6 +87,24 @@ public sealed partial class LanguageTests : IDisposable
         RescueService.ShowSample(opened, SampleFiles.Saving(opened));
         window.ShowRescue();
         Look(window, "Rescue");
+        RescueService.ShowSample(SampleFiles.OpenedDisk());
+        window.ShowRescue();
+        Settle(window, false);
+        window.RescuePage.Toolbar.FilterIndex = 3;
+        foreach (var entry in window.RescuePage.Table.Items)
+        {
+            window.RescuePage.Table.Select([entry]);
+            Look(window, "Deleted files");
+        }
+
+        SearchService.ShowSample(SampleFiles.Searching);
+        Look(window, "Searching");
+        SearchService.ShowSample(null);
+        foreach (var text in SearchTexts().Where(text => GermanWord().IsMatch(text)))
+        {
+            found.Add($"Searches: {text}");
+        }
+
         RescueService.ShowSample(null);
         ImagingService.ShowSample(SampleData.RunningImage());
         window.ShowImages();
@@ -118,6 +136,35 @@ public sealed partial class LanguageTests : IDisposable
                 tabs.SelectedItem = tab;
                 Look(window, $"{where}, {tab.Header}");
             }
+        }
+    }
+
+    /// <summary>The messages of the searches and of the partition table, which no page shows at rest.</summary>
+    private static IEnumerable<string> SearchTexts()
+    {
+        var volume = SampleFiles.OpenedDisk().Volumes[0];
+        foreach (var outcome in new[] { new PartitionSearchOutcome(0, 0, 0, false, false), new(0, 0, 4096, true, false), new(1, 0, 0, false, true), new(3, 2, 0, true, false) })
+        {
+            yield return Texts.Found(outcome).Text;
+        }
+
+        yield return Texts.Found(new DeletedSearchOutcome(0, 0, 0), volume);
+        yield return Texts.Found(new DeletedSearchOutcome(0, 0, 0), new Core.Volumes.Volume { Kind = ContentKind.Ext });
+        yield return Texts.Found(new DeletedSearchOutcome(12, 12, 0), volume);
+        yield return Texts.Found(new DeletedSearchOutcome(1200, 1100, 2), volume);
+        foreach (var style in Enum.GetValues<PartitionStyle>())
+        {
+            yield return Texts.Question(new TablePlan(DiskService.Entries()[0], [volume], style, HasImage: false));
+        }
+
+        foreach (var problem in Enum.GetValues<Core.Recovery.TableProblem>())
+        {
+            yield return TableService.ReasonOf(problem);
+        }
+
+        foreach (var condition in Enum.GetValues<Core.FileSystems.FileCondition>())
+        {
+            yield return $"{Texts.Condition(condition)} {Texts.ConditionHint(condition)}";
         }
     }
 

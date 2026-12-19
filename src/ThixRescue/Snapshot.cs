@@ -43,7 +43,7 @@ internal static class Snapshot
     private static readonly string[] ThemedPictures =
     [
         "setup-welcome", "setup-options", "setup-progress", "setup-finish", "setup-update", "setup-uninstall",
-        "main-disks", "main-disk", "main-disk-metadata", "main-disk-assignment", "main-arrays", "main-array", "main-labels", "main-array-build", "main-rescue", "main-rescue-saving", "main-images", "main-image-form", "main-settings", "main-about", "main-folded", "toast",
+        "main-disks", "main-disk", "main-disk-metadata", "main-disk-assignment", "main-arrays", "main-array", "main-labels", "main-array-build", "main-rescue", "main-rescue-saving", "main-rescue-deleted", "main-rescue-search", "main-images", "main-image-form", "main-settings", "main-about", "main-folded", "toast",
     ];
 
     /// <summary>Every file a snapshot writes (the tray icons are the same in both themes).</summary>
@@ -239,8 +239,24 @@ internal static class Snapshot
                          RescueService.ShowSample(RescueService.Current, SampleFiles.Saving(RescueService.Current!));
                          window.ShowRescue();
                      }),
+                     ("rescue-deleted", () =>
+                     {
+                         RescueService.ShowSample(SampleFiles.OpenedDisk());
+                         window.ShowRescue();
+                         Settle(window);
+                         window.RescuePage.Toolbar.FilterIndex = 3;
+                         window.RescuePage.Table.Select([window.RescuePage.Table.Items[1]]);
+                     }),
+                     ("rescue-search", () =>
+                     {
+                         window.RescuePage.Table.Select([]);
+                         window.RescuePage.Toolbar.FilterIndex = 0;
+                         SearchService.ShowSample(SampleFiles.Searching);
+                         window.ShowRescue();
+                     }),
                      ("images", () =>
                      {
+                         SearchService.ShowSample(null);
                          RescueService.ShowSample(null);
                          ImagingService.ShowSample(SampleData.RunningImage());
                          window.ShowImages();

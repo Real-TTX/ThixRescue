@@ -1,4 +1,5 @@
 using ThixRescue.Core.Business;
+using ThixRescue.Core.FileSystems;
 using ThixRescue.Core.Imaging;
 using ThixRescue.Core.Models;
 using ThixRescue.Core.Volumes;
@@ -163,7 +164,7 @@ internal static class Texts
     /// <summary>"ext · 12 TB · vg1".</summary>
     public static string VolumeLine(Volume volume) => string.Join(" · ", new[]
     {
-        volume.Detail.Length > 0 ? volume.Detail : Content(volume.Kind), volume.Size > 0 ? DiskSize(volume.Size) : "", volume.IsComputed ? T("berechnet", "computed") : volume.Location == VolumeName(volume) ? "" : volume.Location,
+        volume.IsLost ? T("Gefunden", "Found") : "", volume.Detail.Length > 0 ? volume.Detail : Content(volume.Kind), volume.Size > 0 ? DiskSize(volume.Size) : "", volume.IsComputed ? T("berechnet", "computed") : volume.Location == VolumeName(volume) ? "" : volume.Location,
     }.Where(part => part.Length > 0));
 
     /// <summary>Why a volume has no files to show.</summary>
@@ -174,6 +175,99 @@ internal static class Texts
         _ when volume.Kind is ContentKind.BitLocker or ContentKind.Luks => F("Dieses Laufwerk ist mit {0} verschlüsselt. ThixRescue kann es noch nicht öffnen.", "This volume is encrypted with {0}. ThixRescue cannot open it yet.", Content(volume.Kind)),
         _ => T("Hier ist kein Dateisystem, das ThixRescue kennt. Ist der Verbund falsch zusammengesetzt, hilft die Suche unter „Aufbau“.", "There is no file system here that ThixRescue knows. If the array is put together wrongly, the search under “Build” helps."),
     };
+
+    /// <summary>What became of a file, and what is left of it; empty for an ordinary one.</summary>
+    public static (string State, string Left) Condition(FileCondition condition) => condition switch
+    {
+        FileCondition.InBin => (T("Papierkorb", "Recycle bin"), T("vollständig", "complete")),
+        FileCondition.Deleted => (T("Gelöscht", "Deleted"), T("vollständig", "complete")),
+        FileCondition.Uncertain => (T("Gelöscht", "Deleted"), T("Lage unsicher", "place uncertain")),
+        FileCondition.PartlyOverwritten => (T("Gelöscht", "Deleted"), T("teils überschrieben", "partly overwritten")),
+        FileCondition.Overwritten => (T("Gelöscht", "Deleted"), T("überschrieben", "overwritten")),
+        FileCondition.NameOnly => (T("Gelöscht", "Deleted"), T("nur der Name", "only the name")),
+        _ => ("", ""),
+    };
+
+    /// <summary>What that means for the person.</summary>
+    public static string ConditionHint(FileCondition condition) => condition switch
+    {
+        FileCondition.InBin => T("Liegt unversehrt im Papierkorb dieses Laufwerks.", "Lies unharmed in the recycle bin of this volume."),
+        FileCondition.Deleted => T("Der Platz ist noch frei, der Inhalt sollte ganz sein.", "Its place is still free, the content should be whole."),
+        FileCondition.Uncertain => T("Das Dateisystem weiß nicht mehr, wo alle Teile lagen. ThixRescue nimmt die wahrscheinlichste Stelle: bitte prüfen.", "The file system no longer knows where all parts were. ThixRescue takes the most likely place: please check."),
+        FileCondition.PartlyOverwritten => T("Andere Dateien benutzen einen Teil des Platzes. Der Rest lässt sich speichern.", "Other files use a part of its place. The rest can be saved."),
+        FileCondition.Overwritten => T("Andere Dateien benutzen den ganzen Platz. Der Inhalt ist sehr wahrscheinlich nicht mehr der alte.", "Other files use the whole place. The content is most likely no longer the old one."),
+        FileCondition.NameOnly => T("Das Dateisystem hat vergessen, wo der Inhalt lag.", "The file system has forgotten where the content was."),
+        _ => "",
+    };
+
+    /// <summary>The end of a search for partitions, and whether it found something.</summary>
+    public static (string Text, bool HasFound) Found(PartitionSearchOutcome outcome)
+    {
+        var parts = new List<string>();
+        if (outcome.IsStopped)
+        {
+            parts.Add(T("Abgebrochen.", "Canceled."));
+        }
+
+        if (outcome.Found > 0)
+        {
+            parts.Add(outcome.Found == 1 ? T("1 verlorene Partition gefunden. Sie steht jetzt bei den Laufwerken.", "Found 1 lost partition. It is now among the volumes.")
+                : F("{0} verlorene Partitionen gefunden. Sie stehen jetzt bei den Laufwerken.", "Found {0} lost partitions. They are now among the volumes.", outcome.Found));
+        }
+
+        if (outcome.Members > 0)
+        {
+            parts.Add(T("Auf der Platte liegen Teile von Verbünden. Sie ist ihnen jetzt zugeordnet.", "Parts of arrays lie on the disk. It is assigned to them now."));
+        }
+
+        if (outcome is { Found: 0, Members: 0, IsStopped: false })
+        {
+            parts.Add(outcome.IsThorough ? T("Keine verlorene Partition gefunden.", "No lost partition was found.") : T("An den üblichen Stellen liegt keine verlorene Partition.", "There is no lost partition at the usual places."));
+        }
+
+        if (outcome.Unreadable > 0)
+        {
+            parts.Add(F("{0} waren nicht lesbar.", "{0} could not be read.", DiskSize(outcome.Unreadable)));
+        }
+
+        return (string.Join(" ", parts), outcome.Found > 0 || outcome.Members > 0);
+    }
+
+    /// <summary>The end of a search for deleted files.</summary>
+    public static string Found(DeletedSearchOutcome outcome, Volume volume) => outcome.Found == 0
+        ? volume.Kind == ContentKind.Ext ? T("Keine gelöschten Dateien gefunden. ext merkt sich nur die letzten Löschungen, und nur mit einem Journal.", "No deleted files were found. ext only remembers the last deletions, and only with a journal.")
+            : T("Keine gelöschten Dateien gefunden.", "No deleted files were found.")
+        : outcome.Usable == outcome.Found ? F("{0} gefunden.", "Found {0}.", DeletedFiles(outcome.Found))
+        : F("{0} gefunden, von {1} ist der Inhalt noch ganz oder teilweise da.", "Found {0}; the content of {1} is still there, whole or in part.", DeletedFiles(outcome.Found), Ui.FormatCount(outcome.Usable));
+
+    private static string DeletedFiles(int count) => Count(count, T("gelöschte Datei", "deleted file"), T("gelöschte Dateien", "deleted files"));
+
+    public static string TableStyle(PartitionStyle style) => style switch { PartitionStyle.Gpt => "GPT", PartitionStyle.Mbr => "MBR", _ => T("neu", "new") };
+
+    /// <summary>The question before a partition table is written.</summary>
+    public static string Question(TablePlan plan)
+    {
+        var lines = new List<string>
+        {
+            F("ThixRescue schreibt auf die Platte „{0}“ ({1}).", "ThixRescue writes to the disk “{0}” ({1}).", $"{plan.Disk.Model} {plan.Disk.Serial}".Trim(), DiskSize(plan.Disk.Size)),
+            plan.Style == PartitionStyle.None ? F("Sie bekommt eine neue Partitionstabelle mit {0}.", "It gets a new partition table with {0}.", Names()) : F("In ihre Partitionstabelle ({0}) kommt {1} dazu.", "{1} is added to its partition table ({0}).", TableStyle(plan.Style), Names()),
+            T("Nur die Tabelle am Anfang und am Ende wird geändert, die Dateien bleiben unberührt. Die alten Sektoren werden vorher gesichert und lassen sich zurücksetzen.",
+                "Only the table at the beginning and the end is changed, the files stay untouched. The old sectors are saved before and can be put back."),
+        };
+        if (!plan.HasImage)
+        {
+            lines.Add(T("Von dieser Platte gibt es noch kein Image. Am sichersten ist es, sie vorher zu sichern.", "There is no image of this disk yet. It is safest to back it up first."));
+        }
+
+        if (plan.Disk.Known?.Verdict is DiskHealth.Bad or DiskHealth.Watch)
+        {
+            lines.Add(T("Die Platte hat Fehler. Speichere lieber zuerst die Dateien.", "The disk has errors. Better save the files first."));
+        }
+
+        return string.Join("\n\n", lines);
+
+        string Names() => string.Join(", ", plan.Partitions.Select(partition => F("„{0}“ ({1}, {2})", "“{0}” ({1}, {2})", VolumeName(partition), Content(partition.Kind), DiskSize(partition.Size))));
+    }
 
     /// <summary>What to know about an opened source: computed or outdated disks, parts that could not be put together; null: nothing.</summary>
     public static (string Text, bool IsWarning)? Notes(OpenedSource opened)
@@ -231,6 +325,11 @@ internal static class Texts
             parts.Add(F("{0} nur teilweise lesbar", "{0} only partly readable", Ui.FormatCount(outcome.Damaged)));
         }
 
+        if (outcome.Doubtful > 0)
+        {
+            parts.Add(F("{0} gelöschte bitte prüfen", "{0} deleted ones to be checked", Ui.FormatCount(outcome.Doubtful)));
+        }
+
         if (outcome.Failed > 0)
         {
             parts.Add(F("{0} nicht lesbar", "{0} unreadable", Ui.FormatCount(outcome.Failed)));
@@ -243,7 +342,7 @@ internal static class Texts
         }
 
         text = outcome.Problem is { } problem ? $"{problem} {text}" : outcome.IsStopped ? $"{T("Abgebrochen. Noch einmal in denselben Ordner gespeichert, geht es dort weiter.", "Canceled. Saved to the same folder again, it goes on there.")} {text}" : text;
-        return (text, outcome is { Problem: null, IsStopped: false, Damaged: 0, Failed: 0 });
+        return (text, outcome is { Problem: null, IsStopped: false, Damaged: 0, Failed: 0, Doubtful: 0 });
     }
 
     public static string Certainty(Certainty certainty) => certainty switch

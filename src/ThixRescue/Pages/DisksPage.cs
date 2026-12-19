@@ -60,8 +60,8 @@ public sealed class DisksPage : UserControl, IRescuePage
         _image.Click += async (_, _) => await ChooseImageAsync();
         _forget.Click += async (_, _) => await ForgetAsync();
         Content = PageLayout.List(T("Platten", "Disks"),
-            T("Platten anstecken, auch nacheinander: ThixRescue merkt sich jede und sortiert sie nach ihren Verbünden. Gelesen wird nur, geschrieben nie.",
-                "Connect disks, also one after the other: ThixRescue remembers each one and sorts them into their arrays. It only reads, it never writes."),
+            T("Platten anstecken, auch nacheinander: ThixRescue merkt sich jede und sortiert sie nach ihren Verbünden. Dabei wird nur gelesen.",
+                "Connect disks, also one after the other: ThixRescue remembers each one and sorts them into their arrays. This only reads."),
             _toolbar, _message, _table, new ActionBar { Children = { _examine, _details, _save, _image, _forget } }, _count, _running);
         DiskService.Changed += (_, _) => Ui.Post(Show);
         SettingsService.Changed += (_, _) => Ui.Post(ShowSafeAttach);

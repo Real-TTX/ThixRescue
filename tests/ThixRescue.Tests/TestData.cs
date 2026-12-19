@@ -24,6 +24,7 @@ internal static class TestSandbox
         Directory.CreateDirectory(Outside);
         Environment.SetEnvironmentVariable(AppPaths.DataDirectoryVariable, Outside);
         AppPaths.UseDirectoryForTests(Outside);
+        TableService.ConnectForTests = () => throw new IOException("No test writes a partition table."); // unless it brings a disk in memory
         AppDomain.CurrentDomain.ProcessExit += (_, _) =>
         {
             try
@@ -118,6 +119,7 @@ internal sealed class TestData : IDisposable
         DiskService.ListForTests = null;
         DiskService.Reset();
         DiskAccess.OpenForTests = null;
+        TableService.ConnectForTests = () => throw new IOException("No test writes a partition table.");
         ImagingService.ShowSample(null);
         RescueService.Close(TimeSpan.FromSeconds(10));
         DiskImage.ExistsForTests = null;

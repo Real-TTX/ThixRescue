@@ -1,0 +1,115 @@
+name: table-check
+
+# Writing a partition table for real: the writer of ThixRescue works on virtual disks of throw-away computers of GitHub, then Windows and macOS themselves must see the partitions
+# and read the files in them. Run it after a change of TableBuilder, TableWriter or TableDisk: by hand, or by pushing to the branch table-check.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [table-check]
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet build tests/ThixRescue.Tests -v q
+      - name: GPT with one deleted partition, then a disk that was cleaned
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          function Invoke-Diskpart([string[]]$Lines) {
+            $Lines | Set-Content -Encoding ascii "$env:RUNNER_TEMP\dp.txt"
+            diskpart /s "$env:RUNNER_TEMP\dp.txt" | Write-Host
+            if ($LASTEXITCODE -ne 0) { throw "diskpart: $LASTEXITCODE" }
+          }
+          function Invoke-Writer([string]$Step) {
+            $env:THIXRESCUE_VIRTUAL_DISK = "\\.\PhysicalDrive$number"
+            $env:THIXRESCUE_VIRTUAL_DISK_STEP = $Step
+            dotnet test tests/ThixRescue.Tests --no-build --nologo --filter "FullyQualifiedName~VirtualDiskTests" --logger "console;verbosity=detailed" | Where-Object { $_ -match 'partitions|found|Passed|Failed|Error|Expected|Actual|copy' } | Write-Host
+            if ($LASTEXITCODE -ne 0) { throw "The writer failed ($Step)." }
+            Start-Sleep 3
+          }
+          function Assert-Partitions([int]$Count) {
+            $there = @(Get-Partition -DiskNumber $number -ErrorAction SilentlyContinue | Where-Object Type -ne 'Reserved')
+            $there | Format-Table PartitionNumber, DriveLetter, Offset, Size, Type | Out-String | Write-Host
+            if ($there.Count -ne $Count) { throw "Windows sees $($there.Count) partitions, not $Count." }
+          }
+          function Assert-Files([int]$Index, [string]$Name) {
+            $partition = @(Get-Partition -DiskNumber $number | Where-Object Type -ne 'Reserved' | Sort-Object Offset)[$Index]
+            $folder = "$env:RUNNER_TEMP\mount$Index-$(Get-Random)"
+            New-Item -ItemType Directory $folder | Out-Null
+            $partition | Add-PartitionAccessPath -AccessPath $folder
+            $hash = (Get-FileHash "$folder\$Name").Hash
+            if ($hash -ne $hashes[$Name]) { throw "$Name is not what it was." }
+            Write-Host "$Name is whole."
+            $partition | Remove-PartitionAccessPath -AccessPath $folder
+          }
+          $file = "$env:RUNNER_TEMP\disk.vhdx"
+          Invoke-Diskpart "create vdisk file=$file maximum=300 type=fixed", 'attach vdisk', 'convert gpt', 'create partition primary size=120', 'format fs=ntfs label=eins quick', 'assign letter=R', 'create partition primary', 'format fs=exfat label=zwei quick', 'assign letter=S'
+          $number = (Get-Partition -DriveLetter R).DiskNumber
+          $random = [byte[]]::new(3MB); [Random]::new(1).NextBytes($random)
+          [IO.File]::WriteAllBytes('R:\eins.bin', $random); [IO.File]::WriteAllBytes('S:\zwei.bin', $random[0..999999])
+          $hashes = @{ 'eins.bin' = (Get-FileHash R:\eins.bin).Hash; 'zwei.bin' = (Get-FileHash S:\zwei.bin).Hash }
+          Write-VolumeCache R; Write-VolumeCache S
+
+          Write-Host '--- one partition is deleted, the other stays mounted'
+          Remove-Partition -DriveLetter S -Confirm:$false
+          Assert-Partitions 1
+          Invoke-Writer enter
+          Assert-Partitions 2
+          Assert-Files 1 'zwei.bin'
+          Invoke-Writer undo
+          Assert-Partitions 1
+
+          Write-Host '--- the whole table is gone'
+          Invoke-Diskpart "select disk $number", 'clean'
+          Invoke-Writer enter
+          Assert-Partitions 2
+          Assert-Files 0 'eins.bin'
+          Assert-Files 1 'zwei.bin'
+          $letter = (Get-Partition -DiskNumber $number | Where-Object Type -ne 'Reserved' | Sort-Object Offset)[0]
+          $letter | Set-Partition -NewDriveLetter R
+          chkdsk R: | Select-Object -Last 12 | Write-Host
+          Invoke-Writer undo
+          if ((Get-Disk -Number $number).PartitionStyle -ne 'RAW') { throw 'The old state is not back.' }
+
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet build tests/ThixRescue.Tests -v q
+      - name: MBR with one deleted partition
+        run: |
+          set -euo pipefail
+          run() { dotnet test tests/ThixRescue.Tests --no-build --nologo --filter "FullyQualifiedName~VirtualDiskTests" --logger "console;verbosity=detailed"; }
+          THIXRESCUE_UNPACK="$RUNNER_TEMP/disk.img" run >/dev/null
+          disk=$(hdiutil attach -nomount -imagekey diskimage-class=CRawDiskImage "$RUNNER_TEMP/disk.img" | head -1 | awk '{print $1}')
+          diskutil list "$disk"
+          step() {
+            sudo env PATH="$PATH" HOME="$HOME" GITHUB_ACTIONS=true RUNNER_TEMP="$RUNNER_TEMP" THIXRESCUE_VIRTUAL_DISK="$disk" THIXRESCUE_VIRTUAL_DISK_STEP="$1" DOTNET_ROOT="${DOTNET_ROOT:-}" \
+              dotnet test tests/ThixRescue.Tests --no-build --nologo --filter "FullyQualifiedName~VirtualDiskTests" --logger "console;verbosity=detailed"
+            sleep 3
+            diskutil list "$disk"
+          }
+          step enter
+          [[ $(diskutil list "$disk" | grep -cE "${disk#/dev/}s[0-9]") == 2 ]]
+          mkdir -p "$RUNNER_TEMP/mnt"
+          sudo mount -t ntfs -o ro "${disk}s2" "$RUNNER_TEMP/mnt" || sudo diskutil mount readOnly -mountPoint "$RUNNER_TEMP/mnt" "${disk}s2"
+          ls -l "$RUNNER_TEMP/mnt"
+          [[ -f "$RUNNER_TEMP/mnt/verloren.txt" ]]
+          sudo diskutil unmountDisk force "$disk"
+          step undo
+          [[ $(diskutil list "$disk" | grep -cE "${disk#/dev/}s[0-9]") == 1 ]]
+          hdiutil detach "$disk" -force
