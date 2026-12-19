@@ -1,23 +1,41 @@
 name: fixtures
 
-# Makes the images of real arrays the tests read (tests/fixtures/data): mdadm, LVM, ZFS and Btrfs on loop devices of a throw-away Linux runner of GitHub.
-# Run by hand after a change of build-fixtures.sh; download the artifact and pack it with
+# Makes the images of real arrays the tests read (tests/fixtures/data): mdadm, LVM, ZFS and Btrfs on loop devices of a throw-away Linux runner of GitHub,
+# and virtual disks of a Windows runner. Run by hand after a change of build-fixtures.sh or build-windows.ps1; download the artifact and pack it with
 # "node tests/fixtures/pack.mjs <folder> <set>".
 
 on:
   workflow_dispatch:
     inputs:
       set:
-        description: data (metadata), volumes (opened with their files), large (disks of terabytes), layouts (every arrangement of Linux md) or deleted (deleted files)
+        description: data (metadata), volumes (opened with their files), large (disks of terabytes), layouts (every arrangement of Linux md) deleted (deleted files) or windows (what Windows leaves of them)
         type: choice
-        options: [data, volumes, large, layouts, deleted]
+        options: [data, volumes, large, layouts, deleted, windows]
         default: data
 
 permissions:
   contents: read
 
 jobs:
+  windows:
+    if: inputs.set == 'windows'
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the disks
+        shell: pwsh
+        run: ./tests/fixtures/build-windows.ps1 fixtures
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fixtures
+          path: fixtures/
+          retention-days: 14
+
   build:
+    if: inputs.set != 'windows'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
