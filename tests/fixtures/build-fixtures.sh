@@ -18,7 +18,7 @@ set -euo pipefail
 shopt -s inherit_errexit
 
 readonly self=$(readlink -f "$0")
-readonly volumes=(shr lvm-thin lvm-raid md-raid0-ntfs md-raid5-parts md-raid6-xfs)
+readonly volumes=(shr lvm-thin lvm-raid md-raid0-ntfs md-raid5-parts md-raid6-xfs btrfs-packed many-files)
 readonly large=(large-ext4 large-xfs large-btrfs large-ntfs large-ntfs-raid0 ext4-crash)
 readonly layouts=(
   layout-0-original layout-0-alternate layout-4
@@ -205,6 +205,29 @@ list_files() (
       '{volume: $volume, name: $name, size: $size, time: $time, sha256: $sha256}'
   done
 )
+
+# fill_many <folder> <volume> : a folder with hundreds of long names, a file in many pieces, and links. The folder counts as one entry, "viele/": the number of its files
+# and the checksum of the list of their checksums.
+fill_many() {
+  local folder=$1 index name
+  mkdir -p "$folder/viele"
+  for ((index = 0; index < 400; index++)); do
+    printf -v name '%03d - eine Datei mit einem langen Namen, wie sie in Musiksammlungen und Archiven vorkommt, Teil %d von 400.txt' "$index" "$index"
+    echo "content $index" >"$folder/viele/$name"
+  done
+  # two files that grow in turns lie in pieces
+  for ((index = 0; index < 60; index++)); do
+    head -c 70000 /dev/zero | tr '\0' "\\$(printf %o $((65 + index % 26)))" >>"$folder/pieces.bin"
+    echo "other $index" >>"$folder/other.txt"
+    sync "$folder/pieces.bin" "$folder/other.txt"
+  done
+  ln -s pieces.bin "$folder/link.bin"
+  ln -s . "$folder/loop"
+  ln -s /somewhere/else/with/a/path/that/is/longer/than/sixty/characters/so/it/has/a/block "$folder/far"
+  sync
+  list_files "$folder" "$2" | jq -c 'select(.name | startswith("viele/") | not)' >>"$work/files.jsonl"
+  jq -n --arg volume "$2" --arg sha256 "$(cd "$folder/viele" && sha256sum -- * | cut -d ' ' -f 1 | sha256sum | cut -d ' ' -f 1)" '{volume: $volume, name: "viele/", size: 400, sha256: $sha256}' >>"$work/files.jsonl"
+}
 
 # make_ext4 <device>
 make_ext4() {
@@ -672,6 +695,65 @@ build_lvm_raid() {
   save '[]'
 }
 
+# One disk with subvolumes, a snapshot and every way Btrfs packs.
+build_btrfs_packed() {
+  make_images 1 160
+  attach
+  mkfs.btrfs --quiet --force --label packed "${disks[0]}"
+  mkdir -p "$work/mnt"
+  mount -o noatime "${disks[0]}" "$work/mnt"
+  btrfs subvolume create "$work/mnt/zlib"
+  btrfs subvolume create "$work/mnt/lzo"
+  btrfs subvolume create "$work/mnt/plain"
+  local kind
+  for kind in zlib lzo; do
+    mount -o "remount,compress-force=$kind" "$work/mnt"
+    seq 1 200000 >"$work/mnt/$kind/numbers.txt"
+    head -c 200K /dev/urandom >"$work/mnt/$kind/random.bin"
+    echo "a small one, packed inside of the tree, packed inside of the tree, packed inside of the tree" >"$work/mnt/$kind/inline.txt"
+    sync
+  done
+  mount -o remount,compress=no "$work/mnt"
+  fill_many "$work/mnt/plain" packed
+  : >"$work/files.jsonl"
+  btrfs subvolume snapshot -r "$work/mnt/zlib" "$work/mnt/snapshot"
+  rm "$work/mnt/zlib/random.bin"
+  echo changed >"$work/mnt/zlib/inline.txt"
+  btrfs subvolume set-default "$(btrfs subvolume list "$work/mnt" | awk '$NF == "plain" { print $2 }')" "$work/mnt"
+  sync
+  list_files "$work/mnt" packed | jq -c 'select(.name | test("/viele/") | not)' >>"$work/files.jsonl"
+  jq -n --arg sha256 "$(cd "$work/mnt/plain/viele" && sha256sum -- * | cut -d ' ' -f 1 | sha256sum | cut -d ' ' -f 1)" '{volume: "packed", name: "plain/viele/", size: 400, sha256: $sha256}' >>"$work/files.jsonl"
+  umount "$work/mnt"
+  hold_udev
+  member 0 ""
+  save '[]'
+}
+
+# The older kinds and large folders: ext3 (lists of blocks), ext4 and XFS, the old version of XFS when the kernel still has it, each in a partition of its own.
+build_many_files() {
+  make_images 1 900
+  printf 'label: gpt\nsize=80MiB, name=ext3\nsize=80MiB, name=ext4\nsize=320MiB, name=xfs\nsize=320MiB, name=xfs4\nsize=64MiB, name=ntfs\n' | sfdisk --quiet "${images[0]}"
+  attach
+  local disk=${disks[0]} name
+  mkfs.ext3 -q -F -b 1024 -L ext3 "${disk}p1"
+  mkfs.ext4 -q -F -L ext4 "${disk}p2"
+  mkfs.xfs -q -f -L xfs "${disk}p3"
+  mkfs.xfs -q -f -m crc=0 -L xfs4 "${disk}p4" || true
+  mkfs.ntfs --fast --force --label ntfs "${disk}p5"
+  for name in ext3:1 ext4:2 xfs:3 xfs4:4 ntfs:5; do
+    mkdir -p "$work/mnt"
+    if mount -o noatime "${disk}p${name#*:}" "$work/mnt"; then
+      fill_many "$work/mnt" "${name%:*}"
+      umount "$work/mnt"
+    else
+      echo "::warning::${name%:*} cannot be mounted here"
+    fi
+  done
+  hold_udev
+  member 0 ""
+  save '[]'
+}
+
 # Windows on a striped pair with a third, larger disk.
 build_md_raid0_ntfs() {
   make_images 2 40
@@ -918,6 +1000,8 @@ build_section() {
     shr) build_shr ;;
     lvm-thin) build_lvm_thin ;;
     lvm-raid) build_lvm_raid ;;
+    btrfs-packed) build_btrfs_packed ;;
+    many-files) build_many_files ;;
     md-raid0-ntfs) build_md_raid0_ntfs ;;
     md-raid5-parts) build_md_raid5_parts ;;
     md-raid6-xfs) build_md_raid6_xfs ;;
