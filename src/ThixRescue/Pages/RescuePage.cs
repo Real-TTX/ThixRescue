@@ -140,7 +140,7 @@ public sealed class RescuePage : UserControl, IRescuePage
         var top = new StackPanel { Spacing = 12, Children = { _job, Look.Line(8, _source, _reopen, _search), _notes, _volumes, _unlock, _path } };
         Content = PageLayout.List(T("Retten", "Rescue"), T("Dateien ansehen und auf ein anderes Laufwerk kopieren. Auf die Platte selbst kommt höchstens ihre Partitionstabelle, und nur, wenn du es sagst.",
                 "Look at the files and copy them to another drive. Nothing goes to the disk itself but its partition table, and only when you say so."),
-            _toolbar, _message, body, new ActionBar { Children = { _save, _mount, _image, _enter, _deleted, _deep, _build } }, _count, top);
+            _toolbar, _message, body, new ActionBar { Children = { _save, _enter, _deleted, _deep, _mount, _image, _build } }, _count, top);
         DiskService.Changed += (_, _) => Ui.Post(RefreshSources);
         RescueService.Changed += (_, _) => Ui.Post(ShowJob);
         RescueService.ProgressChanged += (_, _) => Ui.Post(() => (_job.Content as CopyCard)?.Refresh());

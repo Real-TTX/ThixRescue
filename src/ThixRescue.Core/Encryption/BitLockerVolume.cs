@@ -42,6 +42,7 @@ internal sealed class BitLockerVolume : VolumeLock
 
     private readonly long _encryptedSize;
     private readonly bool _isComplete;
+    private readonly bool _isOnWrite;
     private readonly long _beginning;
     private readonly long _beginningSize;
     private readonly ushort _method;
@@ -53,9 +54,9 @@ internal sealed class BitLockerVolume : VolumeLock
 
     private readonly record struct Entry(ushort Kind, ushort Value, Fields Data);
 
-    private BitLockerVolume(IBlockSource source, int sector, Fields description)
+    private BitLockerVolume(IBlockSource source, int sector, Fields description, bool isOnWrite)
     {
-        (_source, _sector) = (source, sector);
+        (_source, _sector, _isOnWrite) = (source, sector, isOnWrite);
         _encryptedSize = (long)Math.Min(description.UInt64(16), 1UL << 60);
         _isComplete = description.UInt16(12) == Encrypted && description.UInt16(14) == Encrypted;
         _descriptions = [.. Enumerable.Range(0, 3).Select(index => (long)Math.Min(description.UInt64(32 + index * 8), 1UL << 60))];
@@ -131,6 +132,8 @@ internal sealed class BitLockerVolume : VolumeLock
             return null;
         }
 
+        // "encrypt on write": only what was written since is encrypted, and a map says where that is
+        var isOnWrite = boot.Slice(160, 16).SequenceEqual((ReadOnlySpan<byte>)[0x3B, 0x4D, 0xA8, 0x92, 0x80, 0xDD, 0x0E, 0x4D, 0x9E, 0x4E, 0xB1, 0xE3, 0x28, 0x4E, 0xAE, 0xD8]);
         for (var copy = 0; copy < 3; copy++)
         {
             var offset = boot.UInt64(offsets + copy * 8);
@@ -142,7 +145,7 @@ internal sealed class BitLockerVolume : VolumeLock
             try
             {
                 var description = new Fields(source.ReadExactly((long)offset, DescriptionSize));
-                if (description.StartsWith("-FVE-FS-"u8) && description.UInt16(10) == 2 && description.UInt32(HeadSize + 4) == 1 && new BitLockerVolume(source, sector, description) is { _dataKey: not null, _protectors.Count: > 0 } volume)
+                if (description.StartsWith("-FVE-FS-"u8) && description.UInt16(10) == 2 && description.UInt32(HeadSize + 4) == 1 && new BitLockerVolume(source, sector, description, isOnWrite) is { _dataKey: not null, _protectors.Count: > 0 } volume)
                 {
                     return volume;
                 }
@@ -276,7 +279,7 @@ internal sealed class BitLockerVolume : VolumeLock
         {
             if (Unseal(key, part.Data) is { Length: >= 44 } master && Unseal(master[12..44], _dataKey!.Value) is { Length: >= 28 } data)
             {
-                return new DecryptedSource(_source, CipherOf(data[12..]), Parts());
+                return _isOnWrite ? throw new UnknownEncryptionException("Encrypt on Write") : new DecryptedSource(_source, CipherOf(data[12..]), Parts());
             }
         }
 
