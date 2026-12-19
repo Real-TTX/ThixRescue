@@ -15,14 +15,16 @@ merkt sich jede und sortiert sie in ihre Verbünde.
 - **Sichern:** eine Platte als Image, erst die guten Bereiche, dann die defekten, mit Karte der Sektoren; jederzeit anhalten und fortsetzen
 - **Verbund öffnen:** RAID 0, 1, 10, 5, 6, 50 und 60, auch mit fehlenden Platten, dazu LVM und Synology SHR; dabei wird nur gelesen
 - **Aufbau suchen:** ohne Metadaten findet ThixRescue Reihenfolge, Stripe-Größe und Rotation selbst
-- **Dateien retten:** Ordner ansehen, Bilder vorab prüfen und auf ein anderes Laufwerk speichern; NTFS, ext2–4, Btrfs, XFS, FAT, exFAT, HFS+
+- **Dateien retten:** Ordner ansehen, Bilder vorab prüfen und auf ein anderes Laufwerk speichern; NTFS, ext2–4, Btrfs, XFS, ZFS, APFS, FAT, exFAT, HFS+
 - **Verlorene Partitionen:** finden, ansehen und auf Wunsch wieder in die Partitionstabelle eintragen, mit Rückweg
-- **Gelöschte Dateien:** mit Namen und Ordner zurückholen, aus NTFS, FAT, exFAT, ext3 und ext4
+- **Gelöschte Dateien:** mit Namen und Ordner zurückholen, aus NTFS, FAT, exFAT, ext3, ext4 und APFS
+- **Tiefensuche:** findet Dateien nach einer Formatierung oder ganz ohne Dateisystem, mit alten Namen und Ordnern, wo sie noch da sind, sonst am Inhalt (über 60 Arten von Dateien)
+- **ZFS-Pools (TrueNAS):** Mirror und RAID-Z1 bis Z3, auch mit fehlenden Platten, samt Schnappschüssen und den Platten virtueller Maschinen
 - **Mit Images arbeiten wie mit Platten:** rohe Images, auch von ddrescue, und virtuelle Platten (VHDX, VHD, VMDK)
 
 ![Verbünde mit ihren Plätzen, einer veralteten und einer fehlenden Platte](docs/images/main-arrays-light.png)
 
-Als Nächstes folgt die Tiefensuche nach Dateien ohne Dateisystem; der Plan steht in [docs/CONCEPT.md](docs/CONCEPT.md).
+Der Plan mit allen Etappen steht in [docs/CONCEPT.md](docs/CONCEPT.md).
 
 ## Screenshots
 
@@ -45,6 +47,10 @@ Als Nächstes folgt die Tiefensuche nach Dateien ohne Dateisystem; der Plan steh
 | Gelöschte Dateien | Partitionen suchen |
 |---|---|
 | ![Wiedergefundene Partition mit gelöschten Dateien und ihrem Zustand](docs/images/main-rescue-deleted-light.png) | ![Die ganze Platte wird abgesucht](docs/images/main-rescue-search-dark.png) |
+
+| Tiefensuche | Wo und wie lange |
+|---|---|
+| ![Fotos, die am Inhalt erkannt wurden, mit Jahr und Kamera](docs/images/main-rescue-deep-light.png) | ![Ort, freier Platz und das Fortsetzen einer früheren Suche](docs/images/deep-search-light.png) |
 
 ## So geht's
 
@@ -113,6 +119,24 @@ Unter **Retten** das Laufwerk wählen und auf **Gelöschte suchen** klicken. Die
 
 Je weniger seit dem Löschen geschrieben wurde, desto besser. Auf SSDs ist Gelöschtes oft nach Sekunden endgültig weg, weil das Laufwerk den Platz selbst leert (TRIM).
 
+Auf APFS kennt das Dateisystem nur die letzten Minuten. Was früher gelöscht wurde, findet die Tiefensuche.
+
+### Nach einer Formatierung: die Tiefensuche
+
+Zeigt das Laufwerk nichts mehr, weil es formatiert wurde oder sein Dateisystem zerstört ist, hilft unter **Retten** die **Tiefensuche**. Sie liest jeden Sektor, bei 4 TB also einige Stunden,
+und schreibt nichts auf die Platte.
+
+1. **Wo suchen:** ein Laufwerk oder die ganze Platte. **Nur den freien Platz durchsuchen** geht schneller und lässt weg, was noch da ist.
+2. Das Ergebnis steht als eigenes Laufwerk neben den anderen, in zwei Ordnern:
+   - **Mit alten Namen:** Dateien, von denen noch Einträge des alten Dateisystems übrig sind (NTFS, FAT, exFAT und APFS). Fehlt der Name eines Ordners, steht dort „Ordner 45“.
+   - **Am Inhalt erkannt:** alles andere, nach Art sortiert. Fotos stehen nach Jahr und heißen nach Aufnahmezeit und Kamera, Musik und Dokumente nach ihrem Titel, wenn sie einen haben.
+3. **Anhalten** geht jederzeit. Die Funde bis dahin sind da, und die Suche lässt sich später fortsetzen, auch nach einem Neustart oder wenn die Platte zwischendurch weg war.
+
+| Zustand | Bedeutung |
+|---|---|
+| **Am Inhalt erkannt, Aufbau vollständig** | vom Anfang bis zum Ende schlüssig; lag die Datei in mehreren Stücken, kann sie trotzdem beschädigt sein |
+| **Am Inhalt erkannt, bricht ab** | der Rest lag woanders oder ist überschrieben |
+
 ### Wie sicher ist das Ergebnis?
 
 | Angabe | Bedeutung |
@@ -127,8 +151,8 @@ Je weniger seit dem Löschen geschrieben wurde, desto besser. Auf SSDs ist Gelö
 - **Die einzige Ausnahme ist die Partitionstabelle**, und nur nach deinem Ja. Das macht ein eigenes Programm, das nur diese eine Änderung ausführt und nur den Anfang und das Ende
   der Platte beschreiben kann. Vorher liegen die alten Sektoren in einer Datei. Bei Platten aus einem Verbund, der Systemplatte und Images ist es gesperrt.
 - Alles Auswerten läuft ohne Administratorrechte.
-- Gemerkt werden Metadaten und Prüfwerte von einigen Tausend Stichproben (etwa 140 KB je Platte). Dateien lassen sich daraus nicht zurückgewinnen. Alles
-  bleibt auf deinem Computer.
+- Gemerkt werden Metadaten und Prüfwerte von einigen Tausend Stichproben (etwa 140 KB je Platte). Dateien lassen sich daraus nicht zurückgewinnen. Von einer
+  Tiefensuche merkt sich ThixRescue, wo etwas liegt, dazu Titel und Aufnahmezeiten, aber keine Inhalte. Mit „Platte vergessen“ ist alles weg. Alles bleibt auf deinem Computer.
 - Die Plattenkarte speichert ThixRescue nicht auf eine Platte, die zu einem gefundenen Verbund gehört.
 
 ## Grenzen
@@ -143,10 +167,15 @@ Je weniger seit dem Löschen geschrieben wurde, desto besser. Auf SSDs ist Gelö
 - **Das laufende System** sichert ThixRescue nicht.
 - **Der Aufbau** lässt sich nur suchen, wenn ein Dateisystem seine Lage verrät: NTFS, ext4, Btrfs oder XFS. Bei exFAT, FAT und HFS+ klappt es mit höchstens fünf Platten,
   bei verschlüsselten Laufwerken gar nicht.
-- **Gelöschte Dateien:** Auf ext3 und ext4 hilft nur das Journal, also nur für die letzten Löschungen; auf ext2, Btrfs, XFS und HFS+ geht es noch nicht. FAT vergisst, wo die Teile einer
+- **Gelöschte Dateien:** Auf ext3 und ext4 hilft nur das Journal, also nur für die letzten Löschungen; auf ext2, Btrfs, XFS, ZFS und HFS+ geht es noch nicht. FAT vergisst, wo die Teile einer
   zerstückelten Datei lagen, und den ersten Buchstaben kurzer Namen.
 - **Partitionen eintragen** geht nach „Sicher anschließen“ erst, wenn die Platte in der Datenträgerverwaltung online ist. Es geht nicht bei logischen Laufwerken in einer erweiterten Partition und nicht, wenn der Anfang der Partition beschädigt ist. Die Dateien lassen sich trotzdem retten.
-- **Noch nicht lesbar:** ZFS, APFS, BitLocker und LUKS, Windows-Speicherplätze, dynamische Datenträger, Verbünde mitten im Umbau.
+- **Tiefensuche:** Reine Textdateien haben keinen erkennbaren Anfang, sie kommen nur mit ihrem alten Namen zurück. Alte Namen gibt es nicht bei ext, Btrfs, XFS, ZFS und HFS+. Was ein Dateisystem
+  gepackt ablegt (ZFS packt von Haus aus), erkennt die Suche nach Inhalt nicht.
+- **ZFS:** dRAID, verschlüsselte Datasets und Pools, aus denen eine Platte entfernt wurde, gehen noch nicht. Prüfsummen der Art Edon-R prüft ThixRescue nicht.
+- **APFS:** Mit FileVault verschlüsselte Laufwerke und das versiegelte Systemlaufwerk von macOS gehen noch nicht. Die beiden Platten eines Fusion Drive ordnet ThixRescue einander zu, öffnen kann es sie
+  nicht.
+- **Noch nicht lesbar:** BitLocker und LUKS, Windows-Speicherplätze, dynamische Datenträger, Verbünde mitten im Umbau.
 - **Verweise** (symbolische Links) und Zugriffsrechte werden nicht mit gespeichert.
 - **SMART** geben viele USB-Docks nicht weiter. macOS meldet nur „gut“ oder „schlecht“.
 - **„Sicher anschließen“ unter Windows** gilt für den ganzen Computer, bis du es ausschaltest. Platten, die inzwischen dran waren, bleiben offline, bis du sie in

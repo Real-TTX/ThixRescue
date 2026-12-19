@@ -1,6 +1,6 @@
 # ThixRescue – Konzept
 
-Stand 18.12.2026, vom Owner freigegeben („Ja, anfangen“). **Gebaut: Etappe 0 bis 4.** Auftrag des Owners: „Neues Projekt wie ThixFlash, nur eine Anwendung wie ReclaiMe Pro: RAID-Finder,
+Stand 18.12.2026, vom Owner freigegeben („Ja, anfangen“). **Gebaut: Etappe 0 bis 5.** Auftrag des Owners: „Neues Projekt wie ThixFlash, nur eine Anwendung wie ReclaiMe Pro: RAID-Finder,
 Rekonstruktion und Datenrettung, gelöschte Partitionen wiederherstellen, komplette Recovery-Struktur. Ich will damit rausfinden, welche Platte zu
 welchem RAID gehört.“
 
@@ -124,7 +124,7 @@ Seriennummer, damit man die echten Platten beschriften kann.
 - **Parameter finden:** Ohne Metadaten probiert die App Reihenfolge, Stripe-Größe, Rotation und Versatz und bewertet jede Möglichkeit daran, ob Dateisystem
   und Dateien über Stripe-Grenzen hinweg stimmen. Die besten stehen mit Vorschau zur Wahl. Alles lässt sich von Hand ändern.
 - **Partitionen:** Verlorene Partitionen findet ein Suchlauf über Backup-GPT, Bootsektoren und Superblöcke samt ihren Kopien.
-- **Dateisysteme:** NTFS, FAT, exFAT, ext2–4, XFS, Btrfs, HFS+ und ReFS liest DiscUtils (MIT-Lizenz, die Bibliothek aus ThixFlash, aktiv gepflegt). Auch
+- **Dateisysteme (Plan):** NTFS, FAT, exFAT, ext2–4, XFS, Btrfs, HFS+ und ReFS liest DiscUtils (MIT-Lizenz, die Bibliothek aus ThixFlash, aktiv gepflegt). Auch
   Windows-Speicherplätze kann es lesen. ReFS und Speicherplätze nennt das Projekt selbst experimentell.
 - **Eigenbau nötig:** md-RAID über RAID 1 hinaus (DiscUtils kann nur RAID 1), LVM mit Thin-Volumes, gelöschte Dateien, beschädigte Dateisysteme, ZFS und APFS.
 - **Dateien ohne Dateisystem:** Suche nach bekannten Dateianfängen (Fotos, Videos, Office, PDF, Archive, Datenbanken).
@@ -167,6 +167,24 @@ SHR, LVM mit Thin-Pool und ein ext4 nach einem Stromausfall.
 **Geprüft (19.12.2026):** zehn Laufwerke mit gelöschten Dateien, geschrieben von Linux und von Windows, jede Datei per Prüfsumme; rund 67.000 zufällige Beschädigungen ohne Absturz oder
 Hänger. Das Schreiben der Tabelle lief auf virtuellen Platten unter Windows und macOS: Beide Systeme zeigten die Partition danach selbst an, die Dateien stimmten, und der Rückweg stellte
 den alten Zustand her. Mit einer echten Platte wurde noch nichts davon probiert.
+
+**Was beim Bauen von Etappe 5 dazukam:**
+
+- Die Tiefensuche sucht in einem Durchgang zwei Dinge: Dateien an ihrem Inhalt und Reste alter Dateisysteme. Beides hilft sich gegenseitig. Dateien mit bekannter Länge verraten, wo das alte
+  Dateisystem begann und wie groß seine Cluster waren; die alten Einträge liefern Namen, Ordner und die Lage zerstückelter Dateien.
+- Schnelles Formatieren lässt fast alles liegen: bei NTFS alle Einträge der MFT bis auf die ersten, bei FAT und exFAT alle Ordner bis auf den obersten. Deshalb fehlen danach oft nur die Namen der obersten Ordner.
+- Durchsucht wird auf Wunsch nur der freie Platz, und zwar so, als läge er am Stück. Eine Datei, die um andere herum geschrieben wurde, ist dort wieder ganz.
+- Jede Art von Datei wird durch ihren eigenen Aufbau bis zum Ende verfolgt. Ein passender Anfang allein zählt nicht.
+- Der Stand einer Suche wird alle fünf Minuten gesichert, denn eine Platte mit 12 TB braucht knapp 17 Stunden.
+- APFS ändert nie etwas an Ort und Stelle. Alte Fassungen seiner Verwaltungsblöcke liegen noch lange auf der Platte und nennen gelöschte Dateien mit Namen, Ordner und Lage.
+- Ein ZFS-Pool besteht aus mehreren Verbünden, wenn er über mehrere Gruppen von Platten geht. Er öffnet sich als Ganzes, gleich welchen davon man wählt.
+- ZFS hat zu jedem Block eine Prüfsumme. Damit fällt auch eine Platte auf, die falsche Daten ohne Fehlermeldung liefert. SHA-512/256, BLAKE3 und Skein bringt .NET nicht mit, sie sind selbst geschrieben.
+- Ein RAID-Z, das nachträglich eine Platte dazubekam, legt alte und neue Blöcke verschieden breit ab. Auch das wird gelesen.
+- macOS kann keine Fusion Drives mehr anlegen. Dass die App ihre zwei Platten einander zuordnet, beruht nur auf Apples Beschreibung.
+
+**Geprüft (19.12.2026):** ZFS-Pools von Linux mit jeder Art zu packen und jeder erlaubten Zahl fehlender Platten, APFS von macOS mit allen gepackten Dateien, 61 Arten von Dateien aus den Programmen, die sie
+gewöhnlich schreiben, und sieben formatierte oder geleerte Laufwerke von Linux, Windows und macOS, jede Datei per Prüfsumme; dazu zufällige Beschädigungen ohne Absturz oder Hänger. Mit einer echten Platte wurde
+noch nichts davon probiert.
 
 ## 5. Oberfläche
 
@@ -223,7 +241,7 @@ liefert Daten von vielen Platten gleichzeitig.
 
 ## 7. Etappen
 
-Jede Etappe ist für sich benutzbar. Etappe 0 und 1 sind seit 18.12.2026 gebaut, Etappe 2, 3 und 4 seit 19.12.2026; an echten Platten müssen sie sich noch bewähren.
+Jede Etappe ist für sich benutzbar. Etappe 0 und 1 sind seit 18.12.2026 gebaut, Etappe 2 bis 5 seit 19.12.2026; an echten Platten müssen sie sich noch bewähren.
 
 | | Etappe | Fertig, wenn |
 | --- | --- | --- |
