@@ -18,9 +18,9 @@ set -euo pipefail
 shopt -s inherit_errexit
 
 readonly self=$(readlink -f "$0")
-readonly volumes=(shr lvm-thin lvm-raid md-raid0-ntfs md-raid5-parts md-raid6-xfs btrfs-packed many-files)
-readonly large=(large-ext4 large-xfs large-btrfs large-ntfs large-ntfs-raid0 ext4-crash)
-readonly layouts=(
+readonly set_volumes=(shr lvm-thin lvm-raid md-raid0-ntfs md-raid5-parts md-raid6-xfs btrfs-packed many-files)
+readonly set_large=(large-ext4 large-xfs large-btrfs large-ntfs large-ntfs-raid0 ext4-crash)
+readonly set_layouts=(
   layout-0-original layout-0-alternate layout-4
   layout-5-left-asymmetric layout-5-right-asymmetric layout-5-left-symmetric layout-5-right-symmetric layout-5-parity-first layout-5-parity-last
   layout-6-left-asymmetric layout-6-right-asymmetric layout-6-left-symmetric layout-6-right-symmetric layout-6-parity-first layout-6-parity-last
@@ -28,7 +28,7 @@ readonly layouts=(
   layout-6-left-asymmetric-6 layout-6-right-asymmetric-6 layout-6-left-symmetric-6 layout-6-right-symmetric-6 layout-6-parity-first-6
   layout-10-n2 layout-10-n3 layout-10-f2 layout-10-o2 layout-10-f3
 )
-readonly data=(md-raid1-090 md-raid1-10 md-raid1-12 md-raid5 md-raid6 md-raid10 ddf-raid5 imsm-raid5 lvm nas zfs-raidz1 btrfs-raid1)
+readonly set_data=(md-raid1-090 md-raid1-10 md-raid1-12 md-raid5 md-raid6 md-raid10 ddf-raid5 imsm-raid5 lvm nas zfs-raidz1 btrfs-raid1)
 readonly volume_group=fixture_vg
 readonly pool=fixture_pool
 
@@ -41,10 +41,10 @@ export LC_ALL=C TZ=UTC
 build_all() {
   local out=$1 set=$2 name made=() left_out=() sections=()
   case $set in
-    data) sections=("${data[@]}") ;;
-    volumes) sections=("${volumes[@]}") ;;
-    layouts) sections=("${layouts[@]}") ;;
-    large) sections=("${large[@]}") ;;
+    data) sections=("${set_data[@]}") ;;
+    volumes) sections=("${set_volumes[@]}") ;;
+    layouts) sections=("${set_layouts[@]}") ;;
+    large) sections=("${set_large[@]}") ;;
     *) sections=("$set") ;;
   esac
 
@@ -734,19 +734,19 @@ build_many_files() {
   make_images 1 900
   printf 'label: gpt\nsize=80MiB, name=ext3\nsize=80MiB, name=ext4\nsize=320MiB, name=xfs\nsize=320MiB, name=xfs4\nsize=64MiB, name=ntfs\n' | sfdisk --quiet "${images[0]}"
   attach
-  local disk=${disks[0]} name
+  local disk=${disks[0]} part
   mkfs.ext3 -q -F -b 1024 -L ext3 "${disk}p1"
   mkfs.ext4 -q -F -L ext4 "${disk}p2"
   mkfs.xfs -q -f -L xfs "${disk}p3"
   mkfs.xfs -q -f -m crc=0 -L xfs4 "${disk}p4" || true
   mkfs.ntfs --fast --force --label ntfs "${disk}p5"
-  for name in ext3:1 ext4:2 xfs:3 xfs4:4 ntfs:5; do
+  for part in ext3:1 ext4:2 xfs:3 xfs4:4 ntfs:5; do
     mkdir -p "$work/mnt"
-    if mount -o noatime "${disk}p${name#*:}" "$work/mnt"; then
-      fill_many "$work/mnt" "${name%:*}"
+    if mount -o noatime "${disk}p${part#*:}" "$work/mnt"; then
+      fill_many "$work/mnt" "${part%:*}"
       umount "$work/mnt"
     else
-      echo "::warning::${name%:*} cannot be mounted here"
+      echo "::warning::${part%:*} cannot be mounted here"
     fi
   done
   hold_udev
