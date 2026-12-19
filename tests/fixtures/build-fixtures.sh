@@ -1232,6 +1232,8 @@ readonly passphrase='Ein Passwort mit Ümlaut 7'
 luks_format() {
   local device=$1
   shift
+  # LUKS 2 keeps 16 MB for its keys, filled with random bytes
+  [[ " $* " != *" luks2 "* ]] || set -- "$@" --luks2-keyslots-size 1024k --offset 4096
   printf '%s' "$passphrase" | cryptsetup luksFormat --batch-mode --key-file - "$@" "$device"
 }
 
