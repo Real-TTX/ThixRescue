@@ -27,6 +27,12 @@ public sealed record DiskEntry(DiskDevice? Device, KnownDisk? Known, DiskImage? 
 
     public DiskBus Bus => Device?.Bus ?? Known!.Bus;
 
+    /// <summary>What SMART says: of an examined disk as it is remembered, else as it told when it was connected. Null: it has not answered yet.</summary>
+    public SmartReading? Smart => Known?.Smart ?? (Device is { IsFile: false } device ? SmartService.Of(device) : null);
+
+    /// <summary>How the disk does: by SMART, and by what reading it showed.</summary>
+    public DiskHealth Verdict => Known?.Verdict ?? Smart?.Health.Verdict ?? DiskHealth.Unknown;
+
     private static DiskDevice AsDevice(DiskImage image) =>
         new() { Id = image.Path, Model = image.Model, Serial = image.Serial, Size = image.Size, SectorSize = image.SectorSize, Bus = DiskBus.File };
 }
@@ -238,6 +244,21 @@ public static class DiskService
         }
     }
 
+    /// <summary>What an examined disk told of its health now. Silence (another dock) does not take away what it told before.</summary>
+    internal static void KeepHealth(DiskDevice device, SmartReading reading)
+    {
+        KnownDisk? disk;
+        lock (Gate)
+        {
+            disk = KnownOf(device, KnownList());
+        }
+
+        if (disk is not null && !reading.Health.IsSilent)
+        {
+            Change(disk.Id, before => before with { Health = reading.Health, HealthRead = reading.Read });
+        }
+    }
+
     private static void Change(Guid id, Func<KnownDisk, KnownDisk> change)
     {
         lock (Gate)
@@ -271,6 +292,7 @@ public static class DiskService
             var before = Recognize(device, image, examination, known);
             // read from an image, the disk stays what it is: its connection, its SMART values and its name come from the disk itself
             var isCopy = device.IsFile && (image is not null || before is { ImagePath.Length: 0 });
+            var smart = before is not null && (isCopy || health.IsSilent) ? before.Smart : new SmartReading(health, AppClock.UtcNow);
             disk = new KnownDisk
             {
                 Id = before?.Id ?? Guid.NewGuid(),
@@ -282,7 +304,8 @@ public static class DiskService
                 ImagePath = device.IsFile && !isCopy ? device.Id : "",
                 FirstSeen = before?.FirstSeen ?? AppClock.UtcNow,
                 Examined = AppClock.UtcNow,
-                Health = isCopy ? before?.Health ?? health : health,
+                Health = smart.Health,
+                HealthRead = smart.Read,
                 Table = examination.Table,
                 Contents = examination.Contents,
                 Memberships = [.. examination.Memberships, .. (before?.Memberships ?? []).Where(membership => membership.IsLost && !IsReplaced(membership, examination))],

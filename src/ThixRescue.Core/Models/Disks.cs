@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace ThixRescue.Core.Models;
 
 /// <summary>How a disk is connected (Windows: STORAGE_BUS_TYPE, macOS: the BusProtocol of diskutil).</summary>
@@ -75,10 +77,31 @@ public enum DiskHealth
     Bad = 3,
 }
 
-/// <summary>The SMART values that matter for a rescue; null: the disk does not tell the value.</summary>
+/// <summary>What SMART says of a disk: the values that matter for a rescue (null: the disk does not tell the value), and everything else it tells in <see cref="Values"/>.</summary>
 public sealed record HealthReport
 {
+    /// <summary>From here on sectors that cannot be read are many: the disk is failing.</summary>
+    internal const int ManyWaiting = 50;
+
+    /// <summary>From here on sectors that were replaced are many.</summary>
+    internal const int ManyMoved = 500;
+
+    /// <summary>An SSD that has used up this much of its life.</summary>
+    internal const int WornPercent = 90;
+
+    /// <summary>The warnings of an NVMe disk that announce its end: spare used up, unreliable, read only, backup failed – not the temperature.</summary>
+    internal const int FailureWarnings = 0b0001_1101;
+
     public DiskHealth Verdict { get; init; }
+
+    public SmartSource Source { get; init; }
+
+    /// <summary>Everything the disk tells, in its own order; the properties below are picked from it.</summary>
+    public IReadOnlyList<SmartValue> Values { get; init; } = [];
+
+    /// <summary>The disk told nothing at all.</summary>
+    [JsonIgnore]
+    public bool IsSilent => Source == SmartSource.None && Verdict == DiskHealth.Unknown && Values.Count == 0;
 
     public long? PowerOnHours { get; init; }
 
@@ -103,10 +126,10 @@ public sealed record HealthReport
     {
         var waiting = (PendingSectors ?? 0) + (UncorrectableSectors ?? 0);
         var moved = ReallocatedSectors ?? 0;
-        var isSilent = PendingSectors is null && UncorrectableSectors is null && ReallocatedSectors is null && WearPercent is null && PowerOnHours is null;
-        var verdict = PredictsFailure || waiting >= 50 || moved >= 500 ? DiskHealth.Bad
-            : waiting > 0 || moved > 0 || WearPercent >= 90 ? DiskHealth.Watch
-            : isSilent ? DiskHealth.Unknown : DiskHealth.Good;
+        var isUnknown = PendingSectors is null && UncorrectableSectors is null && ReallocatedSectors is null && WearPercent is null && PowerOnHours is null;
+        var verdict = PredictsFailure || waiting >= ManyWaiting || moved >= ManyMoved ? DiskHealth.Bad
+            : waiting > 0 || moved > 0 || WearPercent >= WornPercent ? DiskHealth.Watch
+            : isUnknown ? DiskHealth.Unknown : DiskHealth.Good;
         return this with { Verdict = verdict };
     }
 }

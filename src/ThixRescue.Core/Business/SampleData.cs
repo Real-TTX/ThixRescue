@@ -34,14 +34,7 @@ internal static class SampleData
             Bus = bus,
             FirstSeen = now - ago,
             Examined = now - ago,
-            Health = new HealthReport
-            {
-                PowerOnHours = 21_400 + disks.Count * 13,
-                Temperature = 34 + disks.Count % 5,
-                ReallocatedSectors = health == DiskHealth.Good ? 0 : 16,
-                PendingSectors = health == DiskHealth.Bad ? 148 : 0,
-                UncorrectableSectors = 0,
-            }.Judge(),
+            Health = HealthOf(model.Contains("SSD", StringComparison.Ordinal), health, 21_400 + disks.Count * 13, 34 + disks.Count % 5),
         };
 
         var justNow = TimeSpan.FromMinutes(3);
@@ -135,6 +128,31 @@ internal static class SampleData
             Id = OperatingSystem.IsMacOS() ? $"/dev/disk{index + 4}" : $@"\\.\PhysicalDrive{index + 1}", Number = index + 1, Model = disk.Model, Serial = disk.Serial, Size = disk.Size, Bus = disk.Bus,
         })];
         DiskService.Reset();
+    }
+
+    /// <summary>The attribute table of an invented hard disk or SATA SSD.</summary>
+    private static HealthReport HealthOf(bool isSolidState, DiskHealth health, int hours, int temperature)
+    {
+        var (moved, waiting) = (health == DiskHealth.Good ? 0 : 16, health == DiskHealth.Bad ? 148 : 0);
+        var age = Math.Max(1, 100 - hours / 730);
+        IReadOnlyList<SmartValue> values = isSolidState
+            ?
+            [
+                new(SmartId.Reallocated, moved, 100, 100), new(SmartId.PowerOnHours, hours, 95, 95), new(12, 214, 99, 99), new(177, 37, 98, 98), new(179, moved, 100, 100), new(181, 0, 100, 100), new(182, 0, 100, 100),
+                new(183, 0, 100, 100), new(SmartId.ReportedErrors, 0, 100, 100), new(SmartId.AirflowTemperature, temperature, 100 - temperature, 52), new(195, 0, 200, 200), new(SmartId.CableErrors, 0, 100, 100),
+                new(235, 41, 99, 99), new(241, 51_904_118_337, 99, 99),
+            ]
+            :
+            [
+                new(1, moved / 8, 200, 200), new(3, 4_425, 178, 173), new(4, 296, 100, 100), new(SmartId.Reallocated, moved, moved > 0 ? 184 : 200, moved > 0 ? 184 : 200), new(7, 0, 200, 200),
+                new(SmartId.PowerOnHours, hours, age, age), new(10, 0, 100, 253), new(12, 188, 100, 100), new(192, 61, 200, 200), new(193, 2_140, 200, 200), new(SmartId.Temperature, temperature, 150 - temperature, 102),
+                new(196, moved > 0 ? 5 : 0, 200, 200), new(SmartId.Pending, waiting, waiting > 0 ? 198 : 200, waiting > 0 ? 198 : 200), new(SmartId.Uncorrectable, 0, 100, 253), new(SmartId.CableErrors, 0, 200, 200), new(200, 0, 100, 253),
+            ];
+        return new HealthReport
+        {
+            Source = SmartSource.Ata, Values = values, PowerOnHours = hours, Temperature = temperature, ReallocatedSectors = moved, PendingSectors = isSolidState ? null : waiting,
+            UncorrectableSectors = isSolidState ? null : 0,
+        }.Judge();
     }
 
     /// <summary>The image of the failing disk at 62 percent, with a few defects.</summary>

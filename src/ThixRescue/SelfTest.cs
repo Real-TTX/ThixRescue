@@ -280,8 +280,8 @@ internal static class SelfTest
             {
                 var disks = SystemDisks.List();
                 Ensure(disks.Count > 0 && disks.Any(disk => disk.IsSystem), "no system disk found");
-                var told = disks.Count(disk => SystemDisks.ReadHealth(disk.Id).Verdict != DiskHealth.Unknown);
-                return Task.FromResult($"{disks.Count} disks, {disks.Count(disk => disk.Serial.Length > 0)} with a serial number, {told} with SMART values");
+                var told = disks.Select(disk => SystemDisks.ReadHealth(disk.Id)).Where(health => !health.IsSilent).ToList();
+                return Task.FromResult($"{disks.Count} disks, {disks.Count(disk => disk.Serial.Length > 0)} with a serial number, {told.Count} with SMART ({string.Join(", ", told.Select(health => $"{health.Values.Count} values"))})");
             });
         }
 
@@ -315,7 +315,9 @@ internal static class SelfTest
             window.ShowImages(SampleData.Connected[0].Id);
             await Settle();
             window.ShowDisk(DiskService.Known[0].Id);
+            ((Pages.DiskPage)window.CurrentPage!).ShowSmart();
             await Settle();
+            Ensure(((Pages.DiskPage)window.CurrentPage!).Smart.Table.Items.Count > 10, "SMART values not listed");
             window.ShowSettings();
             await Settle();
             window.ShowAbout();

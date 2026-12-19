@@ -6,6 +6,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Styling;
 using Avalonia.VisualTree;
 using MatDesktop;
 
@@ -97,6 +98,12 @@ public sealed class DataTable : Grid
     /// <summary>What identifies a row over a refresh (an id); without it the objects themselves.</summary>
     public Func<object, object>? KeyOf { get; set; }
 
+    /// <summary>The rows stand closer together: for lists in which many have to be seen at once.</summary>
+    public bool IsDense
+    {
+        init => _list.ItemContainerTheme = value ? DenseRow() : Ui.Theme("MatCardRow");
+    }
+
     /// <summary>The text while there are no rows ("Noch keine Profile").</summary>
     public string EmptyText
     {
@@ -142,6 +149,12 @@ public sealed class DataTable : Grid
         ShowPage(keys);
         SelectionChanged?.Invoke(this, EventArgs.Empty);
     }
+
+    private static ControlTheme DenseRow() => new(typeof(ListBoxItem))
+    {
+        BasedOn = Ui.Theme("MatCardRow"),
+        Setters = { new Setter(ListBoxItem.PaddingProperty, new Thickness(14, 6)), new Setter(MarginProperty, new Thickness(0, 0, 0, 4)) },
+    };
 
     private object KeyFor(object item) => KeyOf?.Invoke(item) ?? item;
 

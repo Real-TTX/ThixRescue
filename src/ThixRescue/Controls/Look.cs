@@ -41,16 +41,19 @@ internal static class Look
         return line;
     }
 
+    /// <summary>The icon and the colour of a state.</summary>
+    public static (string Icon, string Colour) StateOf(DiskHealth severity) => severity switch
+    {
+        DiskHealth.Good => ("check-circle", "Mat.SuccessText"),
+        DiskHealth.Watch => ("alert", "Mat.WarningText"),
+        DiskHealth.Bad => ("x-circle", "Mat.DangerText"),
+        _ => ("help-circle", "Mat.TextMuted"),
+    };
+
     /// <summary>A state: never the colour alone, always the icon and the word.</summary>
     public static Control State(DiskHealth severity, string text)
     {
-        var (icon, colour) = severity switch
-        {
-            DiskHealth.Good => ("check-circle", "Mat.SuccessText"),
-            DiskHealth.Watch => ("alert", "Mat.WarningText"),
-            DiskHealth.Bad => ("x-circle", "Mat.DangerText"),
-            _ => ("help-circle", "Mat.TextMuted"),
-        };
+        var (icon, colour) = StateOf(severity);
         var words = new TextBlock { Text = text, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center }.Use(TextBlock.ForegroundProperty, colour);
         ToolTip.SetTip(words, text);
         Grid.SetColumn(words, 1);

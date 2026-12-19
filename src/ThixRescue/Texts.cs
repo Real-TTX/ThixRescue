@@ -356,7 +356,7 @@ internal static class Texts
             lines.Add(T("Von dieser Platte gibt es noch kein Image. Am sichersten ist es, sie vorher zu sichern.", "There is no image of this disk yet. It is safest to back it up first."));
         }
 
-        if (plan.Disk.Known?.Verdict is DiskHealth.Bad or DiskHealth.Watch)
+        if (plan.Disk.Verdict is DiskHealth.Bad or DiskHealth.Watch)
         {
             lines.Add(T("Die Platte hat Fehler. Speichere lieber zuerst die Dateien.", "The disk has errors. Better save the files first."));
         }

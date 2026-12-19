@@ -10,7 +10,7 @@ merkt sich jede und sortiert sie in ihre Verbünde.
 - **Ohne Metadaten:** RAID 1, 5 und 6 und Unraid erkennt ThixRescue daran, dass die Inhalte der Platten rechnerisch zusammenpassen
 - **RAID 0:** über Spuren desselben Dateisystems oder derselben Partitionstabelle; passen nur die Größen, steht dort „Vermutung“
 - **Veraltete, ausgefallene und fehlende Platten** zeigt ThixRescue am Verbund
-- **Seriennummer und SMART-Zustand** jeder Platte
+- **Seriennummer und alle SMART-Werte** jeder Platte, mit einem Urteil, schon bevor sie untersucht wird
 - **Plattenkarte:** Etiketten als PDF mit Verbund, Platz und Seriennummer
 - **Sichern:** eine Platte als Image, erst die guten Bereiche, dann die defekten, mit Karte der Sektoren; jederzeit anhalten und fortsetzen
 - **Verbund öffnen:** RAID 0, 1, 10, 5, 6, 50 und 60, auch mit fehlenden Platten, dazu LVM und Synology SHR; dabei wird nur gelesen
@@ -40,6 +40,10 @@ Der Plan mit allen Etappen steht in [docs/CONCEPT.md](docs/CONCEPT.md).
 |---|---|
 | ![Partitionen und RAID-Metadaten](docs/images/main-disk-metadata-light.png) | ![Etiketten zum Aufkleben](docs/images/main-labels-light.png) |
 
+| SMART-Werte | Zustand im Überblick |
+|---|---|
+| ![Alle SMART-Werte einer Platte, Auffälliges zuerst](docs/images/main-disk-smart-light.png) | ![Was die Platte ist, wohin sie gehört und wie es ihr geht](docs/images/main-disk-dark.png) |
+
 | Sichern | Neues Image |
 |---|---|
 | ![Laufendes Image mit Karte der Sektoren](docs/images/main-images-dark.png) | ![Platte, Datei, defekte Stellen](docs/images/main-image-form-light.png) |
@@ -68,6 +72,15 @@ Der Plan mit allen Etappen steht in [docs/CONCEPT.md](docs/CONCEPT.md).
 3. **„Untersuchen“.** Ohne Auswahl nimmt ThixRescue alle neuen Platten. Windows fragt einmal nach Administratorrechten, macOS nach dem Passwort.
 4. Unter **Verbünde** steht, was zusammengehört und warum. Stimmt etwas nicht, ordnest du eine Platte in ihren Details von Hand zu.
 5. **Plattenkarte** drucken und die Platten beschriften.
+
+### Wie es einer Platte geht
+
+Sobald eine Platte angeschlossen ist, fragt ThixRescue ihre SMART-Werte ab. In der Liste steht das Urteil: „Gut“, „Auffällig“ oder „Schlecht“. So siehst du vor dem Untersuchen, welche Platte du zuerst
+sichern solltest. Unter **Details › SMART** stehen alle Werte, Auffälliges zuerst und mit einer Erklärung.
+
+- **SMART neu lesen** fragt noch einmal nach. Von selbst fragt ThixRescue danach nicht mehr, um eine sterbende Platte zu schonen.
+- Die Werte untersuchter Platten bleiben gemerkt, auch wenn die Platte nicht mehr angeschlossen ist. Darüber steht, von wann sie sind.
+- Bleiben die Werte leer, steht dort der Grund, meist ein USB-Dock oder ein Controller.
 
 ### Eine kranke Platte sichern
 
@@ -226,7 +239,8 @@ und schreibt nichts auf die Platte.
 - **Einhängen** geht unter Windows 10 und Windows 11 vor Version 24H2 nicht. Zugriffsrechte, Verweise und gelöschte Dateien zeigt das Laufwerk nicht; gelöschte speicherst du in ThixRescue.
 - **Noch nicht lesbar:** Windows-Speicherplätze, dynamische Datenträger, Verbünde mitten im Umbau.
 - **Verweise** (symbolische Links) und Zugriffsrechte werden nicht mit gespeichert.
-- **SMART** geben viele USB-Docks nicht weiter. macOS meldet nur „gut“ oder „schlecht“.
+- **SMART** bekommt ThixRescue unter Windows von SATA-Platten am Mainboard und von NVMe-SSDs, über USB-Docks, SAS- und RAID-Controller meistens nicht. Die Platten dahinter direkt zu fragen, erlaubt
+  Windows nur mit Schreibrecht, und das hat ThixRescue beim Lesen bewusst nicht. Deshalb fehlen auch die Grenzwerte der Hersteller. macOS meldet nur „gut“ oder „schlecht“.
 - **„Sicher anschließen“ unter Windows** gilt für den ganzen Computer, bis du es ausschaltest. Platten, die inzwischen dran waren, bleiben offline, bis du sie in
   der Datenträgerverwaltung online schaltest.
 

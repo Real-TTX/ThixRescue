@@ -8,56 +8,93 @@ using ThixRescue.Core.Models;
 
 namespace ThixRescue.Pages;
 
-/// <summary>One disk: what it is and how it does, the partitions and metadata on it, and the array it belongs to – also chosen by hand.</summary>
+/// <summary>
+/// One disk: what it is and how it does, its SMART values, the partitions and metadata on it, and the array it belongs to – also chosen by hand. A disk that is not examined yet only has the first two.
+/// </summary>
 public sealed class DiskPage : UserControl, IRescuePage
 {
-    private readonly Guid _id;
+    private readonly DiskDevice? _device;
     private readonly TextBlock _title = new();
     private readonly TextBlock _subtitle = new();
     private readonly InfoBar _message = new();
     private readonly MatFacts _overview = new() { Margin = new Thickness(0, 12, 0, 0) };
+    private readonly SmartPanel _smart = new();
     private readonly StackPanel _metadata = new() { Spacing = 14, Margin = new Thickness(0, 12, 0, 0) };
     private readonly ComboBox _array = new() { MinWidth = 300 };
     private readonly NumericUpDown _place = new() { Minimum = 1, Maximum = 128, Increment = 1, FormatString = "0", MinWidth = 160 };
     private readonly MatFormField _placeField;
     private readonly Button _save = PageLayout.Primary("save", T("Speichern", "Save"));
     private readonly Button _open = PageLayout.Button("folder-open", T("Öffnen", "Open"));
+    private readonly Button _labels = PageLayout.Button("print", T("Plattenkarte", "Disk labels"));
+    private readonly Button _readAgain = PageLayout.Button("refresh", T("SMART neu lesen", "Read SMART again"));
     private readonly Button _undo = PageLayout.Button("undo", T("Alte Tabelle zurücksetzen", "Put the old table back"));
     private readonly TabControl _tabs;
+    private readonly TabItem _smartTab;
     private readonly TabItem _metadataTab;
     private readonly TabItem _assignTab;
     private List<string?> _choices = [];
 
+    /// <summary>The examined disk; empty until it is.</summary>
+    private Guid _id;
+
     public DiskPage(Guid id)
+        : this(id, null)
     {
-        _id = id;
+    }
+
+    /// <summary>A connected disk, whether it is examined or not.</summary>
+    public DiskPage(DiskDevice device)
+        : this(Guid.Empty, device)
+    {
+    }
+
+    private DiskPage(Guid id, DiskDevice? device)
+    {
+        (_id, _device) = (id, device);
         this.Use(BackgroundProperty, "Mat.Surface");
         AutomationProperties.SetName(_array, T("Gehört zu", "Belongs to"));
         AutomationProperties.SetName(_place, T("Platz", "Slot"));
         _placeField = FormFields.Field(T("Platz", "Slot"), _place, "Place", T("Leer lassen, wenn er nicht bekannt ist.", "Leave empty when it is not known."));
         _array.SelectionChanged += (_, _) => _placeField.IsVisible = Chosen is not (null or KnownDisk.NoArray);
         _save.Click += (_, _) => Save();
-        var labels = PageLayout.Button("print", T("Plattenkarte", "Disk labels"));
-        labels.Click += (_, _) => (Ui.WindowOf(this) as MainWindow)?.ShowLabels();
+        _labels.Click += (_, _) => (Ui.WindowOf(this) as MainWindow)?.ShowLabels();
         var save = PageLayout.Button("archive", T("Sichern", "Back up"));
-        save.Click += (_, _) => (Ui.WindowOf(this) as MainWindow)?.ShowImages(DiskService.Find(_id)?.Device is { IsFile: false } device ? device.Id : "");
+        save.Click += (_, _) => (Ui.WindowOf(this) as MainWindow)?.ShowImages(Entry()?.Device is { IsFile: false } connected ? connected.Id : "");
         _open.Click += (_, _) => (Ui.WindowOf(this) as MainWindow)?.ShowRescue(_id.ToString("D"));
         _undo.Click += async (_, _) => await UndoAsync();
+        _readAgain.Click += async (_, _) => await ReadSmartAsync();
         var back = PageLayout.Back();
         back.Click += (_, _) => (Ui.WindowOf(this) as MainWindow)?.ShowDisks();
         _assignTab = PageLayout.Tab(T("Zuordnung", "Assignment"), FormFields.Column(
             FormFields.Field(T("Gehört zu", "Belongs to"), _array, "Array", T("Was du hier wählst, geht vor allem, was ThixRescue findet.", "Your choice here overrides everything ThixRescue finds.")), _placeField));
         _metadataTab = PageLayout.Tab(T("Partitionen und Metadaten", "Partitions and metadata"), _metadata);
+        _smartTab = PageLayout.Tab("SMART", _smart, scroll: false);
         _tabs = new TabControl
         {
-            Items = { PageLayout.Tab(T("Übersicht", "Overview"), _overview), _metadataTab, _assignTab },
+            Items = { PageLayout.Tab(T("Übersicht", "Overview"), _overview), _smartTab, _metadataTab, _assignTab },
         };
         _tabs.SelectionChanged += (_, _) => ShowActions();
-        Content = PageLayout.Form(PageLayout.Header(_title, _subtitle), _message, _tabs, new ActionBar { Children = { _save, _open, save, labels, _undo, back } });
+        Content = PageLayout.Form(PageLayout.Header(_title, _subtitle), _message, _tabs, new ActionBar { Children = { _save, _open, save, _labels, _readAgain, _undo, back } });
+
+        // a page of its own for every disk that is looked at: it listens only while it is on the screen
+        AttachedToVisualTree += (_, _) =>
+        {
+            SmartService.Changed += OnChanged;
+            DiskService.Changed += OnChanged;
+        };
+        DetachedFromVisualTree += (_, _) =>
+        {
+            SmartService.Changed -= OnChanged;
+            DiskService.Changed -= OnChanged;
+        };
         Refresh();
     }
 
     public MatFacts Overview => _overview;
+
+    public SmartPanel Smart => _smart;
+
+    public Button ReadAgainButton => _readAgain;
 
     public ComboBox ArrayChoice => _array;
 
@@ -73,29 +110,79 @@ public sealed class DiskPage : UserControl, IRescuePage
 
     private string? Chosen => _array.SelectedIndex >= 0 && _array.SelectedIndex < _choices.Count ? _choices[_array.SelectedIndex] : null;
 
-    public void ShowMetadata() => _tabs.SelectedIndex = 1;
+    public void ShowSmart() => _tabs.SelectedItem = _smartTab;
+
+    public void ShowMetadata() => _tabs.SelectedItem = _metadataTab;
 
     public void ShowAssignment() => _tabs.SelectedItem = _assignTab;
 
     public void Refresh()
     {
-        if (DiskService.Find(_id) is not { Known: { } disk } entry)
+        if (Entry() is not { } entry)
         {
-            _message.Show(T("Diese Platte ist nicht mehr bekannt.", "This disk is no longer known."), InfoSeverity.Warning);
+            _message.Show(_device is null ? T("Diese Platte ist nicht mehr bekannt.", "This disk is no longer known.") : T("Diese Platte ist nicht mehr angeschlossen.", "This disk is no longer connected."), InfoSeverity.Warning);
             return;
         }
 
-        _title.Text = disk.Model.Length > 0 ? disk.Model : T("Platte ohne Namen", "Disk without a name");
-        _subtitle.Text = string.Join(" · ", new[] { disk.Serial, Texts.DiskSize(disk.Size), Texts.Link(entry) }.Where(part => part.Length > 0));
-        _overview.Facts = [.. OverviewOf(disk, entry.Image)];
-        ShowMetadata(disk);
-        ShowAssignment(disk);
+        _title.Text = entry.Model.Length > 0 ? entry.Model : T("Platte ohne Namen", "Disk without a name");
+        _subtitle.Text = string.Join(" · ", new[] { entry.Serial, Texts.DiskSize(entry.Size), Texts.Link(entry) }.Where(part => part.Length > 0));
+        _metadataTab.IsVisible = _assignTab.IsVisible = _open.IsVisible = _labels.IsVisible = entry.Known is not null;
+        if (entry.Known is { } disk)
+        {
+            ShowMetadata(disk);
+            ShowAssignment(disk);
+        }
+
+        ShowHealth();
+    }
+
+    private DiskEntry? Entry()
+    {
+        var entries = DiskService.Entries();
+        var entry = entries.FirstOrDefault(entry => entry.Known is { } known && known.Id == _id)
+                    ?? (_device is null ? null : entries.FirstOrDefault(entry => entry.Device is { } device && device.Id == _device.Id && device.Serial == _device.Serial && device.Size == _device.Size));
+        _id = entry?.Known?.Id ?? _id;
+        return entry;
+    }
+
+    private void OnChanged(object? sender, EventArgs e) => Ui.Post(ShowHealth);
+
+    /// <summary>What changes while the page is open; a choice the person has not saved yet stays.</summary>
+    private void ShowHealth()
+    {
+        if (Entry() is { } entry)
+        {
+            _overview.Facts = [.. OverviewOf(entry)];
+            _smart.Show(entry);
+        }
+
         ShowActions();
+    }
+
+    /// <summary>Asks the disk again and says so when it keeps silent (the values of before stay).</summary>
+    private async Task ReadSmartAsync()
+    {
+        if (Entry() is not { Device: { } device })
+        {
+            return;
+        }
+
+        _message.Hide();
+        var reading = SmartService.RefreshAsync(device);
+        ShowActions();
+        await reading;
+        ShowHealth();
+        if (SmartService.Of(device) is { Health.IsSilent: true } && Entry() is { Smart: { Health.IsSilent: false } before })
+        {
+            _message.Show(F("Die Platte hat jetzt nichts gemeldet. Hier stehen weiter die Werte von vorher (Stand: {0}).", "The disk did not report anything now. These are still the values from before (as of: {0}).", Ui.FormatDateTime(before.Read)), InfoSeverity.Info);
+        }
     }
 
     private void ShowActions()
     {
         _save.IsVisible = _tabs.SelectedItem == _assignTab;
+        _readAgain.IsVisible = _tabs.SelectedItem == _smartTab && Entry() is { Device.IsFile: false };
+        _readAgain.IsEnabled = _readAgain.IsVisible && Entry()?.Device is { } device && !SmartService.IsReading(device);
         _undo.IsVisible = _tabs.SelectedItem == _metadataTab && TableService.LastChange(_id) is not null;
     }
 
@@ -121,9 +208,14 @@ public sealed class DiskPage : UserControl, IRescuePage
         }
     }
 
-    private static IEnumerable<MatFact> OverviewOf(KnownDisk disk, DiskImage? image)
+    private static IEnumerable<MatFact> OverviewOf(DiskEntry entry)
     {
-        if (ArrayService.Of(disk.Id) is { } found)
+        var disk = entry.Known;
+        if (disk is null)
+        {
+            yield return new MatFact(T("Gehört zu", "Belongs to"), T("Noch nicht untersucht", "Not examined yet"));
+        }
+        else if (ArrayService.Of(disk.Id) is { } found)
         {
             var role = Texts.Role(found.Member);
             yield return new MatFact(T("Gehört zu", "Belongs to"), string.Join(", ", new[] { Texts.Place(found.Array, found.Member), Texts.Level(found.Array), found.Array.Name, role }.Where(part => part.Length > 0)));
@@ -134,15 +226,15 @@ public sealed class DiskPage : UserControl, IRescuePage
             yield return new MatFact(T("Gehört zu", "Belongs to"), T("Kein Verbund gefunden", "No array found"));
         }
 
-        yield return new MatFact(T("Seriennummer", "Serial number"), disk.Serial.Length > 0 ? disk.Serial : T("Meldet die Platte nicht", "Not reported by the disk"), IsMono: disk.Serial.Length > 0);
-        yield return new MatFact(T("Größe", "Size"), $"{Texts.DiskSize(disk.Size)} ({F("{0} Bytes", "{0} bytes", Ui.FormatCount(disk.Size))})");
-        if (image is not null)
+        yield return new MatFact(T("Seriennummer", "Serial number"), entry.Serial.Length > 0 ? entry.Serial : T("Meldet die Platte nicht", "Not reported by the disk"), IsMono: entry.Serial.Length > 0);
+        yield return new MatFact(T("Größe", "Size"), $"{Texts.DiskSize(entry.Size)} ({F("{0} Bytes", "{0} bytes", Ui.FormatCount(entry.Size))})");
+        if (entry.Image is { } image)
         {
             yield return new MatFact("Image", $"{Texts.ImageState(image).Text}: {image.Path}");
         }
 
-        yield return new MatFact(T("Zustand", "Health"), Texts.Health(disk.Verdict));
-        var health = disk.Health;
+        yield return new MatFact(T("Zustand", "Health"), Texts.Health(entry.Verdict));
+        var health = entry.Smart?.Health ?? new HealthReport();
         if (health.PowerOnHours is { } hours)
         {
             yield return new MatFact(T("Betriebsstunden", "Power-on hours"), Ui.FormatCount(hours));
@@ -171,6 +263,11 @@ public sealed class DiskPage : UserControl, IRescuePage
         if (health.WearPercent is { } wear)
         {
             yield return new MatFact(T("Verbrauchte Lebensdauer", "Life used"), $"{wear} %");
+        }
+
+        if (disk is null)
+        {
+            yield break;
         }
 
         if (disk.UnreadableSamples > 0)

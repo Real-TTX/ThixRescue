@@ -63,7 +63,9 @@ public sealed class TilePanel : Panel
                 y += heights[row - 1] + Spacing;
             }
 
-            tiles[index].Arrange(new Rect(column * (tileWidth + Spacing), y, tileWidth, heights[row]));
+            // whole pixels: the layout rounds sizes up, and the last tile would lose its edge
+            var (left, right) = (Math.Round(column * (tileWidth + Spacing)), Math.Round(column * (tileWidth + Spacing) + tileWidth));
+            tiles[index].Arrange(new Rect(left, y, right - left, heights[row]));
         }
 
         return finalSize;

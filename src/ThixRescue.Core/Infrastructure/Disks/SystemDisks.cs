@@ -3,7 +3,7 @@ using ThixRescue.Core.Models;
 
 namespace ThixRescue.Core.Infrastructure.Disks;
 
-/// <summary>The disks of this computer, whatever the system: list them (no rights needed), open one for reading and ask its SMART values (with rights).</summary>
+/// <summary>The disks of this computer, whatever the system: list them (no rights needed), ask their SMART values (neither needs rights), and open one for reading (with rights).</summary>
 internal static partial class SystemDisks
 {
     public static IReadOnlyList<DiskDevice> List()
@@ -56,6 +56,7 @@ internal static partial class SystemDisks
         return OperatingSystem.IsMacOS() ? MacDisks.OpenForTable(id) : throw new PlatformNotSupportedException();
     }
 
+    /// <summary>The SMART values of a disk; asking needs no rights and reads nothing of its contents.</summary>
     public static HealthReport ReadHealth(string id)
     {
         if (OperatingSystem.IsWindows())

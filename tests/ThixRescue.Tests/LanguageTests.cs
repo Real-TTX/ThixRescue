@@ -80,6 +80,14 @@ public sealed partial class LanguageTests : IDisposable
             LookAtTabs($"Disk {disk.Serial}");
         }
 
+        var fresh = _data.Connect("SN-1", new byte[1 << 20], bus: DiskBus.Usb);
+        DiskService.ListForTests = () => [fresh];
+        DiskService.Refresh();
+        window.ShowDisk(fresh);
+        LookAtTabs("Disk that is not examined");
+        DiskService.ListForTests = () => SampleData.Connected;
+        DiskService.Refresh();
+
         window.ShowArray(SampleFiles.OpenArray, showBuild: true);
         ((ArrayPage)window.CurrentPage!).Build.ShowSuggestions(SampleFiles.Suggestions());
         Look(window, "Build");
@@ -159,6 +167,27 @@ public sealed partial class LanguageTests : IDisposable
     /// <summary>The messages of the searches and of the partition table, which no page shows at rest.</summary>
     private static IEnumerable<string> SearchTexts()
     {
+        foreach (var id in Enumerable.Range(1, 255).Concat(Enumerable.Range(SmartId.NvmeWarning, 15)))
+        {
+            yield return $"{SmartTexts.Name(id)} {SmartTexts.Meaning(id)} {SmartTexts.Raw(new SmartValue(id, 0b1_1111))}";
+        }
+
+        foreach (var entry in new[] { DiskBus.Usb, DiskBus.Raid, DiskBus.Sas, DiskBus.Virtual, DiskBus.Sata }.Select(bus => new DiskEntry(new DiskDevice { Id = "x", Bus = bus }, new KnownDisk())).Append(new DiskEntry(null, new KnownDisk())).Append(new DiskEntry(null, new KnownDisk { Bus = DiskBus.File }))
+                     .Append(new DiskEntry(null, new KnownDisk { Health = new HealthReport { PowerOnHours = 1 }.Judge() })).Append(new DiskEntry(null, new KnownDisk { Health = new HealthReport { Source = SmartSource.System } })))
+        {
+            yield return $"{SmartTexts.WhyNone(entry)} {SmartTexts.Advice(entry)}";
+        }
+
+        foreach (var source in Enum.GetValues<SmartSource>())
+        {
+            yield return SmartTexts.Source(source);
+        }
+
+        foreach (var hours in new long[] { 100, 3000, 30_000 })
+        {
+            yield return $"{SmartTexts.Hours(hours)} {SmartTexts.Years(hours)}";
+        }
+
         var volume = SampleFiles.OpenedDisk().Volumes[0];
         foreach (var outcome in new[] { new PartitionSearchOutcome(0, 0, 0, false, false), new(0, 0, 4096, true, false), new(1, 0, 0, false, true), new(3, 2, 0, true, false) })
         {

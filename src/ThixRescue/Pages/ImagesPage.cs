@@ -268,7 +268,7 @@ public sealed class ImageForm : UserControl
         _message.Hide();
         FormErrors.ShowError(this, null, "");
         // the disks in a bad state first; the running system is not for this
-        _devices = [.. DiskService.Entries().Where(entry => entry.Device is { IsFile: false, IsSystem: false }).OrderByDescending(entry => entry.Known?.Verdict ?? DiskHealth.Unknown).Select(entry => entry.Device!)];
+        _devices = [.. DiskService.Entries().Where(entry => entry.Device is { IsFile: false, IsSystem: false }).OrderByDescending(entry => entry.Verdict).Select(entry => entry.Device!)];
         _disk.ItemsSource = _devices.Select(device => string.Join(" · ", new[] { device.Model, device.Serial, Texts.DiskSize(device.Size), Texts.Bus(device.Bus), device.MountPoints }.Where(part => part.Length > 0))).ToList();
         _isOwnPath = false;
         _disk.SelectedIndex = _devices.Count == 0 ? -1 : Math.Max(0, _devices.FindIndex(device => device.Id == deviceId));

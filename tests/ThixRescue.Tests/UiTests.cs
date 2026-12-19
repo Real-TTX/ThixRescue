@@ -95,6 +95,54 @@ public sealed class UiTests
     }
 
     [AvaloniaFact]
+    public void A_dying_disk_shows_before_it_is_examined_and_its_smart_values_are_read_again()
+    {
+        using var data = new TestData();
+        var values = SmartTests.Health(pending: 148);
+        data.ReadSmart = device => device.Serial == "SN-1" ? values : new HealthReport();
+        data.Connect("SN-1", Arrays.Content(4 << 20, 1), model: "WDC WD20EZRZ");
+        var dock = data.Connect("SN-2", Arrays.Content(4 << 20, 2), bus: DiskBus.Usb);
+        var window = Open();
+        Assert.DoesNotContain("Schlecht", TextsOf(window));
+        SmartService.Start();
+        WaitUntil(window, () => TextsOf(window).Contains("Schlecht"));
+        Assert.Equal(2, TextsOf(window).Count(text => text == "Noch nicht untersucht")); // nothing was examined for it
+        window.DisksPage.Table.Select([window.DisksPage.Table.Items.Single(row => ((DiskEntry)row).Serial == "SN-1")]);
+        Settle(window);
+        Press(window.DisksPage.DetailsButton);
+        Settle(window);
+
+        var page = Assert.IsType<DiskPage>(window.CurrentPage);
+        Assert.Equal((false, false), (page.OpenButton.IsVisible, page.ReadAgainButton.IsVisible));
+        page.ShowSmart();
+        Settle(window);
+        Assert.Equal(("Schlecht", "21.400 Std."), (page.Smart.HealthTile.Value, page.Smart.HoursTile.Value));
+        Assert.Equal([197, 9], page.Smart.Table.Items.Select(row => ((SmartValue)row).Id)); // what is conspicuous stands first
+        Assert.Contains(TextsOf(window), text => text.StartsWith("Diese Sektoren ließen sich zuletzt nicht lesen.", StringComparison.Ordinal));
+        Save(window, "smart");
+
+        values = SmartTests.Health(pending: 0);
+        Assert.True(page.ReadAgainButton is { IsVisible: true, IsEnabled: true });
+        Press(page.ReadAgainButton);
+        WaitUntil(window, () => page.Smart.HealthTile.Value == "Gut");
+
+        // examined meanwhile, the same page knows more; a disk that keeps silent now keeps its values
+        Wait(window, window.DisksPage.ExamineAsync());
+        page.Refresh();
+        values = new HealthReport();
+        Press(page.ReadAgainButton);
+        WaitUntil(window, () => page.Message.Text?.StartsWith("Die Platte hat jetzt nichts gemeldet.", StringComparison.Ordinal) == true);
+        Assert.Equal(("Gut", true), (page.Smart.HealthTile.Value, page.OpenButton.IsVisible));
+
+        window.ShowDisk(dock);
+        ((DiskPage)window.CurrentPage!).ShowSmart();
+        Settle(window);
+        Assert.Contains("Über ein USB-Dock bekommt ThixRescue keine SMART-Werte. Direkt an SATA angeschlossen, zeigt die Platte sie.", TextsOf(window));
+        Save(window, "smart-silent");
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void The_labels_show_every_disk_or_one_array_and_open_as_a_pdf()
     {
         using var data = new TestData();

@@ -186,6 +186,10 @@ den alten Zustand her. Mit einer echten Platte wurde noch nichts davon probiert.
 gewöhnlich schreiben, und sieben formatierte oder geleerte Laufwerke von Linux, Windows und macOS, jede Datei per Prüfsumme; dazu zufällige Beschädigungen ohne Absturz oder Hänger. Mit einer echten Platte wurde
 noch nichts davon probiert.
 
+**Nachtrag, alle SMART-Werte (19.12.2026):** Jede Platte wird beim Anschließen einmal gefragt, ohne Rechte und bevor irgendetwas sie liest. Das Urteil steht schon vor dem Untersuchen in der Liste, alle
+Werte stehen in den Details. Danach fragt die App nur noch auf Wunsch. Gelesen wird über zwei Abfragen, die kein Schreibrecht brauchen. Platten hinter USB-Docks und SAS-Controllern antworten darauf meist
+nicht; der direkte Weg (ATA- und SCSI-Pass-through) verlangt unter Windows einen Zugriff mit Schreibrecht und verträgt sich nicht mit dem Grundsatz aus Abschnitt 2, dass der Leseprozess nur lesen kann.
+
 **Was beim Bauen von Etappe 6 dazukam:**
 
 - BitLocker und LUKS sind selbst geschrieben. .NET bringt AES, SHA und PBKDF2 mit; AES-XTS, Argon2, BLAKE2b, der Diffusor von Windows 7 und das Auspacken der Schlüssel fehlen dort.

@@ -65,6 +65,8 @@ internal sealed class TestData : IDisposable
             SafeAttach = state;
             return true;
         };
+        SmartService.Reset();
+        SmartService.ReadForTests = device => ReadSmart?.Invoke(device) ?? (_contents.TryGetValue(device.Id, out var content) ? content.Health : new HealthReport());
         DiskService.Reset();
         DiskService.ListForTests = () => [.. Disks];
         DiskAccess.OpenForTests = device => device.IsFile ? new ImageFileDisk(device.Id) : _contents.TryGetValue(device.Id, out var content) ? new MemoryDisk(content.Data, content.Health, offset => BeforeRead?.Invoke(device.Id, offset)) : throw new IOException("not in the test");
@@ -78,6 +80,9 @@ internal sealed class TestData : IDisposable
 
     /// <summary>Called with the disk and the place before every read; may wait, or throw what the disk would.</summary>
     public Action<string, long>? BeforeRead { get; set; }
+
+    /// <summary>What a disk tells the SMART service (<see cref="SmartService.Start"/>); null: the values it was connected with.</summary>
+    public Func<DiskDevice, HealthReport?>? ReadSmart { get; set; }
 
     /// <summary>How the system treats new disks in this test.</summary>
     public SafeAttachService.State SafeAttach { get; set; } = new(1, true);
@@ -114,6 +119,8 @@ internal sealed class TestData : IDisposable
     public void Dispose()
     {
         BeforeRead = null;
+        SmartService.Reset();
+        SmartService.ReadForTests = null;
         ImagingService.StopAll(TimeSpan.FromSeconds(10));
         DiskService.Stop();
         DiskService.ListForTests = null;

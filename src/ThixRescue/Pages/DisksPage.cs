@@ -38,7 +38,7 @@ public sealed class DisksPage : UserControl, IRescuePage
         _table = new DataTable(
         [
             new TableColumn(T("Platte", "Disk"), new GridLength(1, GridUnitType.Star), row => Look.DiskName(((DiskEntry)row).Model, ((DiskEntry)row).Serial, ((DiskEntry)row).IsConnected)),
-            new TableColumn(T("Zustand", "Health"), new GridLength(108), row => ((DiskEntry)row).Known is { } known ? Look.State(known.Verdict, Texts.Health(known.Verdict)) : DataTable.Text("–", muted: true)),
+            new TableColumn(T("Zustand", "Health"), new GridLength(108), row => (DiskEntry)row is var entry && (entry.Known is not null || entry.Verdict != DiskHealth.Unknown) ? Look.State(entry.Verdict, Texts.Health(entry.Verdict)) : DataTable.Text("–", muted: true)),
             new TableColumn(T("Größe", "Size"), new GridLength(64), row => DataTable.Text(Texts.DiskSize(((DiskEntry)row).Size)), HorizontalAlignment.Right),
             new TableColumn(T("Anschluss", "Connection"), new GridLength(118), row => DataTable.Text(Texts.Link((DiskEntry)row), muted: true)),
             new TableColumn(T("Darauf", "Contents"), new GridLength(132), row => DataTable.Text(Texts.OnDisk((DiskEntry)row), muted: true)),
@@ -64,6 +64,7 @@ public sealed class DisksPage : UserControl, IRescuePage
                 "Connect disks, also one after the other: ThixRescue remembers each one and sorts them into their arrays. This only reads."),
             _toolbar, _message, _table, new ActionBar { Children = { _examine, _details, _save, _image, _forget } }, _count, _running);
         DiskService.Changed += (_, _) => Ui.Post(Show);
+        SmartService.Changed += (_, _) => Ui.Post(Show);
         SettingsService.Changed += (_, _) => Ui.Post(ShowSafeAttach);
         ExaminationService.Started += (_, _) => Ui.Post(UpdateActions);
         ExaminationService.ProgressChanged += (_, _) => Ui.Post(_running.Refresh);
@@ -79,6 +80,8 @@ public sealed class DisksPage : UserControl, IRescuePage
     public InfoBar Message => _message;
 
     public Button ExamineButton => _examine;
+
+    public Button DetailsButton => _details;
 
     public CheckBox SafeCheck => _safe;
 
@@ -236,9 +239,14 @@ public sealed class DisksPage : UserControl, IRescuePage
 
     private void OpenDetails()
     {
-        if (Selected() is [{ Known: { } known }])
+        switch (Selected())
         {
-            (Ui.WindowOf(this) as MainWindow)?.ShowDisk(known.Id);
+            case [{ Known: { } known }]:
+                (Ui.WindowOf(this) as MainWindow)?.ShowDisk(known.Id);
+                break;
+            case [{ Device: { IsFile: false } device }]:
+                (Ui.WindowOf(this) as MainWindow)?.ShowDisk(device);
+                break;
         }
     }
 
@@ -261,7 +269,7 @@ public sealed class DisksPage : UserControl, IRescuePage
         });
         shown = _toolbar.SortIndex switch
         {
-            1 => shown.OrderByDescending(entry => entry.Known?.Verdict ?? DiskHealth.Unknown),
+            1 => shown.OrderByDescending(entry => entry.Verdict),
             2 => shown.OrderByDescending(entry => entry.Size),
             3 => shown.OrderBy(entry => entry.Model, StringComparer.CurrentCultureIgnoreCase).ThenBy(entry => entry.Serial, StringComparer.Ordinal),
             _ => shown.OrderBy(entry => Of(entry) is null).ThenBy(entry => Of(entry)?.Array.Letter.Length).ThenBy(entry => Of(entry)?.Array.Letter, StringComparer.Ordinal)
@@ -280,7 +288,7 @@ public sealed class DisksPage : UserControl, IRescuePage
         var connected = DiskService.Entries().Any(entry => entry.Device is { IsSystem: false } || entry.Image is not null);
         _examine.IsEnabled = !ExaminationService.IsBusy && !AccessPolicy.IsReadingDisabled && (chosen.Count == 0 ? connected : chosen.Any(entry => entry.Source is not null));
         _save.IsEnabled = !AccessPolicy.IsReadingDisabled && (chosen.Count == 0 || chosen is [{ Device: { IsFile: false, IsSystem: false } }]);
-        _details.IsEnabled = chosen is [{ Known: not null }];
+        _details.IsEnabled = chosen is [{ Known: not null }] or [{ Device.IsFile: false }];
         _image.IsEnabled = !ExaminationService.IsBusy && !AccessPolicy.IsReadingDisabled;
         _forget.IsEnabled = !ExaminationService.IsBusy && chosen.Any(entry => entry.Known is not null || entry.Device is { IsFile: true });
     }

@@ -104,8 +104,8 @@ internal static partial class MacDisks
         var status = Diskutil("info", "-plist", id[5..]) is { } text ? Plist.ParseDictionary(text).Text("SMARTStatus") : "";
         return status switch
         {
-            "Verified" => new HealthReport { Verdict = DiskHealth.Good },
-            "Failing" or "About to Fail" => new HealthReport { Verdict = DiskHealth.Bad, PredictsFailure = true },
+            "Verified" => new HealthReport { Source = SmartSource.System, Verdict = DiskHealth.Good },
+            "Failing" or "About to Fail" => new HealthReport { Source = SmartSource.System, Verdict = DiskHealth.Bad, PredictsFailure = true },
             _ => new HealthReport(),
         };
     }

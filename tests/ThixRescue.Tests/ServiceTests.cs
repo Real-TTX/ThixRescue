@@ -202,42 +202,13 @@ public sealed class ServiceTests : IDisposable
     }
 
     [Fact]
-    public void Smart_values_become_a_verdict()
+    public void Serial_numbers_of_windows_are_read_as_they_are_printed()
     {
-        var table = new byte[512];
-        void Set(int index, byte id, uint raw)
-        {
-            table[2 + index * 12] = id;
-            BitConverter.TryWriteBytes(table.AsSpan(2 + index * 12 + 5), raw);
-        }
-
-        Set(0, 9, 21_400);
-        Set(1, 194, 0x0015_0022); // the maximum in the high part
-        Set(2, 5, 0);
-        Set(3, 197, 0);
         if (OperatingSystem.IsWindows())
         {
-            var good = WindowsHealth.ParseAta(false, table)!.Judge();
-            Assert.Equal((DiskHealth.Good, 21_400L, 34), (good.Verdict, good.PowerOnHours, good.Temperature));
-            Set(3, 197, 3);
-            Assert.Equal(DiskHealth.Watch, WindowsHealth.ParseAta(false, table)!.Judge().Verdict);
-            Set(3, 197, 148);
-            Assert.Equal(DiskHealth.Bad, WindowsHealth.ParseAta(false, table)!.Judge().Verdict);
-            Assert.Null(WindowsHealth.ParseAta(false, new byte[512]));
-
-            var log = new byte[512];
-            (log[1], log[2], log[5]) = (0x3B, 0x01, 12); // 315 K, 12 % used
-            log[128] = 200;
-            var nvme = WindowsHealth.ParseNvme(log).Judge();
-            Assert.Equal((DiskHealth.Good, 42, 12, 200L), (nvme.Verdict, nvme.Temperature, nvme.WearPercent, nvme.PowerOnHours));
-            log[0] = 0x04;
-            Assert.Equal(DiskHealth.Bad, WindowsHealth.ParseNvme(log).Judge().Verdict);
-
             Assert.Equal("WD-WCC7K1AB23CD", WindowsDisks.SerialOf("2020202057202d4443573743314b424133324443"));
             Assert.Equal("S6PTNZ0R415098", WindowsDisks.SerialOf(" S6PTNZ0R415098. "));
         }
-
-        Assert.Equal(DiskHealth.Unknown, new HealthReport().Judge().Verdict);
     }
 
     [Fact]

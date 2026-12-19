@@ -103,6 +103,12 @@ public sealed record KnownDisk
 
     public HealthReport Health { get; init; } = new();
 
+    /// <summary>When the disk told its <see cref="Health"/>; null in older records: when it was examined.</summary>
+    public DateTimeOffset? HealthRead { get; init; }
+
+    [JsonIgnore]
+    public SmartReading Smart => new(Health, HealthRead ?? Examined);
+
     public PartitionTable Table { get; init; } = new();
 
     public IReadOnlyList<ContentInfo> Contents { get; init; } = [];

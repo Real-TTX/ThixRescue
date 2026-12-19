@@ -173,6 +173,9 @@ public partial class MainWindow : MatWindow
 
     public void ShowDisk(Guid id) => Select(_navDisks, new DiskPage(id));
 
+    /// <summary>A disk that is connected; it need not be examined yet.</summary>
+    public void ShowDisk(DiskDevice device) => Select(_navDisks, new DiskPage(device));
+
     public void ShowArrays() => Select(_navArrays, _arrays.Value);
 
     /// <summary>The details of an array, on the tab with its build when asked for.</summary>

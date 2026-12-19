@@ -116,6 +116,7 @@ public partial class App : Application
         SettingsService.Changed += (_, _) => Ui.Post(TrayBehavior.ApplyTrayIcon);
 
         DiskService.Start();
+        SmartService.Start();
         _ = Task.Run(MountService.CleanUp);
         ExaminationService.Finished += OnExamined;
         ImagingService.Finished += OnImaged;
@@ -288,6 +289,7 @@ public partial class App : Application
         ExaminationService.Cancel();
         Step("images", () => ImagingService.StopAll(TimeSpan.FromSeconds(8)));
         Step("files", () => RescueService.Close(TimeSpan.FromSeconds(8)));
+        Step("health", SmartService.Stop);
         Step("disks", DiskService.Stop);
         Step("mounting", SafeAttachService.Stop);
         Step("reader", Core.Reading.DiskAccess.Close);

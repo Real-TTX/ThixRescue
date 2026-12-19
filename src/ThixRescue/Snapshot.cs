@@ -43,7 +43,7 @@ internal static class Snapshot
     private static readonly string[] ThemedPictures =
     [
         "setup-welcome", "setup-options", "setup-progress", "setup-finish", "setup-update", "setup-uninstall",
-        "main-disks", "main-disk", "main-disk-metadata", "main-disk-assignment", "main-arrays", "main-array", "main-labels", "main-array-build", "main-rescue", "main-rescue-saving", "main-rescue-deleted", "main-rescue-deep", "main-rescue-search", "main-rescue-encrypted", "main-images", "main-image-form", "main-report", "main-settings", "main-about", "main-folded", "deep-search", "toast",
+        "main-disks", "main-disk", "main-disk-smart", "main-disk-metadata", "main-disk-assignment", "main-arrays", "main-array", "main-labels", "main-array-build", "main-rescue", "main-rescue-saving", "main-rescue-deleted", "main-rescue-deep", "main-rescue-search", "main-rescue-encrypted", "main-images", "main-image-form", "main-report", "main-settings", "main-about", "main-folded", "deep-search", "toast",
     ];
 
     /// <summary>Every file a snapshot writes (the tray icons are the same in both themes).</summary>
@@ -214,6 +214,7 @@ internal static class Snapshot
                  {
                      ("disks", window.ShowDisks),
                      ("disk", () => window.ShowDisk(nas.Id)),
+                     ("disk-smart", () => ((Pages.DiskPage)window.CurrentPage!).ShowSmart()),
                      ("disk-metadata", () => ((Pages.DiskPage)window.CurrentPage!).ShowMetadata()),
                      ("disk-assignment", () => ((Pages.DiskPage)window.CurrentPage!).ShowAssignment()),
                      ("arrays", window.ShowArrays),
