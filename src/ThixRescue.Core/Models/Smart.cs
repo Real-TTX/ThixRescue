@@ -14,6 +14,9 @@ public enum SmartSource
     /// <summary>The health log of an NVMe disk.</summary>
     Nvme = 2,
 
+    /// <summary>The log pages of a SAS disk.</summary>
+    Scsi = 3,
+
     /// <summary>Only the verdict of the system (macOS).</summary>
     System = 4,
 }
@@ -52,6 +55,20 @@ public static class SmartId
     public const int NvmeUnsafeShutdowns = 1012;
     public const int NvmeMediaErrors = 1013;
     public const int NvmeErrorEntries = 1014;
+
+    // ---- SAS ----
+    public const int ScsiTemperature = 2000;
+    public const int ScsiTemperatureLimit = 2001;
+    public const int ScsiPowerOnHours = 2002;
+    public const int ScsiGrownDefects = 2003;
+    public const int ScsiReadCorrected = 2004;
+    public const int ScsiReadUncorrected = 2005;
+    public const int ScsiWriteCorrected = 2006;
+    public const int ScsiWriteUncorrected = 2007;
+    public const int ScsiVerifyUncorrected = 2008;
+    public const int ScsiStartStops = 2009;
+    public const int ScsiRead = 2010;
+    public const int ScsiWritten = 2011;
 }
 
 /// <summary>One SMART value as the disk tells it.</summary>
@@ -59,16 +76,23 @@ public static class SmartId
 /// <param name="Raw">The number itself; what it counts is the maker's business.</param>
 /// <param name="Current">The maker's mark for it now (mostly 100 or 200 down to 1); null: there is none.</param>
 /// <param name="Worst">The lowest mark it ever had.</param>
-/// <param name="Threshold">Below this mark the disk counts as failing; null: not known. Windows tells the limits of a SATA disk only to a program that may write to it.</param>
-public sealed record SmartValue(int Id, long Raw, int? Current = null, int? Worst = null, int? Threshold = null)
+/// <param name="Threshold">The limit of the maker; 0: the value is only for information, null: not known. A SATA disk tells its limits only when it is asked directly.</param>
+/// <param name="IsPrefailure">At its limit the disk is about to fail; otherwise it is only old, or too warm.</param>
+public sealed record SmartValue(int Id, long Raw, int? Current = null, int? Worst = null, int? Threshold = null, bool IsPrefailure = false)
 {
-    /// <summary>How much this value worries: what counts defects and is not zero. Unknown: it says nothing about the health.</summary>
+    /// <summary>The mark of a SATA disk has come down to the limit of the maker.</summary>
     [JsonIgnore]
-    public DiskHealth Verdict => Id switch
+    public bool HasReachedLimit => Id < 256 && Threshold is > 0 && Current is >= 1 and <= 253 && Current <= Threshold;
+
+    /// <summary>How much this value worries: what has reached its limit, what counts defects and is not zero. Unknown: it says nothing about the health.</summary>
+    [JsonIgnore]
+    public DiskHealth Verdict => HasReachedLimit && IsPrefailure ? DiskHealth.Bad : HasReachedLimit && Count != DiskHealth.Bad ? DiskHealth.Watch : Count;
+
+    private DiskHealth Count => Id switch
     {
         SmartId.Pending or SmartId.Uncorrectable => Judge(Raw & 0xFFFFFFFF, HealthReport.ManyWaiting),
-        SmartId.NvmeMediaErrors => Judge(Raw, HealthReport.ManyWaiting),
-        SmartId.Reallocated => Judge(Raw & 0xFFFFFFFF, HealthReport.ManyMoved),
+        SmartId.NvmeMediaErrors or SmartId.ScsiReadUncorrected or SmartId.ScsiWriteUncorrected or SmartId.ScsiVerifyUncorrected => Judge(Raw, HealthReport.ManyWaiting),
+        SmartId.Reallocated or SmartId.ScsiGrownDefects => Judge(Raw & 0xFFFFFFFF, HealthReport.ManyMoved),
         SmartId.NvmeWarning => (Raw & HealthReport.FailureWarnings) != 0 ? DiskHealth.Bad : Raw != 0 ? DiskHealth.Watch : DiskHealth.Good,
         SmartId.NvmeUsed => Raw >= HealthReport.WornPercent ? DiskHealth.Watch : DiskHealth.Good,
         SmartId.NvmeSpare => Threshold is { } limit && Current < limit ? DiskHealth.Bad : DiskHealth.Good,
@@ -79,4 +103,5 @@ public sealed record SmartValue(int Id, long Raw, int? Current = null, int? Wors
 }
 
 /// <summary>What a disk told of its health, and when.</summary>
-public sealed record SmartReading(HealthReport Health, DateTimeOffset Read);
+/// <param name="WasAskedDirectly">The disk itself was asked, past docks and controllers: nothing more can be found out.</param>
+public sealed record SmartReading(HealthReport Health, DateTimeOffset Read, bool WasAskedDirectly = false);

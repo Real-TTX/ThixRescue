@@ -19,7 +19,7 @@ internal interface IOpenDisk : IBlockSource, IDisposable
 }
 
 /// <summary>
-/// The app's end of the pipe to the elevated reader (<see cref="ReaderHost"/>): many requests may be on their way at once, the answers find them by their id.
+/// The app's end of the pipe to the elevated reader (<see cref="ReaderHost"/>) or to <see cref="SmartHost"/>: many requests may be on their way at once, the answers find them by their id.
 /// </summary>
 internal sealed class ReaderClient : IDisposable
 {
@@ -43,6 +43,9 @@ internal sealed class ReaderClient : IDisposable
         var answer = Ask(ReaderOperation.Open, device.Id, device.Size);
         return new RemoteDisk(this, device.Id, BitConverter.ToInt64(answer, 0), BitConverter.ToInt32(answer, 8));
     }
+
+    /// <summary>The SMART values from the process that asks disks directly (<see cref="SmartHost"/>); nothing is opened before.</summary>
+    public HealthReport AskHealth(DiskDevice device) => JsonSerializer.Deserialize<HealthReport>(Ask(ReaderOperation.Health, device.Id, device.Size), RescueStore.Json) ?? new HealthReport();
 
     public void Dispose()
     {

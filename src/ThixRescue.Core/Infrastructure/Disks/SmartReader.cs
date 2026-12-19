@@ -4,7 +4,8 @@ using ThixRescue.Core.Models;
 namespace ThixRescue.Core.Infrastructure.Disks;
 
 /// <summary>
-/// What the SMART answers of a disk mean (how to ask for them: <see cref="WindowsHealth"/>). What a disk says is not trusted: every length is checked, and nonsense means "unknown".
+/// What the SMART answers of a disk mean (how to ask for them: <see cref="WindowsHealth"/>, and <see cref="WindowsSmartPort"/> past docks and controllers). What a disk says is not trusted: every
+/// length is checked, and nonsense means "unknown".
 /// </summary>
 internal static class SmartReader
 {
@@ -14,11 +15,57 @@ internal static class SmartReader
     private const int AttributeCount = 30;
     private const int AttributeSize = 12;
 
+    /// <summary>An NVMe disk tells everything without it, a virtual one has nothing to tell, and the disk of the running system is left in peace.</summary>
+    public static bool MayAskDirectly(DiskDevice device) => !device.IsSystem && device.Bus is DiskBus.Sata or DiskBus.Usb or DiskBus.Sas or DiskBus.Raid or DiskBus.Thunderbolt or DiskBus.FireWire or DiskBus.Other or DiskBus.Unknown;
+
     /// <summary>
-    /// The attribute table of a SATA disk (SMART READ DATA): 30 entries of 12 bytes from offset 2 – number, flags, mark now, worst mark, raw value in 6 bytes. Null: the disk tells nothing.
+    /// Asks a disk directly: as a SATA disk, as one behind a dock or a SAS controller (SAT: the ATA command packed into a SCSI one, in two forms), and as a SAS disk. It ends at the first answer, and when
+    /// the disk hangs.
     /// </summary>
-    public static HealthReport? ParseAta(bool predictsFailure, ReadOnlySpan<byte> table)
+    public static HealthReport ReadDirectly(ISmartPort port, DiskBus bus)
     {
+        if (Tables(port.ReadAta) is { } sata)
+        {
+            return sata;
+        }
+
+        // only a disk is asked any further: 0 is an ordinary one, 14h one with zones
+        if (port.IsStuck || port.ReadScsi(SmartCommand.Identity) is not { Length: > 0 } identity || (identity[0] & 0x1F) is not (0 or 0x14))
+        {
+            return new HealthReport();
+        }
+
+        return Tables(table => port.ReadScsi(SmartCommand.Packed(table))) ?? Tables(table => port.ReadScsi(SmartCommand.PackedShort(table)))
+            ?? (bus is DiskBus.Sas or DiskBus.Other ? SasReader.Read(port) : null) ?? new HealthReport();
+
+        HealthReport? Tables(Func<SmartTable, byte[]?> ask) =>
+            !port.IsStuck && ask(SmartTable.Values) is { } values && IsIntact(values) ? ParseAta(false, values, port.IsStuck ? null : ask(SmartTable.Limits))?.Judge() : null;
+    }
+
+    /// <summary>The bytes of a SMART table add up to zero; a dock that answers with something else is found out.</summary>
+    internal static bool IsIntact(ReadOnlySpan<byte> table)
+    {
+        byte sum = 0;
+        foreach (var value in table)
+        {
+            sum += value;
+        }
+
+        return table.Length == Size && sum == 0 && table.IndexOfAnyExcept((byte)0) >= 0;
+    }
+
+    /// <summary>
+    /// The attribute table of a SATA disk (SMART READ DATA): 30 entries of 12 bytes from offset 2 – number, flags, mark now, worst mark, raw value in 6 bytes. The limits stand in a table of their own
+    /// (number, limit). Null: the disk tells nothing.
+    /// </summary>
+    public static HealthReport? ParseAta(bool predictsFailure, ReadOnlySpan<byte> table, ReadOnlySpan<byte> limits = default)
+    {
+        var thresholds = new Dictionary<byte, int>();
+        for (var offset = 2; IsIntact(limits) && offset < 2 + AttributeCount * AttributeSize; offset += AttributeSize)
+        {
+            thresholds.TryAdd(limits[offset], limits[offset + 1]);
+        }
+
         var values = new List<SmartValue>();
         for (var offset = 2; offset + AttributeSize <= Math.Min(table.Length, 2 + AttributeCount * AttributeSize); offset += AttributeSize)
         {
@@ -27,7 +74,7 @@ internal static class SmartReader
             if (id != 0 && values.TrueForAll(value => value.Id != id))
             {
                 var raw = BinaryPrimitives.ReadUInt32LittleEndian(entry[5..]) | ((long)BinaryPrimitives.ReadUInt16LittleEndian(entry[9..]) << 32);
-                values.Add(new SmartValue(id, raw, entry[3], entry[4]));
+                values.Add(new SmartValue(id, raw, entry[3], entry[4], thresholds.TryGetValue(id, out var limit) ? limit : null, IsPrefailure: (entry[1] & 1) != 0));
             }
         }
 

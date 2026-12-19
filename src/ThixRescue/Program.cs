@@ -16,10 +16,15 @@ internal static class Program
         args = MatDesktop.MatRestart.WaitForPrevious(args);
 
         // The elevated helpers (started by the app with administrator rights): no window, no data folder. The reader answers until the app ends; it cannot write.
-        // The writer of partition tables makes one change and ends.
+        // The writer of partition tables makes one change and ends. The one for SMART values asks disks behind docks and controllers, with commands that only read.
         if (args is [ThixRescue.Core.Reading.ReaderHost.Argument, var pipe])
         {
             return ThixRescue.Core.Reading.ReaderHost.Run(pipe);
+        }
+
+        if (args is [ThixRescue.Core.Reading.SmartHost.Argument, var smartPipe])
+        {
+            return ThixRescue.Core.Reading.SmartHost.Run(smartPipe);
         }
 
         if (args is [ThixRescue.Core.Reading.TableWriterHost.Argument, var tablePipe])

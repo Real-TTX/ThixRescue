@@ -121,15 +121,28 @@ public sealed record HealthReport
     /// <summary>The disk itself predicts its failure.</summary>
     public bool PredictsFailure { get; init; }
 
-    /// <summary>The verdict from the values: what the disk predicts, then the counted sectors.</summary>
+    /// <summary>The limits of the maker never change: an answer without them takes those of an earlier one.</summary>
+    public HealthReport WithLimitsOf(HealthReport before)
+    {
+        if (Source != SmartSource.Ata || before.Source != SmartSource.Ata || Values.Any(value => value.Threshold is not null))
+        {
+            return this;
+        }
+
+        var limits = before.Values.ToDictionary(value => value.Id, value => value.Threshold);
+        return (this with { Values = [.. Values.Select(value => value with { Threshold = limits.GetValueOrDefault(value.Id) })] }).Judge();
+    }
+
+    /// <summary>The verdict from the values: what the disk predicts, also by a value that has reached its limit, then the counted sectors.</summary>
     public HealthReport Judge()
     {
+        var isFailing = PredictsFailure || Values.Any(value => value is { HasReachedLimit: true, IsPrefailure: true });
         var waiting = (PendingSectors ?? 0) + (UncorrectableSectors ?? 0);
         var moved = ReallocatedSectors ?? 0;
         var isUnknown = PendingSectors is null && UncorrectableSectors is null && ReallocatedSectors is null && WearPercent is null && PowerOnHours is null;
-        var verdict = PredictsFailure || waiting >= ManyWaiting || moved >= ManyMoved ? DiskHealth.Bad
+        var verdict = isFailing || waiting >= ManyWaiting || moved >= ManyMoved ? DiskHealth.Bad
             : waiting > 0 || moved > 0 || WearPercent >= WornPercent ? DiskHealth.Watch
             : isUnknown ? DiskHealth.Unknown : DiskHealth.Good;
-        return this with { Verdict = verdict };
+        return this with { Verdict = verdict, PredictsFailure = isFailing };
     }
 }

@@ -27,12 +27,14 @@ public sealed class DiskPage : UserControl, IRescuePage
     private readonly Button _open = PageLayout.Button("folder-open", T("Öffnen", "Open"));
     private readonly Button _labels = PageLayout.Button("print", T("Plattenkarte", "Disk labels"));
     private readonly Button _readAgain = PageLayout.Button("refresh", T("SMART neu lesen", "Read SMART again"));
+    private readonly Button _direct = PageLayout.Button("key", T("Direkt fragen", "Ask directly"));
     private readonly Button _undo = PageLayout.Button("undo", T("Alte Tabelle zurücksetzen", "Put the old table back"));
     private readonly TabControl _tabs;
     private readonly TabItem _smartTab;
     private readonly TabItem _metadataTab;
     private readonly TabItem _assignTab;
     private List<string?> _choices = [];
+    private bool _isAsking;
 
     /// <summary>The examined disk; empty until it is.</summary>
     private Guid _id;
@@ -63,6 +65,8 @@ public sealed class DiskPage : UserControl, IRescuePage
         _open.Click += (_, _) => (Ui.WindowOf(this) as MainWindow)?.ShowRescue(_id.ToString("D"));
         _undo.Click += async (_, _) => await UndoAsync();
         _readAgain.Click += async (_, _) => await ReadSmartAsync();
+        ToolTip.SetTip(_direct, SmartTexts.DirectHint);
+        _direct.Click += async (_, _) => await AskDirectlyAsync();
         var back = PageLayout.Back();
         back.Click += (_, _) => (Ui.WindowOf(this) as MainWindow)?.ShowDisks();
         _assignTab = PageLayout.Tab(T("Zuordnung", "Assignment"), FormFields.Column(
@@ -74,7 +78,7 @@ public sealed class DiskPage : UserControl, IRescuePage
             Items = { PageLayout.Tab(T("Übersicht", "Overview"), _overview), _smartTab, _metadataTab, _assignTab },
         };
         _tabs.SelectionChanged += (_, _) => ShowActions();
-        Content = PageLayout.Form(PageLayout.Header(_title, _subtitle), _message, _tabs, new ActionBar { Children = { _save, _open, save, _labels, _readAgain, _undo, back } });
+        Content = PageLayout.Form(PageLayout.Header(_title, _subtitle), _message, _tabs, new ActionBar { Children = { _save, _open, save, _labels, _readAgain, _direct, _undo, back } });
 
         // a page of its own for every disk that is looked at: it listens only while it is on the screen
         AttachedToVisualTree += (_, _) =>
@@ -95,6 +99,8 @@ public sealed class DiskPage : UserControl, IRescuePage
     public SmartPanel Smart => _smart;
 
     public Button ReadAgainButton => _readAgain;
+
+    public Button DirectButton => _direct;
 
     public ComboBox ArrayChoice => _array;
 
@@ -170,11 +176,32 @@ public sealed class DiskPage : UserControl, IRescuePage
         _message.Hide();
         var reading = SmartService.RefreshAsync(device);
         ShowActions();
-        await reading;
+        var told = await reading;
         ShowHealth();
-        if (SmartService.Of(device) is { Health.IsSilent: true } && Entry() is { Smart: { Health.IsSilent: false } before })
+        if (told.IsSilent && Entry() is { Smart: { Health.IsSilent: false } before })
         {
             _message.Show(F("Die Platte hat jetzt nichts gemeldet. Hier stehen weiter die Werte von vorher (Stand: {0}).", "The disk did not report anything now. These are still the values from before (as of: {0}).", Ui.FormatDateTime(before.Read)), InfoSeverity.Info);
+        }
+    }
+
+    private async Task AskDirectlyAsync()
+    {
+        _isAsking = true;
+        _message.Hide();
+        ShowActions();
+        try
+        {
+            var outcome = await SmartService.AskDirectlyAsync();
+            _message.Show(SmartTexts.Asked(outcome), outcome.Told > 0 ? InfoSeverity.Success : InfoSeverity.Info);
+        }
+        catch (BusinessException exception)
+        {
+            _message.Show(exception.Message, InfoSeverity.Error);
+        }
+        finally
+        {
+            _isAsking = false;
+            ShowHealth();
         }
     }
 
@@ -183,6 +210,8 @@ public sealed class DiskPage : UserControl, IRescuePage
         _save.IsVisible = _tabs.SelectedItem == _assignTab;
         _readAgain.IsVisible = _tabs.SelectedItem == _smartTab && Entry() is { Device.IsFile: false };
         _readAgain.IsEnabled = _readAgain.IsVisible && Entry()?.Device is { } device && !SmartService.IsReading(device);
+        _direct.IsVisible = _tabs.SelectedItem == _smartTab && Entry()?.Device is { } asked && SmartService.CanAskDirectly(asked);
+        _direct.IsEnabled = !_isAsking;
         _undo.IsVisible = _tabs.SelectedItem == _metadataTab && TableService.LastChange(_id) is not null;
     }
 

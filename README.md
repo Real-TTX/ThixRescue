@@ -80,7 +80,9 @@ sichern solltest. Unter **Details › SMART** stehen alle Werte, Auffälliges zu
 
 - **SMART neu lesen** fragt noch einmal nach. Von selbst fragt ThixRescue danach nicht mehr, um eine sterbende Platte zu schonen.
 - Die Werte untersuchter Platten bleiben gemerkt, auch wenn die Platte nicht mehr angeschlossen ist. Darüber steht, von wann sie sind.
-- Bleiben die Werte leer, steht dort der Grund, meist ein USB-Dock oder ein Controller.
+- **USB-Docks und SAS-Controller:** Windows verschweigt hier die Werte. **SMART abfragen** unter der Liste (in den Details: **Direkt fragen**) fragt alle Platten selbst. Windows will dafür einmal
+  Administratorrechte. Danach antworten auch Platten, die du später ansteckst. Dabei kommen auch die Grenzwerte der Hersteller dazu.
+- Bleiben die Werte leer, steht dort der Grund.
 
 ### Eine kranke Platte sichern
 
@@ -202,6 +204,8 @@ und schreibt nichts auf die Platte.
 ## Sicher für deine Daten
 
 - **Untersuchen, Sichern, Suchen und Retten lesen nur.** Der Teil mit Administratorrechten öffnet Platten dafür ohne Schreibrecht und kennt keinen Befehl zum Schreiben.
+- **„SMART abfragen“ läuft in einem eigenen Prozess.** Windows gibt solche Fragen nur mit Schreibrecht an die Platte weiter. Der Prozess kennt deshalb nur fest eingebaute Lesebefehle und startet erst,
+  wenn du es willst.
 - **Die einzige Ausnahme ist die Partitionstabelle**, und nur nach deinem Ja. Das macht ein eigenes Programm, das nur diese eine Änderung ausführt und nur den Anfang und das Ende
   der Platte beschreiben kann. Vorher liegen die alten Sektoren in einer Datei. Bei Platten aus einem Verbund, der Systemplatte und Images ist es gesperrt.
 - Alles Auswerten läuft ohne Administratorrechte.
@@ -239,8 +243,8 @@ und schreibt nichts auf die Platte.
 - **Einhängen** geht unter Windows 10 und Windows 11 vor Version 24H2 nicht. Zugriffsrechte, Verweise und gelöschte Dateien zeigt das Laufwerk nicht; gelöschte speicherst du in ThixRescue.
 - **Noch nicht lesbar:** Windows-Speicherplätze, dynamische Datenträger, Verbünde mitten im Umbau.
 - **Verweise** (symbolische Links) und Zugriffsrechte werden nicht mit gespeichert.
-- **SMART** bekommt ThixRescue unter Windows von SATA-Platten am Mainboard und von NVMe-SSDs, über USB-Docks, SAS- und RAID-Controller meistens nicht. Die Platten dahinter direkt zu fragen, erlaubt
-  Windows nur mit Schreibrecht, und das hat ThixRescue beim Lesen bewusst nicht. Deshalb fehlen auch die Grenzwerte der Hersteller. macOS meldet nur „gut“ oder „schlecht“.
+- **SMART:** Nicht jedes Dock lässt die direkte Frage durch, und hinter einem RAID-Controller sind die einzelnen Platten meist nicht zu sehen. NVMe-SSDs in USB-Gehäusen antworten nicht. Während ThixRescue
+  von Platten liest, fragt es nicht direkt: Hängt ein Dock bei der Frage, verliert es kurz alle seine Platten. macOS meldet nur „gut“ oder „schlecht“.
 - **„Sicher anschließen“ unter Windows** gilt für den ganzen Computer, bis du es ausschaltest. Platten, die inzwischen dran waren, bleiben offline, bis du sie in
   der Datenträgerverwaltung online schaltest.
 

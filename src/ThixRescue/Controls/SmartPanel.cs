@@ -17,6 +17,7 @@ public sealed class SmartPanel : Grid
     private readonly StatTile _unreadable = new("alert", T("Unlesbare Sektoren", "Unreadable sectors"), compact: true);
     private readonly StatTile _wear = new("layers", T("Abnutzung", "Wear"), compact: true);
     private readonly TilePanel _tiles;
+    private readonly TableColumn _limit = new(T("Grenze", "Limit"), new GridLength(52), row => DataTable.Text(Mark(((SmartValue)row).Threshold), muted: true), HorizontalAlignment.Right);
     private readonly DataTable _table;
     private readonly TextBlock _read = Look.Muted("");
 
@@ -29,6 +30,7 @@ public sealed class SmartPanel : Grid
             new TableColumn(T("Zähler", "Counter"), new GridLength(150), row => DataTable.Text(SmartTexts.Raw((SmartValue)row), strong: true), HorizontalAlignment.Right),
             new TableColumn(T("Note", "Mark"), new GridLength(48), row => DataTable.Text(Mark(((SmartValue)row).Current)), HorizontalAlignment.Right),
             new TableColumn(T("Tiefste", "Worst"), new GridLength(54), row => DataTable.Text(Mark(((SmartValue)row).Worst), muted: true), HorizontalAlignment.Right),
+            _limit,
             new TableColumn(T("Urteil", "Verdict"), new GridLength(110), row => ((SmartValue)row).Verdict is var verdict and not DiskHealth.Unknown ? Look.State(verdict, Texts.Health(verdict)) : DataTable.Text("–", muted: true)),
         ], T("SMART-Werte", "SMART values"), pageSize: 100) { IsDense = true, KeyOf = row => ((SmartValue)row).Id };
         RowDefinitions = new RowDefinitions("Auto,*");
@@ -63,6 +65,7 @@ public sealed class SmartPanel : Grid
         Fill(_wear, health.WearPercent is { } wear ? $"{wear} %" : null, T("der Lebensdauer", "of its life"));
 
         _table.EmptyText = SmartTexts.WhyNone(entry);
+        _table.ShowColumn(_limit, health.Values.Any(value => value.Threshold is not null));
         _table.Items = [.. health.Values.OrderByDescending(Weight)];
         _read.Text = reading is null || health.IsSilent ? "" : string.Join(" · ", new[] { SmartTexts.Source(health.Source), F("Stand: {0}", "As of: {0}", Ui.FormatDateTime(reading.Read)) }.Where(part => part.Length > 0));
         _read.IsVisible = _read.Text.Length > 0;

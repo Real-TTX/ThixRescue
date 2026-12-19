@@ -25,6 +25,7 @@ internal static class TestSandbox
         Environment.SetEnvironmentVariable(AppPaths.DataDirectoryVariable, Outside);
         AppPaths.UseDirectoryForTests(Outside);
         TableService.ConnectForTests = () => throw new IOException("No test writes a partition table."); // unless it brings a disk in memory
+        SmartAccess.ConnectForTests = () => throw new IOException("No test asks a disk directly."); // unless it answers itself
         AppDomain.CurrentDomain.ProcessExit += (_, _) =>
         {
             try
@@ -121,6 +122,7 @@ internal sealed class TestData : IDisposable
         BeforeRead = null;
         SmartService.Reset();
         SmartService.ReadForTests = null;
+        SmartAccess.ConnectForTests = () => throw new IOException("No test asks a disk directly.");
         ImagingService.StopAll(TimeSpan.FromSeconds(10));
         DiskService.Stop();
         DiskService.ListForTests = null;

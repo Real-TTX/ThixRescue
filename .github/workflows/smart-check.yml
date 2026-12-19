@@ -1,0 +1,42 @@
+name: smart-check
+
+# Asking disks for their SMART values directly, for real: every question of SmartCommand goes to the disks of a throw-away computer of GitHub and to a virtual disk, through WindowsSmartPort and through
+# the process of SmartHost. The contents of the virtual disk must be the same afterwards. Run it after a change of SmartCommand, WindowsSmartPort or SmartHost: by hand, or by pushing to the branch
+# smart-check.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [smart-check]
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, windows-11-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet build tests/ThixRescue.Tests -v q
+      - name: Ask every disk
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $file = "$env:RUNNER_TEMP\disk.vhdx"
+          "create vdisk file=$file maximum=80 type=fixed", 'attach vdisk', 'convert gpt', 'create partition primary', 'format fs=ntfs label=eins quick' | Set-Content -Encoding ascii "$env:RUNNER_TEMP\dp.txt"
+          diskpart /s "$env:RUNNER_TEMP\dp.txt" | Write-Host
+          if ($LASTEXITCODE -ne 0) { throw "diskpart: $LASTEXITCODE" }
+          $number = (Get-DiskImage -ImagePath $file).Number
+          Set-Disk -Number $number -IsOffline $true # nothing but the test touches it
+          Get-Disk | Format-Table Number, FriendlyName, BusType, Size, OperationalStatus | Out-String | Write-Host
+          $env:THIXRESCUE_SMART_DISK = "\\.\PhysicalDrive$number"
+          dotnet test tests/ThixRescue.Tests --no-build --nologo --filter "FullyQualifiedName~RealSmartTests" --logger "console;verbosity=detailed"
+          if ($LASTEXITCODE -ne 0) { throw 'The questions failed.' }

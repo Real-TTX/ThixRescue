@@ -293,6 +293,7 @@ public partial class App : Application
         Step("disks", DiskService.Stop);
         Step("mounting", SafeAttachService.Stop);
         Step("reader", Core.Reading.DiskAccess.Close);
+        Step("SMART reader", Core.Reading.SmartAccess.Close);
         Step("tray icon", () => _trayIcon?.Dispose());
         if (_mainWindow is not null)
         {

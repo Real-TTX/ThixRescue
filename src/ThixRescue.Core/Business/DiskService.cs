@@ -244,7 +244,7 @@ public static class DiskService
         }
     }
 
-    /// <summary>What an examined disk told of its health now. Silence (another dock) does not take away what it told before.</summary>
+    /// <summary>What an examined disk told of its health now.</summary>
     internal static void KeepHealth(DiskDevice device, SmartReading reading)
     {
         KnownDisk? disk;
@@ -253,10 +253,17 @@ public static class DiskService
             disk = KnownOf(device, KnownList());
         }
 
-        if (disk is not null && !reading.Health.IsSilent)
+        if (disk is not null)
         {
-            Change(disk.Id, before => before with { Health = reading.Health, HealthRead = reading.Read });
+            Change(disk.Id, before => before with { Health = reading.Health.WithLimitsOf(before.Health), HealthRead = reading.Read });
         }
+    }
+
+    /// <summary>The health of a disk that was examined. Silence (a dock) never takes the place of values: those it told since it was connected count then, or those it told before.</summary>
+    private static SmartReading SmartOf(DiskDevice device, HealthReport health, KnownDisk? before)
+    {
+        var asked = SmartService.Of(device) is { Health.IsSilent: false } told ? told : before?.Smart;
+        return health.IsSilent && asked is not null ? asked : new SmartReading(health.WithLimitsOf(asked?.Health ?? health), AppClock.UtcNow);
     }
 
     private static void Change(Guid id, Func<KnownDisk, KnownDisk> change)
@@ -292,7 +299,7 @@ public static class DiskService
             var before = Recognize(device, image, examination, known);
             // read from an image, the disk stays what it is: its connection, its SMART values and its name come from the disk itself
             var isCopy = device.IsFile && (image is not null || before is { ImagePath.Length: 0 });
-            var smart = before is not null && (isCopy || health.IsSilent) ? before.Smart : new SmartReading(health, AppClock.UtcNow);
+            var smart = isCopy && before is not null ? before.Smart : SmartOf(device, health, before);
             disk = new KnownDisk
             {
                 Id = before?.Id ?? Guid.NewGuid(),

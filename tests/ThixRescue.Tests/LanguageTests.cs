@@ -83,8 +83,21 @@ public sealed partial class LanguageTests : IDisposable
         var fresh = _data.Connect("SN-1", new byte[1 << 20], bus: DiskBus.Usb);
         DiskService.ListForTests = () => [fresh];
         DiskService.Refresh();
+        _data.ReadSmart = _ => new HealthReport();
+        SmartService.RefreshAsync(fresh).GetAwaiter().GetResult();
+        foreach (var bus in new[] { DiskBus.Usb, DiskBus.Sas, DiskBus.Raid, DiskBus.Sata })
+        {
+            if (SmartTexts.WhyNone(new DiskEntry(fresh with { Bus = bus }, null)) is var reason && (GermanWord().IsMatch(reason) || !reason.Contains("sk directly", StringComparison.Ordinal)))
+            {
+                found.Add($"Silent disk: {reason}");
+            }
+        }
+
         window.ShowDisk(fresh);
         LookAtTabs("Disk that is not examined");
+        window.ShowDisks();
+        Look(window, "Disks with one that keeps silent");
+        Assert.True(window.DisksPage.DirectButton.IsVisible);
         DiskService.ListForTests = () => SampleData.Connected;
         DiskService.Refresh();
 
@@ -167,7 +180,7 @@ public sealed partial class LanguageTests : IDisposable
     /// <summary>The messages of the searches and of the partition table, which no page shows at rest.</summary>
     private static IEnumerable<string> SearchTexts()
     {
-        foreach (var id in Enumerable.Range(1, 255).Concat(Enumerable.Range(SmartId.NvmeWarning, 15)))
+        foreach (var id in Enumerable.Range(1, 255).Concat(Enumerable.Range(SmartId.NvmeWarning, 15)).Concat(Enumerable.Range(SmartId.ScsiTemperature, 12)))
         {
             yield return $"{SmartTexts.Name(id)} {SmartTexts.Meaning(id)} {SmartTexts.Raw(new SmartValue(id, 0b1_1111))}";
         }
@@ -176,6 +189,12 @@ public sealed partial class LanguageTests : IDisposable
                      .Append(new DiskEntry(null, new KnownDisk { Health = new HealthReport { PowerOnHours = 1 }.Judge() })).Append(new DiskEntry(null, new KnownDisk { Health = new HealthReport { Source = SmartSource.System } })))
         {
             yield return $"{SmartTexts.WhyNone(entry)} {SmartTexts.Advice(entry)}";
+        }
+
+        yield return SmartTexts.DirectHint;
+        foreach (var outcome in new DirectOutcome[] { new(0, 0), new(0, 1), new(2, 0), new(2, 3) })
+        {
+            yield return SmartTexts.Asked(outcome);
         }
 
         foreach (var source in Enum.GetValues<SmartSource>())

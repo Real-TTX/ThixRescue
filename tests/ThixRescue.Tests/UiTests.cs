@@ -135,10 +135,28 @@ public sealed class UiTests
         Assert.Equal(("Gut", true), (page.Smart.HealthTile.Value, page.OpenButton.IsVisible));
 
         window.ShowDisk(dock);
-        ((DiskPage)window.CurrentPage!).ShowSmart();
+        page = (DiskPage)window.CurrentPage!;
+        page.ShowSmart();
         Settle(window);
-        Assert.Contains("Über ein USB-Dock bekommt ThixRescue keine SMART-Werte. Direkt an SATA angeschlossen, zeigt die Platte sie.", TextsOf(window));
+        Assert.Contains(TextsOf(window), text => text.StartsWith("Über ein USB-Dock meldet Windows keine SMART-Werte. Klicke auf „Direkt fragen“", StringComparison.Ordinal));
         Save(window, "smart-silent");
+
+        // asked directly, the disk in the dock tells its values, and the button is no longer needed
+        Core.Reading.SmartAccess.ConnectForTests = () => DirectSmartTests.Connect(() => DiskService.Connected, _ => SmartTests.Health(pending: 3));
+        window.ShowDisks();
+        Settle(window);
+        Assert.True(window.DisksPage.DirectButton.IsVisible);
+        Save(window, "smart-direct");
+        window.ShowDisk(dock);
+        page = (DiskPage)window.CurrentPage!;
+        page.ShowSmart();
+        Settle(window);
+        Press(page.DirectButton);
+        WaitUntil(window, () => page.Message.Text is { Length: > 0 });
+        Assert.Equal(("SMART-Werte von 2 Platten gelesen.", "Auffällig", false), (page.Message.Text, page.Smart.HealthTile.Value, page.DirectButton.IsVisible));
+        window.ShowDisks();
+        Settle(window);
+        Assert.False(window.DisksPage.DirectButton.IsVisible);
         window.Close();
     }
 

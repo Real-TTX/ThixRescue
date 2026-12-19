@@ -188,7 +188,11 @@ noch nichts davon probiert.
 
 **Nachtrag, alle SMART-Werte (19.12.2026):** Jede Platte wird beim Anschließen einmal gefragt, ohne Rechte und bevor irgendetwas sie liest. Das Urteil steht schon vor dem Untersuchen in der Liste, alle
 Werte stehen in den Details. Danach fragt die App nur noch auf Wunsch. Gelesen wird über zwei Abfragen, die kein Schreibrecht brauchen. Platten hinter USB-Docks und SAS-Controllern antworten darauf meist
-nicht; der direkte Weg (ATA- und SCSI-Pass-through) verlangt unter Windows einen Zugriff mit Schreibrecht und verträgt sich nicht mit dem Grundsatz aus Abschnitt 2, dass der Leseprozess nur lesen kann.
+nicht.
+
+**Nachtrag, direkt fragen (20.12.2026):** Für Platten hinter Docks und SAS-Controllern gibt es den direkten Weg (ATA- und SCSI-Pass-through), auf Knopfdruck. Windows verlangt dafür einen Zugriff mit
+Schreibrecht. Damit der Grundsatz aus Abschnitt 2 hält, übernimmt das ein eigener Prozess: Er kennt nur fest eingebaute Lesebefehle (die beiden SMART-Tabellen, Protokollseiten, die Zahl der ersetzten
+Sektoren, die Art des Geräts), und die App nennt ihm nur die Platte, nie einen Befehl. Der Leseprozess bleibt, wie er war.
 
 **Was beim Bauen von Etappe 6 dazukam:**
 

@@ -17,6 +17,9 @@ to MatCloud yet (planned app id `rescue`).
 
 - **The elevated reader can only read.** `ReaderHost` opens devices with `GENERIC_READ` / `FileAccess.Read`; `ReaderOperation` has no operation that writes. Never add
   one. What the bytes mean is worked out in the app, without rights.
+- **`SmartHost` can only ask for SMART values.** It is a process of its own ("--smart-reader <pipe>"), because Windows passes such questions on only through a handle that may write. It sends nothing but
+  `SmartTable` and `SmartCommand` (private constructor: reading commands only, listed by `DirectSmartTests.Only_reading_commands_exist`), and the pipe carries a disk, never a command. Never add a command that
+  changes anything, never move this into the reader, never let the app send bytes.
 - **Only `TableWriterHost` writes to a disk, and only partition tables.** It is a process of its own ("--table-writer <pipe>") for one single change: it checks the disk (id, size, serial number, not the
   system), works out the sectors itself (`TableBuilder`) or puts back what it wrote before, hands the old sectors over, waits until the app has saved them (`tables/` in the data folder),
   writes, reads again, and takes everything back when that differs. `TableBuilder.IsTableArea` (the first and last 64 KiB) is checked in the writer and once more in `TableDisk`. Never widen it, never give
@@ -28,7 +31,7 @@ to MatCloud yet (planned app id `rescue`).
 - **A mounted volume is read-only and for this computer alone:** `SmbServer` refuses every address but the loopback, has one user with a password made anew every time, signs every answer, and has no code that
   writes (`SmbConnection` answers "write protected"). The elevated reader stays where it is: the server reads through it like everything else.
 - **Tests and agents never open a real disk, never run diskpart and never change the treatment of new disks:** `DiskService.ListForTests`, `DiskAccess.OpenForTests`,
-  `SmartService.ReadForTests`, `SafeAttachService.ReadForTests` / `ApplyForTests`, `ProcessRunner.ForTests`, `TableService.ConnectForTests`. The one exception, `VirtualDiskTests`, only does something on a runner of GitHub with the virtual disk of
+  `SmartService.ReadForTests`, `SmartAccess.ConnectForTests`, `SafeAttachService.ReadForTests` / `ApplyForTests`, `ProcessRunner.ForTests`, `TableService.ConnectForTests`. The one exception, `VirtualDiskTests`, only does something on a runner of GitHub with the virtual disk of
   `table-check.yml`. No test connects a drive letter or mounts anything on a computer of ours either: `MountTests.The_system_itself_reads_the_files` only does something in `mount-check.yml`.
 - Input is damaged or hostile by nature: every length and offset is checked, a detector never throws for bad content, loops are bounded.
 - mdadm, util-linux, ddrescue, cryptsetup and dislocker are GPL/LGPL: take knowledge of the formats, never code.
@@ -42,7 +45,7 @@ to MatCloud yet (planned app id `rescue`).
   build without metadata), `RescueTests` (opening and saving as a person does it), `PartitionTests` (lost partitions), `DeletedTests` (deleted files, as Linux and as Windows leave them), `TableTests` (the sectors of a partition table, the writer with
   everything that can go wrong, the way of a person), `PoolTests` (ZFS and APFS as Linux and macOS write them), `MachineTests` (disks of virtual machines with LVM, md and ZFS of their own, copies of machines, pools without partition tables or log), `SearchTests` (the deep search: every kind of file, formatted disks, going on), `CryptTests` (LUKS and BitLocker as Linux and Windows
   write them, lost and damaged ones, the diffuser of Windows 7), `MountTests` (the server with a small client of its own, scrambled messages, the way of a person), `DamageTests` (file systems with random damage, the same in every run), `ServiceTests`
-  (examining one after the other, recognising disks, letters, assigning by hand, the pipe to the reader, labels), `SmartTests` (what the answers of a disk mean, when a disk is asked, what stays of it), `UiTests`, `LanguageTests` (English without a German
+  (examining one after the other, recognising disks, letters, assigning by hand, the pipe to the reader, labels), `SmartTests` (what the answers of a disk mean, when a disk is asked, what stays of it), `DirectSmartTests` (asking past docks and controllers: that only reading commands exist, the process, the service), `UiTests`, `LanguageTests` (English without a German
   word), `PlatformTests`, `UpdateChannelTests`. `THIXRESCUE_SCREENSHOTS=<folder>` keeps the screenshots, `THIXRESCUE_TEST_SYSTEM_CULTURE=en-US` plays an English CI runner.
 - **Fixtures:** `.github/workflows/fixtures.yml` (by hand, one set at a time: data, volumes, large, layouts, deleted, zfs, search, windows, formatted, apfs, crypt, bitlocker) runs `tests/fixtures/build-fixtures.sh` on a Linux runner of GitHub (real mdadm, LVM,
   ZFS, file systems on loop devices) – `build-windows.ps1` on a Windows runner for the sets windows, formatted and bitlocker (the last one on
@@ -51,6 +54,8 @@ to MatCloud yet (planned app id `rescue`).
 - **After a change of `TableBuilder`, `TableWriter` or `TableDisk`: run `.github/workflows/table-check.yml`** (by hand, or push to the branch `table-check`). The real writer works on virtual disks of throw-away computers;
   Windows and macOS themselves must show the partitions and read their files.
 - Encrypted content cannot be packed: `CryptTests.Fixtures_are_made_small` (`THIXRESCUE_TRIM_FIXTURES=<folder>`) empties the free space of downloaded disks before `pack.mjs`.
+- **After a change of `SmartCommand`, `WindowsSmartPort` or `SmartHost`: run `smart-check.yml`** (or push to the branch `smart-check`): `RealSmartTests` asks the disks of throw-away computers of GitHub and a virtual
+  one, whose contents must be the same afterwards. None of them is a SATA disk: only INQUIRY and one log page ever got a real answer there.
 - **After a change in `Sharing/` or `MountService`: run `mount-check.yml`** (or push to the branch `mount-check`): Windows 11, Windows Server 2025 and macOS connect themselves and read every file. Reading is slow on the Mac of GitHub
   only (40 ms per file): the system throttles its processes (`throttle_lowpri_io`), it is not the server.
 - **After a change in `Encryption/`: run `crypt-check.yml`** (or push to the branch `crypt-check`): disks too large to keep, and the images cryptsetup tests its own reader with, by their checksums.
@@ -81,12 +86,13 @@ src/ThixRescue.Core     (no UI)
   Encryption/           VolumeLock (what an encrypted volume tells, Open with a key → a source like any other), LuksVolume, BitLockerVolume, SectorCipher (XTS, CBC, DecryptedSource), DiffusedCipher, Argon2 + Blake2b (own code)
   Sharing/              SmbServer + SmbConnection (SMB 2.1, read-only), Ntlm (NTLMv2 with Md4 and Rc4), SharedFolder (a file tree with names every system takes)
   Reading/              ReaderProtocol (frames), ReaderHost ("--disk-reader <pipe>", elevated, read-only), ReaderClient, DiskAccess (file, in process, or the elevated reader –
-                        started once, one UAC question, until the app ends); TableWriterHost ("--table-writer <pipe>", elevated, one change, then gone)
+                        started once, one UAC question, until the app ends); TableWriterHost ("--table-writer <pipe>", elevated, one change, then gone); SmartHost + SmartAccess ("--smart-reader <pipe>", elevated,
+                        only when the person asks for it, then until the app ends)
   Business/             static classes: DiskService (watcher, known disks, recognising, images, Assign), SmartService (asks every disk once when it is connected), ExaminationService (16 disks at once), ImagingService (jobs, the checks of the form, going on,
                         comparing), ArrayService (letters, manual assignment, EnsureNoSource), LayoutService (the build of an array: metadata, search, by hand, saved),
                         RescueService (the one opened source) + CopyJob (saving files), SearchService (lost partitions, deleted files, the deep search; one search at a time), TableService (plan, write, undo), MountService (a volume as a drive: net use /
                         mount_smbfs; CleanUp after a crash), ReportService, SafeAttachService, SettingsService, AccessPolicy, SampleData, setup/update/autostart from the scaffolding
-  Infrastructure/       Disks/ (WindowsDisks, WindowsHealth = how to ask for SMART, SmartReader = what the answers mean, MacDisks, DeviceSource, TableDisk, SystemDisks), RescueStore (SQLite rescue.db: Disk, DiskImage, ArrayLabel, ArrayBuild, RescueRun = what was saved, without names of files), DeepSearchStore (searches/: how far a deep search came), …
+  Infrastructure/       Disks/ (WindowsDisks, WindowsHealth = how to ask for SMART, SmartReader + SasReader = what the answers mean, SmartCommand + WindowsSmartPort = asking a disk directly, MacDisks, DeviceSource, TableDisk, SystemDisks), RescueStore (SQLite rescue.db: Disk, DiskImage, ArrayLabel, ArrayBuild, RescueRun = what was saved, without names of files), DeepSearchStore (searches/: how far a deep search came), …
   Platform/             KeepAwake (while an image is made), Mac/MacMountGuard (refuses mounts through the disk arbitration)
 src/ThixRescue          pages DisksPage, DiskPage, ArraysPage, ArrayPage, LabelsPage, RescuePage, ImagesPage (+ ImageForm), ReportPage, SettingsPage, AboutPage; Labels/LabelSheet (PDF with Skia);
                         Reports/PaperPages (A4 pages for PDF and preview alike) + ReportSheet (the words of the report); Controls/Look,
@@ -117,9 +123,13 @@ disk. Never checked against real data: real controllers (DDF and Intel RST only 
 - **Every disk is asked once, when it is connected** (`SmartService`), without rights and before anything reads it, each on a thread of its own: a dying one may not answer for minutes. Nothing asks again by itself, only the
   person (and an examination). `DiskEntry.Smart` and `DiskEntry.Verdict` are what the pages show, also for a disk that is not examined yet.
 - The record of an examined disk keeps its last values and when they were read (`KnownDisk.HealthRead`). **Silence never replaces values:** the same disk in a dock tells nothing.
-- **Only questions that need no right to write:** `IOCTL_STORAGE_PREDICT_FAILURE` (its answer carries the attribute table of a SATA disk) and the health log of NVMe. Disks behind USB docks and SAS controllers mostly stay silent,
-  and the limits of the maker are not told. ATA and SCSI pass-through would tell them, but Windows wants a handle that may write for it: never in the reader (ThixShred does it, it writes anyway).
-  `SmartTexts.WhyNone` tells the person the reason.
+- **The usual way needs no rights:** `IOCTL_STORAGE_PREDICT_FAILURE` (its answer carries the attribute table of a SATA disk) and the health log of NVMe. Disks behind USB docks and SAS controllers mostly stay silent,
+  and the limits of the maker are not told.
+- **The direct way** (`SmartService.AskDirectlyAsync`, `SmartReader.ReadDirectly`) is ATA and SCSI pass-through in `SmartHost`: the ATA command as it is, then SAT in its long and short form, for SAS disks the log pages. Once the
+  person has wanted it, every disk that is connected later is asked that way, too. INQUIRY comes first: A1h, the short form, means "erase" to a drive for discs. A question without an answer in all its time
+  (`IsStuck`) is the last one. **Never while anything reads from disks** (`IsReadingDisks`): Windows resets a dock that hangs, with every disk in it.
+- At its limit only a value with the pre-failure flag makes a disk bad; the others say that it is old or warm (190 of a Seagate at 55 °C).
+- `SmartTexts.WhyNone` tells the person why there are no values, and what helps.
 
 ## Images
 
@@ -217,5 +227,5 @@ disk. Never checked against real data: real controllers (DDF and Intel RST only 
 
 ## Never verified here
 
-BitLocker of a real computer with its TPM (only volumes with passwords, recovery keys and key files on virtual disks), a mounted volume on a computer in daily use. A Fusion Drive (macOS makes none any more: the detector follows Apple's description), raw pictures and RAR, PST, MIDI and AAC files of real programs (the tests build them by hand). Real disks behind a controller or a dock (the raw device of macOS is checked with an attached image file on the Mac mini, 19.12.2026); the UAC start of the reader; "Sicher anschließen" (the diskpart script) on a real Windows; SMART of a real SATA disk and of disks behind docks and controllers (the log of one NVMe SSD on Windows was read, 19.12.2026); the password dialog and the serial numbers
+BitLocker of a real computer with its TPM (only volumes with passwords, recovery keys and key files on virtual disks), a mounted volume on a computer in daily use. A Fusion Drive (macOS makes none any more: the detector follows Apple's description), raw pictures and RAR, PST, MIDI and AAC files of real programs (the tests build them by hand). Real disks behind a controller or a dock (the raw device of macOS is checked with an attached image file on the Mac mini, 19.12.2026); the UAC start of the reader; "Sicher anschließen" (the diskpart script) on a real Windows; SMART of a real SATA disk, and any dock or SAS controller that is asked directly (read for real: the log of one NVMe SSD without rights, and the temperature page of one through SCSI pass-through, 20.12.2026); the password dialog and the serial numbers
 of ioreg on a real Mac; writing a partition table to a real disk (virtual ones on Windows and macOS: 19.12.2026), and the UAC start of the writer.

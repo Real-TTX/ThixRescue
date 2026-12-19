@@ -33,6 +33,12 @@ internal static class SmartTexts
         [SmartId.NvmeBusyMinutes] = ("Zeit unter Last", "Busy time"), [SmartId.NvmePowerCycles] = ("Einschaltvorgänge", "Power cycles"), [SmartId.NvmePowerOnHours] = ("Betriebsstunden", "Power-on hours"),
         [SmartId.NvmeUnsafeShutdowns] = ("Stromausfälle im Betrieb", "Unsafe shutdowns"), [SmartId.NvmeMediaErrors] = ("Nicht korrigierbare Fehler", "Uncorrectable errors"),
         [SmartId.NvmeErrorEntries] = ("Einträge im Fehlerprotokoll", "Error log entries"),
+
+        [SmartId.ScsiTemperature] = ("Temperatur", "Temperature"), [SmartId.ScsiTemperatureLimit] = ("Höchste erlaubte Temperatur", "Highest allowed temperature"), [SmartId.ScsiPowerOnHours] = ("Betriebsstunden", "Power-on hours"),
+        [SmartId.ScsiGrownDefects] = ("Ersetzte Sektoren", "Grown defects"), [SmartId.ScsiReadCorrected] = ("Korrigierte Lesefehler", "Corrected read errors"),
+        [SmartId.ScsiReadUncorrected] = ("Nicht korrigierte Lesefehler", "Uncorrected read errors"), [SmartId.ScsiWriteCorrected] = ("Korrigierte Schreibfehler", "Corrected write errors"),
+        [SmartId.ScsiWriteUncorrected] = ("Nicht korrigierte Schreibfehler", "Uncorrected write errors"), [SmartId.ScsiVerifyUncorrected] = ("Nicht korrigierte Prüffehler", "Uncorrected verify errors"),
+        [SmartId.ScsiStartStops] = ("Starts und Stopps", "Start/stop count"), [SmartId.ScsiRead] = ("Gelesene Daten", "Data read"), [SmartId.ScsiWritten] = ("Geschriebene Daten", "Data written"),
     };
 
     public static string Name(int id) => Names.TryGetValue(id, out var name) ? T(name.De, name.En) : F("Wert {0} des Herstellers", "Maker's value {0}", id);
@@ -41,9 +47,9 @@ internal static class SmartTexts
     public static string Meaning(int id) => id switch
     {
         1 or 7 or 195 => T("Zählt je nach Hersteller etwas anderes. Bei Seagate ist eine riesige Zahl normal.", "Every maker counts something else here. A huge number is normal for Seagate."),
-        SmartId.Reallocated or 196 => T("Defekte Stellen, die die Platte durch Reserve ersetzt hat. Steigt die Zahl, geht sie kaputt.", "Defects the disk replaced by spare sectors. When the number grows, the disk is dying."),
+        SmartId.Reallocated or 196 or SmartId.ScsiGrownDefects => T("Defekte Stellen, die die Platte durch Reserve ersetzt hat. Steigt die Zahl, geht sie kaputt.", "Defects the disk replaced by spare sectors. When the number grows, the disk is dying."),
         10 => T("Der Motor kam nicht beim ersten Versuch in Gang.", "The motor did not start at the first try."),
-        SmartId.ReportedErrors => T("Lesefehler, die die Platte nicht mehr beheben konnte.", "Read errors the disk could not correct any more."),
+        SmartId.ReportedErrors or SmartId.ScsiReadUncorrected => T("Lesefehler, die die Platte nicht mehr beheben konnte.", "Read errors the disk could not correct any more."),
         SmartId.Timeouts => T("Befehle, auf die die Platte nicht rechtzeitig geantwortet hat. Oft liegt es an Strom oder Kabel.", "Commands the disk did not answer in time. Often the power or the cable is to blame."),
         SmartId.Pending => T("Diese Sektoren ließen sich zuletzt nicht lesen. Sichere die Platte, bevor es mehr werden.", "These sectors could not be read last time. Back the disk up before there are more."),
         SmartId.Uncorrectable => T("Diese Sektoren konnte die Platte auch bei der eigenen Prüfung nicht lesen.", "The disk could not read these sectors in its own check either."),
@@ -59,12 +65,12 @@ internal static class SmartTexts
     public static string Raw(SmartValue value) => value.Id switch
     {
         SmartId.Temperature or SmartId.AirflowTemperature => $"{value.Raw & 0xFF} °C",
-        SmartId.NvmeTemperature => $"{value.Raw} °C",
+        SmartId.NvmeTemperature or SmartId.ScsiTemperature or SmartId.ScsiTemperatureLimit => $"{value.Raw} °C",
         SmartId.PowerOnHours => Hours(value.Raw & 0xFFFFFF),
         SmartId.LoadedHours or SmartId.FlyingHours => Hours(value.Raw & 0xFFFFFFFF),
-        SmartId.NvmePowerOnHours => Hours(value.Raw),
+        SmartId.NvmePowerOnHours or SmartId.ScsiPowerOnHours => Hours(value.Raw),
         SmartId.NvmeBusyMinutes => Hours(value.Raw / 60),
-        SmartId.NvmeRead or SmartId.NvmeWritten => Texts.DiskSize(value.Raw),
+        SmartId.NvmeRead or SmartId.NvmeWritten or SmartId.ScsiRead or SmartId.ScsiWritten => Texts.DiskSize(value.Raw),
         SmartId.NvmeSpare or SmartId.NvmeSpareLimit or SmartId.NvmeUsed => $"{value.Raw} %",
         SmartId.NvmeWarning => value.Raw == 0 ? T("keine", "none") : Warnings(value.Raw),
         SmartId.Reallocated or SmartId.Pending or SmartId.Uncorrectable => Ui.FormatCount(value.Raw & 0xFFFFFFFF),
@@ -83,6 +89,7 @@ internal static class SmartTexts
     {
         SmartSource.Ata => T("SMART-Tabelle der Platte", "SMART table of the disk"),
         SmartSource.Nvme => T("Protokoll der NVMe-SSD", "Log of the NVMe SSD"),
+        SmartSource.Scsi => T("Protokollseiten der SAS-Platte", "Log pages of the SAS disk"),
         SmartSource.System => T("Urteil von macOS", "Verdict of macOS"),
         _ => "",
     };
@@ -100,6 +107,19 @@ internal static class SmartTexts
                 _ => T("verrät nichts", "keeps silent"),
             };
     }
+
+    /// <summary>What asking the disks directly brought.</summary>
+    public static string Asked(DirectOutcome outcome) => (outcome.Told, outcome.Silent) switch
+    {
+        (0, 0) => T("Keine angeschlossene Platte lässt sich direkt fragen.", "No connected disk can be asked directly."),
+        (0, _) => F("{0} gefragt, keine hat geantwortet. Oft lässt das Dock oder der Controller solche Fragen nicht durch.", "{0} asked, none answered. Often the dock or the controller does not pass such questions on.", Texts.Disks(outcome.Silent)),
+        (_, 0) => F("SMART-Werte von {0} gelesen.", "SMART values of {0} read.", Texts.Disks(outcome.Told)),
+        _ => F("SMART-Werte von {0} gelesen, ohne Antwort: {1}.", "SMART values of {0} read, without an answer: {1}.", Texts.Disks(outcome.Told), Texts.Disks(outcome.Silent)),
+    };
+
+    /// <summary>What happens when the disks are asked directly, for the tip of the button.</summary>
+    public static string DirectHint => T("Fragt alle Platten selbst, auch hinter USB-Docks und SAS-Controllern. Windows fragt dafür einmal nach Administratorrechten. Gelesen werden nur SMART-Werte.",
+        "Asks all disks themselves, also behind USB docks and SAS controllers. Windows asks for administrator rights once. Only SMART values are read.");
 
     /// <summary>Why there are no single values to see, and what helps.</summary>
     public static string WhyNone(DiskEntry entry)
@@ -126,13 +146,26 @@ internal static class SmartTexts
                 : T("Die einzelnen Werte erscheinen, sobald die Platte wieder angeschlossen ist.", "The single values appear as soon as the disk is connected again.");
         }
 
+        if (SmartService.CanAskDirectly(device))
+        {
+            return device.Bus switch
+            {
+                DiskBus.Usb => T("Über ein USB-Dock meldet Windows keine SMART-Werte. Klicke auf „Direkt fragen“: Viele Docks geben sie dann heraus.", "Windows reports no SMART values through a USB dock. Click “Ask directly”: many docks give them out then."),
+                DiskBus.Sas => T("Über einen SAS-Controller meldet Windows keine SMART-Werte. Klicke auf „Direkt fragen“, um die Platte selbst zu fragen.",
+                    "Windows reports no SMART values through a SAS controller. Click “Ask directly” to ask the disk itself."),
+                DiskBus.Raid => T("Über einen RAID-Controller meldet Windows keine SMART-Werte. „Direkt fragen“ hilft, wenn er die Platten einzeln durchreicht.",
+                    "Windows reports no SMART values through a RAID controller. “Ask directly” helps when it passes the disks on one by one."),
+                _ => T("Windows meldet für diese Platte keine SMART-Werte. Klicke auf „Direkt fragen“, um sie selbst zu fragen.", "Windows reports no SMART values for this disk. Click “Ask directly” to ask the disk itself."),
+            };
+        }
+
         return device.Bus switch
         {
-            DiskBus.Usb or DiskBus.SdCard => T("Über ein USB-Dock bekommt ThixRescue keine SMART-Werte. Direkt an SATA angeschlossen, zeigt die Platte sie.", "ThixRescue gets no SMART values through a USB dock. Connected to SATA directly, the disk shows them."),
+            DiskBus.Usb => T("Dieses USB-Dock gibt keine SMART-Werte heraus. Direkt am Computer angeschlossen, zeigt die Platte sie.", "This USB dock does not give out any SMART values. Connected to the computer directly, the disk shows them."),
             DiskBus.Raid => T("Hinter einem RAID-Controller sieht ThixRescue nur dessen Laufwerk, nicht die einzelnen Platten. Am SATA-Anschluss des Mainboards zeigen sie ihre Werte.",
                 "Behind a RAID controller ThixRescue only sees its drive, not the single disks. Connected to a SATA port of the mainboard, they show their values."),
-            DiskBus.Sas => T("Über einen SAS-Controller bekommt ThixRescue keine SMART-Werte. Am SATA-Anschluss des Mainboards zeigt eine SATA-Platte sie.",
-                "ThixRescue gets no SMART values through a SAS controller. Connected to a SATA port of the mainboard, a SATA disk shows them."),
+            DiskBus.Sas => T("Dieser Controller gibt keine SMART-Werte heraus. Am SATA-Anschluss des Mainboards zeigt eine SATA-Platte sie.",
+                "This controller does not give out any SMART values. Connected to a SATA port of the mainboard, a SATA disk shows them."),
             DiskBus.Virtual => T("Eine virtuelle Platte hat keine SMART-Werte.", "A virtual disk has no SMART values."),
             _ => T("Diese Platte gibt keine SMART-Werte heraus.", "This disk does not give out any SMART values."),
         };
