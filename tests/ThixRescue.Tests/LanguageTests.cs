@@ -60,7 +60,7 @@ public sealed partial class LanguageTests : IDisposable
             }
         }
 
-        var window = new MainWindow { Width = 1180, Height = 820 };
+        var window = new MainWindow { Width = 1180, Height = 1700 }; // tall: rows out of sight are not there and would not be read
         window.ShowFromTray();
         Look(window, "Disks");
         window.ShowArrays();

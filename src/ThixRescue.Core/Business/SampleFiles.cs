@@ -20,23 +20,23 @@ internal sealed class SampleFiles : IFileTree
 
     private SampleFiles()
     {
-        Folder("", "Dokumente", -40);
-        Folder("", "Fotos", -2);
-        Folder("", "Musik", -300);
-        Folder("", "Sicherung PC", -9);
-        File("", "Inventar.xlsx", 184_320, -14);
-        File("", "Lies mich.txt", 1_204, -900);
-        Folder("Fotos", "2018", -700);
-        Folder("Fotos", "2019", -360);
-        Folder("Fotos/2019", "Norwegen", -360);
-        Folder("Fotos/2019/Norwegen", "Auswahl Fotobuch", -320);
+        Folder("", T("Dokumente", "Documents"), -40);
+        Folder("", Photos, -2);
+        Folder("", T("Musik", "Music"), -300);
+        Folder("", T("Sicherung PC", "PC backup"), -9);
+        File("", T("Inventar.xlsx", "Inventory.xlsx"), 184_320, -14);
+        File("", T("Lies mich.txt", "Read me.txt"), 1_204, -900);
+        Folder(Photos, "2018", -700);
+        Folder(Photos, "2019", -360);
+        Folder($"{Photos}/2019", Norway, -360);
+        Folder(Trip, T("Auswahl Fotobuch", "Photo book"), -320);
         foreach (var (number, size, minutes) in new[] { (4471, 6_210_000L, 0), (4472, 5_930_000L, 1), (4475, 6_440_000L, 8), (4480, 6_120_000L, 746) })
         {
-            Add("Fotos/2019/Norwegen", $"IMG_{number}.jpg", FileKind.File, size, Summer.AddMinutes(minutes));
+            Add(Trip, $"IMG_{number}.jpg", FileKind.File, size, Summer.AddMinutes(minutes));
         }
 
-        Add("Fotos/2019/Norwegen", "Fjord.mp4", FileKind.File, 412_000_000, Summer.AddHours(11));
-        Add("Fotos/2019/Norwegen", "Route.pdf", FileKind.File, 2_300_000, Summer.AddDays(-30));
+        Add(Trip, "Fjord.mp4", FileKind.File, 412_000_000, Summer.AddHours(11));
+        Add(Trip, "Route.pdf", FileKind.File, 2_300_000, Summer.AddDays(-30));
     }
 
     public FileEntry Root { get; } = new() { Name = "", Kind = FileKind.Folder };
@@ -76,12 +76,19 @@ internal sealed class SampleFiles : IFileTree
     }
 
     /// <summary>The folder the pictures show.</summary>
-    public static IReadOnlyList<string> Folders { get; } = ["Fotos", "2019", "Norwegen"];
+    public static IReadOnlyList<string> Folders => [Photos, "2019", Norway];
+
+    // the snapshots are drawn in both languages
+    private static string Photos => T("Fotos", "Photos");
+
+    private static string Norway => T("Norwegen", "Norway");
+
+    private static string Trip => $"{Photos}/2019/{Norway}";
 
     /// <summary>The volume is being saved, a third is done.</summary>
     public static CopyJob Saving(OpenedSource opened) => new(opened.Volumes[0], [], OperatingSystem.IsMacOS() ? "/Volumes/Rettung" : @"R:\Rettung", opened)
     {
-        Progress = new CopyProgress(16_204, 48_210, 1_310_000_000_000, 3_940_000_000_000, "Fotos/2019/Norwegen/IMG_4475.jpg", 148_000_000, false),
+        Progress = new CopyProgress(16_204, 48_210, 1_310_000_000_000, 3_940_000_000_000, $"{Trip}/IMG_4475.jpg", 148_000_000, false),
     };
 
     /// <summary>What the search finds for <see cref="OpenArray"/>, the RAID 6 without metadata whose fourth disk is missing.</summary>
@@ -92,8 +99,8 @@ internal sealed class SampleFiles : IFileTree
         var right = new ArrayBuild { Level = RaidLevel.Raid6, MdLayout = 2, ChunkSize = 131_072, Disks = Order("WKD1F7QZ", "WKD1F8M2", "WKD1G0XB", "", "WKD1F9TT", "WKD1F7RP") };
         return
         [
-            new LayoutCandidate { Build = right, Score = 0.98, Hits = 1_468, Anchors = 1_500, Kind = ContentKind.Ext, Label = "Archiv", IsReadable = true },
-            new LayoutCandidate { Build = right with { ChunkSize = 262_144, MdLayout = 1 }, Score = 0.41, Hits = 612, Anchors = 1_500, Kind = ContentKind.Ext, Label = "Archiv" },
+            new LayoutCandidate { Build = right, Score = 0.98, Hits = 1_468, Anchors = 1_500, Kind = ContentKind.Ext, Label = T("Archiv", "Archive"), IsReadable = true },
+            new LayoutCandidate { Build = right with { ChunkSize = 262_144, MdLayout = 1 }, Score = 0.41, Hits = 612, Anchors = 1_500, Kind = ContentKind.Ext, Label = T("Archiv", "Archive") },
             new LayoutCandidate { Build = right with { ChunkSize = 524_288, MdLayout = 0 }, Score = 0.12, Hits = 180, Anchors = 1_500 },
         ];
     }
