@@ -38,7 +38,10 @@ internal sealed class BitLockerVolume : VolumeLock
     private readonly IBlockSource _source;
     private readonly int _sector;
     private readonly long[] _descriptions;
+    private const int Encrypted = 4;
+
     private readonly long _encryptedSize;
+    private readonly bool _isComplete;
     private readonly long _beginning;
     private readonly long _beginningSize;
     private readonly ushort _method;
@@ -54,6 +57,7 @@ internal sealed class BitLockerVolume : VolumeLock
     {
         (_source, _sector) = (source, sector);
         _encryptedSize = (long)Math.Min(description.UInt64(16), 1UL << 60);
+        _isComplete = description.UInt16(12) == Encrypted && description.UInt16(14) == Encrypted;
         _descriptions = [.. Enumerable.Range(0, 3).Select(index => (long)Math.Min(description.UInt64(32 + index * 8), 1UL << 60))];
         (_beginning, _beginningSize) = ((long)Math.Min(description.UInt64(56), 1UL << 60), Math.Min(description.UInt32(28), 65536) * (long)sector);
         _method = description.UInt16(HeadSize + 36);
@@ -73,7 +77,8 @@ internal sealed class BitLockerVolume : VolumeLock
 
     public override ContentKind Kind => ContentKind.BitLocker;
 
-    public override long Size => _source.Length;
+    /// <summary>While Windows was still encrypting, the description only knows how far it has come.</summary>
+    public override long Size => _isComplete ? _encryptedSize : 0;
 
     public override string Cipher => _method switch { 0x8000 or 0x8002 => "AES-CBC 128", 0x8001 or 0x8003 => "AES-CBC 256", 0x8004 => "AES-XTS 128", 0x8005 => "AES-XTS 256", _ => $"0x{_method:X4}" };
 
@@ -81,6 +86,38 @@ internal sealed class BitLockerVolume : VolumeLock
     {
         ProtectedByPassword => LockKeyKind.Password, ProtectedByRecovery => LockKeyKind.RecoveryKey, ProtectedByFile => LockKeyKind.KeyFile, >= 0x0100 and < 0x0800 => LockKeyKind.Computer, _ => LockKeyKind.Other,
     }, protector.Id.ToString().ToUpperInvariant()))];
+
+    /// <summary>
+    /// A volume whose beginning is overwritten: one of its three descriptions stands here and knows where the others are. The beginning says nothing else that is needed, so a new one is made up.
+    /// </summary>
+    /// <returns>Where the volume begins, and its first sector; null when this is no description, or no other one stands where it should.</returns>
+    public static (long Start, byte[] Boot)? Beginning(IBlockSource source, long position, Fields description)
+    {
+        if (!description.StartsWith("-FVE-FS-"u8) || description.UInt16(10) != 2)
+        {
+            return null;
+        }
+
+        var places = Enumerable.Range(0, 3).Select(index => (long)Math.Min(description.UInt64(32 + index * 8), 1UL << 60)).ToList();
+        bool IsThere(long place) => place + 512 <= source.Length && source.Read(place, 512).AsSpan().StartsWith("-FVE-FS-"u8);
+
+        // they often stand at equal distances: which of the three this one is says where most of them are
+        var (count, start) = places.Where(place => place <= position).Select(place => (places.Count(other => IsThere(position - place + other)), position - place)).DefaultIfEmpty().MaxBy(candidate => candidate.Item1);
+        if (count < 2)
+        {
+            return null;
+        }
+
+        var boot = new byte[512];
+        "-FVE-FS-"u8.CopyTo(boot.AsSpan(3));
+        for (var copy = 0; copy < places.Count; copy++)
+        {
+            BinaryPrimitives.WriteInt64LittleEndian(boot.AsSpan(176 + copy * 8), places[copy]);
+        }
+
+        (boot[12], boot[510], boot[511]) = (2, 0x55, 0xAA); // 512 bytes per sector
+        return (start, boot);
+    }
 
     public static BitLockerVolume? Read(IBlockSource source)
     {

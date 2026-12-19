@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Threading.Channels;
+using ThixRescue.Core.Encryption;
 using ThixRescue.Core.FileSystems;
 using ThixRescue.Core.Models;
 using ThixRescue.Core.Recovery;
@@ -18,6 +19,9 @@ internal sealed record PartitionContainer(string Name, IBlockSource Source, Part
 internal sealed record LostPartition(ContentKind Kind, long Start, long Size, string Label, bool FromCopy, double Score, IBlockSource Source)
 {
     public long End => Start + Size;
+
+    /// <summary>It says itself how large it is; else it goes as far as there is room.</summary>
+    public bool HasSize { get; init; } = true;
 }
 
 /// <summary>The member of an array or volume group in a lost partition: no files of its own.</summary>
@@ -293,6 +297,8 @@ internal sealed class PartitionFinder
                 || first is 0x42534658 or 0x454C4241 // XFSB, LABELONE
                 || first == 0xA92B4EFC // md
                 || first is 0x0400_2B48 or 0x0500_5848 // H+ and HX with their versions
+                || first is 0x534B554C or 0x4C554B53 && sector[4] == 0xBA && sector[5] == 0xBE // LUKS, and SKUL before the second description of its version 2
+                || first == 0x4556462D || BinaryPrimitives.ReadUInt32LittleEndian(sector[3..]) == 0x4556462D // -FVE: a description of BitLocker, or its boot sector
                 || BinaryPrimitives.ReadUInt32LittleEndian(sector[32..]) == 0x4253584E // NXSB
                 || sector.Slice(64, 8).SequenceEqual("_BHRfS_M"u8))
             {
@@ -316,6 +322,15 @@ internal sealed class PartitionFinder
         var fields = new Fields(bytes);
         switch (fields.UInt32(0))
         {
+            case 0x534B554C:
+                return TryLocked(ContentKind.Luks, position, new BlockRange(_source, position, EndOfGap(position) - position), fromCopy: false);
+            case 0x4C554B53:
+                // the second description knows how far from the beginning it stands
+                var second = position - (long)Math.Min(new Fields(bytes, isBigEndian: true).UInt64(256), long.MaxValue);
+                return second >= 0 && second < position ? TryLocked(ContentKind.Luks, second, new BlockRange(_source, second, EndOfGap(second) - second), fromCopy: true) : null;
+            case 0x4556462D:
+                return BitLockerVolume.Beginning(_source, position, fields) is var (beginning, made) && VolumeLock.Read(ContentKind.BitLocker, new BlockRange(_source, beginning, _source.Length - beginning)) is null
+                    ? TryLocked(ContentKind.BitLocker, beginning, new PatchedSource(new BlockRange(_source, beginning, EndOfGap(beginning) - beginning), 0, made), fromCopy: true) : null;
             case 0x42534658:
                 return ExamineXfs(position, bytes);
             case 0x454C4241:
@@ -346,7 +361,7 @@ internal sealed class PartitionFinder
             return place > 1UL << 50 ? null : Try(ContentKind.Btrfs, position - (long)place, (long)Math.Min(fields.UInt64(112), long.MaxValue / 2), null);
         }
 
-        if (bytes[510] == 0x55 && bytes[511] == 0xAA || fields.UInt32(3) is 0x5346544E or 0x41465845)
+        if (bytes[510] == 0x55 && bytes[511] == 0xAA || fields.UInt32(3) is 0x5346544E or 0x41465845 or 0x4556462D)
         {
             return ExamineBoot(position, bytes, fields);
         }
@@ -356,6 +371,11 @@ internal sealed class PartitionFinder
 
     private LostPartition? ExamineBoot(long position, byte[] bytes, Fields fields)
     {
+        if (ContentReader.Read(new MemorySource(bytes), 0)?.Kind == ContentKind.BitLocker)
+        {
+            return TryLocked(ContentKind.BitLocker, position, new BlockRange(_source, position, EndOfGap(position) - position), fromCopy: false);
+        }
+
         int sector = fields.UInt16(11);
         var boot = bytes[..512];
         if (fields.Slice(3, 8).SequenceEqual("NTFS    "u8))
@@ -438,6 +458,29 @@ internal sealed class PartitionFinder
         }
 
         return Try(ContentKind.Apfs, position, (long)blocks * blockSize, null);
+    }
+
+    /// <summary>Where the partition that begins here ends at the latest: at the next one of the table.</summary>
+    private long EndOfGap(long position) => _container.Taken.Where(area => area.Start > position).Select(area => area.Start).Append(_source.Length).Min();
+
+    /// <summary>An encrypted partition: nobody can look inside without its key, but its description is whole.</summary>
+    private LostPartition? TryLocked(ContentKind kind, long start, IBlockSource source, bool fromCopy)
+    {
+        if (_found.Count >= MaximumFound || _tried.Count >= MaximumTries || _container.Table.Partitions.Any(partition => partition.Start == start && !IsReplaced(partition, kind)) || _tried.Contains((kind, start)))
+        {
+            return null;
+        }
+
+        _tried.Add((kind, start));
+        if (VolumeLock.Read(kind, source) is not { } closed)
+        {
+            return null;
+        }
+
+        var size = closed.Size > 0 && closed.Size <= source.Length ? closed.Size : source.Length;
+        var found = new LostPartition(kind, start, size, "", fromCopy, 1, new BlockRange(source, 0, size)) { HasSize = closed.Size > 0 };
+        _found.Add(found);
+        return found;
     }
 
     private void AddMember(MetadataKind kind, long start, long size)

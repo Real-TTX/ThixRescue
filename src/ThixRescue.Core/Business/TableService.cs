@@ -48,7 +48,7 @@ public static class TableService
     public static bool IsBusy => Writing.CurrentCount == 0;
 
     /// <summary>Whether entering makes sense at all: the partition is in no table, and lies on a disk.</summary>
-    public static bool CanEnter(Volume volume) => volume is { IsLost: true, Container.DiskId: not null };
+    public static bool CanEnter(Volume volume) => volume is { IsLost: true, IsSizeGuessed: false, Container.DiskId: not null } && TableBuilder.CanEnter(volume.Kind);
 
     /// <summary>Checks whether the partitions can be entered.</summary>
     /// <exception cref="BusinessException">Why not.</exception>
@@ -108,6 +108,9 @@ public static class TableService
 
     /// <summary>The change of a disk that can still be taken back, the last one; null for none.</summary>
     public static TableBackup? LastChange(Guid diskId) => Backups().Where(backup => backup.DiskId == diskId && !backup.IsUndone).MaxBy(backup => backup.Written);
+
+    /// <summary>Every change ThixRescue has made to a disk, the last one first (for the report).</summary>
+    public static IReadOnlyList<TableBackup> Changes() => [.. Backups().OrderByDescending(backup => backup.Written)];
 
     /// <summary>Puts the sectors back that stood there before.</summary>
     public static async Task UndoAsync(TableBackup backup)

@@ -1,4 +1,5 @@
 using ThixRescue.Core.Business;
+using ThixRescue.Core.Encryption;
 using ThixRescue.Core.FileSystems;
 using ThixRescue.Core.Imaging;
 using ThixRescue.Core.Models;
@@ -165,7 +166,7 @@ internal static class Texts
     /// <summary>"ext · 12 TB · vg1".</summary>
     public static string VolumeLine(Volume volume) => volume.IsFound ? string.Join(" · ", Count(volume.DeletedFiles?.Count ?? 0, T("Datei", "file"), T("Dateien", "files")), DiskSize(volume.Size)) : string.Join(" · ", new[]
     {
-        volume.IsLost ? T("Gefunden", "Found") : "", volume.Detail.Length > 0 ? volume.Detail : Content(volume.Kind), volume.Size > 0 ? DiskSize(volume.Size) : "", volume.IsComputed ? T("berechnet", "computed") : volume.Location == VolumeName(volume) ? "" : volume.Location,
+        volume.IsLost ? T("Gefunden", "Found") : "", volume.IsDecrypted ? T("Entschlüsselt", "Decrypted") : "", volume.Detail.Length > 0 ? volume.Detail : Content(volume.Kind), volume.Size > 0 ? DiskSize(volume.Size) : "", volume.IsComputed ? T("berechnet", "computed") : volume.Location == VolumeName(volume) ? "" : volume.Location,
     }.Where(part => part.Length > 0));
 
     /// <summary>Why a volume has no files to show.</summary>
@@ -174,11 +175,62 @@ internal static class Texts
         OpenProblem.TooManyMissing => T("Dieses Laufwerk liegt auf Platten, die fehlen.", "This volume lies on disks that are missing."),
         OpenProblem.Unsupported => F("{0} kann ThixRescue noch nicht lesen.", "ThixRescue cannot read {0} yet.", volume.Detail),
         OpenProblem.Damaged when volume.Kind == ContentKind.Zfs => F("Der Pool lässt sich nicht lesen: {0}", "The pool cannot be read: {0}", volume.Detail),
-        OpenProblem.Damaged => F("Das Dateisystem ({0}) ist zu stark beschädigt. Die Tiefensuche findet Dateien auch ohne es.", "The file system ({0}) is too damaged. The deep search finds files without it, too.", Content(volume.Kind)),
-        OpenProblem.Encrypted => F("Dieses Laufwerk ist mit {0} verschlüsselt. ThixRescue kann es noch nicht öffnen.", "This volume is encrypted with {0}. ThixRescue cannot open it yet.", volume.Detail),
-        _ when volume.Kind is ContentKind.BitLocker or ContentKind.Luks => F("Dieses Laufwerk ist mit {0} verschlüsselt. ThixRescue kann es noch nicht öffnen.", "This volume is encrypted with {0}. ThixRescue cannot open it yet.", Content(volume.Kind)),
+        OpenProblem.Damaged when volume.Kind is not (ContentKind.BitLocker or ContentKind.Luks) => F("Das Dateisystem ({0}) ist zu stark beschädigt. Die Tiefensuche findet Dateien auch ohne es.", "The file system ({0}) is too damaged. The deep search finds files without it, too.", Content(volume.Kind)),
+        OpenProblem.Encrypted when volume.Detail.Length > 0 => F("Dieses Laufwerk ist mit {0} verschlüsselt. Das kann ThixRescue nicht öffnen.", "This volume is encrypted with {0}. ThixRescue cannot open that.", volume.Detail),
+        OpenProblem.Encrypted => F("Dieses Laufwerk ist mit {0} verschlüsselt.", "This volume is encrypted with {0}.", Content(volume.Kind)),
+        _ when volume.Kind is ContentKind.BitLocker or ContentKind.Luks => F("Dieses Laufwerk ist mit {0} verschlüsselt, und die Beschreibung der Verschlüsselung ist beschädigt. Ohne sie hilft auch der richtige Schlüssel nicht.",
+            "This volume is encrypted with {0}, and the description of the encryption is damaged. Without it even the right key does not help.", Content(volume.Kind)),
         _ => T("Hier ist kein Dateisystem, das ThixRescue kennt. Die Tiefensuche findet Dateien auch ohne eines. Ist der Verbund falsch zusammengesetzt, hilft die Suche unter „Aufbau“.", "There is no file system here that ThixRescue knows. The deep search finds files without one, too. If the array is put together wrongly, the search under “Build” helps."),
     };
+
+    /// <summary>Which keys an encrypted volume takes.</summary>
+    public static string KeyHint(Volume volume)
+    {
+        if (volume.Kind != ContentKind.BitLocker)
+        {
+            return T("Es öffnet sich mit der Passphrase oder mit einer Schlüsseldatei.", "It opens with the passphrase or with a key file.");
+        }
+
+        var ids = volume.Keys.Where(key => key is { Kind: LockKeyKind.RecoveryKey, Id.Length: > 0 }).Select(key => key.Id).ToList();
+        var parts = new List<string>();
+        if (ids.Count > 0)
+        {
+            parts.Add(F("Der Wiederherstellungsschlüssel hat 48 Ziffern und gehört zur Schlüssel-ID {0}. Er steht oft im Microsoft-Konto unter „Geräte“ oder auf einem Ausdruck.",
+                "The recovery key has 48 digits and belongs to the key ID {0}. It is often in the Microsoft account under “Devices” or on a printout.", string.Join(T(" oder ", " or "), ids)));
+        }
+        else if (volume.Keys.Any(key => key.Kind == LockKeyKind.RecoveryKey))
+        {
+            parts.Add(T("Es öffnet sich mit dem Wiederherstellungsschlüssel: 48 Ziffern in acht Gruppen.", "It opens with the recovery key: 48 digits in eight groups."));
+        }
+
+        if (volume.Keys.Any(key => key.Kind == LockKeyKind.Password))
+        {
+            parts.Add(T("Das Passwort des Laufwerks geht auch.", "The password of the drive works, too."));
+        }
+
+        if (volume.Keys.Any(key => key.Kind == LockKeyKind.KeyFile))
+        {
+            parts.Add(T("Eine Schlüsseldatei (.BEK) geht auch.", "A key file (.BEK) works, too."));
+        }
+
+        if (volume.Keys.Any(key => key.Kind == LockKeyKind.Computer))
+        {
+            parts.Add(T("Der Chip des alten Computers (TPM) und seine PIN helfen hier nicht.", "The chip of the old computer (TPM) and its PIN do not help here."));
+        }
+
+        return string.Join(" ", parts);
+    }
+
+    /// <summary>What was in an encrypted volume.</summary>
+    public static string Unlocked(IReadOnlyList<Volume> inside) => inside.Count == 1 ? T("Der Schlüssel passt. ThixRescue merkt ihn sich nicht.", "The key fits. ThixRescue does not keep it.")
+        : F("Der Schlüssel passt. Darin liegen {0}. ThixRescue merkt ihn sich nicht.", "The key fits. There are {0} inside. ThixRescue does not keep it.", Count(inside.Count, T("Laufwerk", "volume"), T("Laufwerke", "volumes")));
+
+    /// <summary>"R:" or the name of the folder.</summary>
+    public static string MountPath(MountedVolume mounted) => OperatingSystem.IsWindows() ? mounted.Path.TrimEnd('\\') : Path.GetFileName(mounted.Path);
+
+    public static string Mounted(MountedVolume mounted) => OperatingSystem.IsWindows()
+        ? F("Eingehängt als {0}, nur lesbar. Jedes Programm kann die Dateien jetzt öffnen und kopieren. Es bleibt, solange ThixRescue läuft.", "Mounted as {0}, read-only. Every program can open and copy the files now. It stays as long as ThixRescue runs.", MountPath(mounted))
+        : F("Eingehängt als „{0}“, nur lesbar. Jedes Programm kann die Dateien jetzt öffnen und kopieren. Es bleibt, solange ThixRescue läuft.", "Mounted as “{0}”, read-only. Every program can open and copy the files now. It stays as long as ThixRescue runs.", MountPath(mounted));
 
     /// <summary>What became of a file, and what is left of it; empty for an ordinary one.</summary>
     public static (string State, string Left) Condition(FileCondition condition) => condition switch
@@ -359,6 +411,12 @@ internal static class Texts
     /// <summary>How saving ended, and whether everything is whole.</summary>
     public static (string Text, bool IsGood) Outcome(CopyOutcome outcome)
     {
+        if (outcome.Job.IsImage && outcome is { IsStopped: false, Problem: null, Failed: 0 })
+        {
+            return outcome.Damaged == 0 ? (T("Das Image ist gespeichert. „Image öffnen“ unter „Platten“ zeigt es wieder.", "The image is saved. “Open image” under “Disks” shows it again."), true)
+                : (F("Das Image ist gespeichert. Was nicht lesbar war, ist darin leer: siehe „{0}“.", "The image is saved. What could not be read is empty in it: see “{0}”.", Path.GetFileName(outcome.Report)), false);
+        }
+
         var parts = new List<string> { F("{0} gespeichert", "{0} saved", Count((int)Math.Min(int.MaxValue, outcome.Saved), T("Datei", "file"), T("Dateien", "files"))) };
         if (outcome.AlreadyThere > 0)
         {

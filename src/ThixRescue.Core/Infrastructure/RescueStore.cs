@@ -11,7 +11,7 @@ internal sealed record ArrayLabel(string Letter, string Key, IReadOnlyList<Guid>
 
 /// <summary>
 /// What ThixRescue keeps of its own, on disk (SQLite, rescue.db): the known disks (table Disk, the record as JSON, the fingerprint beside it), their images
-/// (table DiskImage), the letters of the arrays (table ArrayLabel) and how those without metadata are put together (table ArrayBuild). Only the business layer uses this class; the UI never sees a query.
+/// (table DiskImage), the letters of the arrays (table ArrayLabel), how those without metadata are put together (table ArrayBuild) and what was saved (table RescueRun). Only the business layer uses this class; the UI never sees a query.
 ///
 /// The tables follow the relational rules of the project: PascalCase names, a 64-bit key "Id", the audit columns CreateDate/CreateUserId/UpdateDate/UpdateUserId
 /// and UpdateState (0 deleted, 1 created, 2 updated). Dates are Unix milliseconds (UTC). A forgotten disk is really removed: nothing of it stays.
@@ -21,7 +21,7 @@ internal static class RescueStore
     /// <summary>The one local user of a desktop installation (CreateUserId / UpdateUserId).</summary>
     public const long LocalUserId = 1;
 
-    private const int SchemaVersion = 3;
+    private const int SchemaVersion = 4;
 
     /// <summary>The JSON of the records: camelCase, enums as text.</summary>
     public static readonly JsonSerializerOptions Json = CreateJson();
@@ -238,6 +238,79 @@ internal static class RescueStore
         }
     }
 
+    public static List<RescueRun> LoadRuns()
+    {
+        lock (Gate)
+        {
+            using var command = NewCommand("SELECT Data FROM RescueRun WHERE UpdateState <> 0 ORDER BY Id");
+            using var reader = command.ExecuteReader();
+            var runs = new List<RescueRun>();
+            while (reader.Read())
+            {
+                try
+                {
+                    if (JsonSerializer.Deserialize<RescueRun>(reader.GetString(0), Json) is { } run)
+                    {
+                        runs.Add(run);
+                    }
+                }
+                catch (JsonException exception)
+                {
+                    Log.Warning($"A saved rescue could not be read ({exception.Message})");
+                }
+            }
+
+            return runs;
+        }
+    }
+
+    public static void AddRun(RescueRun run)
+    {
+        lock (Gate)
+        {
+            using var command = NewCommand("""
+                INSERT INTO RescueRun (Data, CreateDate, CreateUserId, UpdateDate, UpdateUserId, UpdateState) VALUES ($data, $now, $user, $now, $user, 1);
+                """);
+            command.Parameters.AddWithValue("$data", JsonSerializer.Serialize(run, Json));
+            AddAudit(command);
+            command.ExecuteNonQuery();
+        }
+    }
+
+    /// <summary>Removes what was saved from disks of which none is known any more.</summary>
+    public static void RemoveRunsWithout(IReadOnlyCollection<Guid> known)
+    {
+        lock (Gate)
+        {
+            var gone = new List<long>();
+            using (var command = NewCommand("SELECT Id, Data FROM RescueRun"))
+            {
+                using var reader = command.ExecuteReader();
+                while (reader.Read())
+                {
+                    try
+                    {
+                        if (JsonSerializer.Deserialize<RescueRun>(reader.GetString(1), Json)?.DiskIds.Any(known.Contains) != true)
+                        {
+                            gone.Add(reader.GetInt64(0));
+                        }
+                    }
+                    catch (JsonException)
+                    {
+                        gone.Add(reader.GetInt64(0));
+                    }
+                }
+            }
+
+            foreach (var id in gone)
+            {
+                using var delete = NewCommand("DELETE FROM RescueRun WHERE Id = $id");
+                delete.Parameters.AddWithValue("$id", id);
+                delete.ExecuteNonQuery();
+            }
+        }
+    }
+
     /// <summary>Closes the database (exit, tests).</summary>
     public static void Close()
     {
@@ -313,6 +386,15 @@ internal static class RescueStore
                     UpdateState INTEGER NOT NULL DEFAULT 1
                 );
                 CREATE TABLE IF NOT EXISTS ArrayBuild (
+                    Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    Data TEXT NOT NULL,
+                    CreateDate INTEGER NOT NULL,
+                    CreateUserId INTEGER NOT NULL,
+                    UpdateDate INTEGER NOT NULL,
+                    UpdateUserId INTEGER NOT NULL,
+                    UpdateState INTEGER NOT NULL DEFAULT 1
+                );
+                CREATE TABLE IF NOT EXISTS RescueRun (
                     Id INTEGER PRIMARY KEY AUTOINCREMENT,
                     Data TEXT NOT NULL,
                     CreateDate INTEGER NOT NULL,

@@ -67,10 +67,18 @@ public sealed class OpenedSource
             [
                 new Volume
                 {
-                    IsLost = true, IsFromCopy = partition.FromCopy, Start = partition.Start, Container = container, Location = container.Name, Kind = partition.Kind, Label = partition.Label, Size = partition.Size, Devices = [partition.Source],
+                    IsLost = true, IsFromCopy = partition.FromCopy, IsSizeGuessed = !partition.HasSize, Start = partition.Start, Container = container, Location = container.Name, Kind = partition.Kind, Label = partition.Label,
+                    Size = partition.Size, Devices = [partition.Source], Lock = VolumeLock.Read(partition.Kind, partition.Source), Problem = partition.Kind is ContentKind.BitLocker or ContentKind.Luks ? OpenProblem.Encrypted : OpenProblem.None,
                 },
             ]).ToList();
         Volumes = added.Count == 0 ? Volumes : [.. Volumes.Where(volume => !volume.IsLost), .. Volumes.Where(volume => volume.IsLost).Concat(added).OrderBy(volume => volume.Start)];
+        foreach (var volume in added)
+        {
+            if (VolumeBuilder.TryOpenWithoutKey(volume.Lock) is { } open)
+            {
+                AddUnlocked(volume, open); // Windows had left the key on the disk
+            }
+        }
     }
 
     /// <summary>
@@ -374,10 +382,49 @@ public static class RescueService
     /// <param name="isDeleted">The entries come from the list of the deleted files: they get their old folders; without any all of which something is left.</param>
     public static CopyJob Save(Volume volume, IReadOnlyList<FileEntry> entries, string target, bool isDeleted = false)
     {
+        return Start(volume, opened => new CopyJob(volume, entries, ValidateTarget(opened, target), opened, isDeleted || volume.IsFound && entries.Count == 0)); // everything of a search means everything of which something is left
+    }
+
+    /// <summary>What can be saved as an image: one with a single source – not a pool, whose content lies spread over many.</summary>
+    public static bool CanSaveImage(Volume? volume) => volume is { IsFound: false, Devices.Count: 1 };
+
+    /// <summary>Saves a volume as it is, as one raw file that other programs can open: put together from its array, decrypted, with zeros where nothing could be read.</summary>
+    public static CopyJob SaveImage(Volume volume, string target)
+    {
+        if (!CanSaveImage(volume))
+        {
+            throw new BusinessException(T("Dieses Laufwerk lässt sich nicht als Image speichern.", "This volume cannot be saved as an image."));
+        }
+
+        var source = volume.Devices[0];
+        var name = new[] { volume.Label, volume.Name, volume.Location, T("Laufwerk", "Volume") }.First(name => name.Length > 0);
+        var tree = new ImageTree(name + ".img", source);
+        var image = new Volume { Label = volume.Label, Name = name, Location = volume.Location, Kind = volume.Kind, Size = source.Length, Opener = () => tree };
+        return Start(volume, opened => new CopyJob(image, tree.List(tree.Root), ValidateTarget(opened, target), opened, isImage: true));
+    }
+
+    /// <summary>A volume as a folder with a single file: the volume.</summary>
+    private sealed class ImageTree(string name, IBlockSource source) : IFileTree
+    {
+        public FileEntry Root { get; } = new() { Name = "", Kind = FileKind.Folder };
+
+        public IReadOnlyList<FileEntry> List(FileEntry folder) => [new FileEntry { Name = name, Path = name, Size = source.Length }];
+
+        public Stream Open(FileEntry file) => source.AsStream();
+
+        public void Dispose()
+        {
+        }
+    }
+
+    /// <summary>What was saved from the disks that are known, the last one first (for the report).</summary>
+    public static IReadOnlyList<RescueRun> Runs() => [.. RescueStore.LoadRuns().OrderByDescending(run => run.Finished)];
+
+    private static CopyJob Start(Volume volume, Func<OpenedSource, CopyJob> create)
+    {
         AccessPolicy.EnsureReadingAllowed();
         var opened = _current is { } current && current.Volumes.Contains(volume) ? current : throw new BusinessException(T("Dieses Laufwerk ist nicht mehr geöffnet.", "This volume is no longer open."));
-        var folder = ValidateTarget(opened, target);
-        CopyJob job;
+        var job = create(opened);
         lock (Gate)
         {
             if (_job is not null || SearchService.IsBusy)
@@ -385,8 +432,7 @@ public static class RescueService
                 throw new BusinessException(T("Es wird gerade schon gelesen. Warte, bis das fertig ist, oder brich es ab.", "Something is being read already. Wait until that is finished, or cancel it."));
             }
 
-            // everything of a search means everything of which something is left
-            _job = job = new CopyJob(volume, entries, folder, opened, isDeleted || volume.IsFound && entries.Count == 0);
+            _job = job;
         }
 
         Changed?.Invoke(null, EventArgs.Empty);
@@ -502,6 +548,11 @@ public static class RescueService
         using (KeepAwake.Hold())
         {
             outcome = job.Run(() => ProgressChanged?.Invoke(null, job));
+        }
+
+        if (outcome.Saved + outcome.AlreadyThere + outcome.Damaged + outcome.Doubtful + outcome.Failed > 0)
+        {
+            RescueStore.AddRun(job.Describe(outcome));
         }
 
         _job = null;

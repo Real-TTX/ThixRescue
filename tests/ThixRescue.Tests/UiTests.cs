@@ -355,6 +355,76 @@ public sealed class UiTests
         window.Close();
     }
 
+    [AvaloniaFact]
+    public async Task An_encrypted_disk_is_unlocked_mounted_and_saved_as_an_image_on_the_page()
+    {
+        using var data = new TestData();
+        var array = FixtureArray.Load("bl-xts128");
+        var other = FixtureArray.Load("many-files");
+        await ExaminationService.RunAsync([data.Connect("BITLOCKER", array.Disks[0].Source!), data.Connect("ANDERE", other.Disks[0].Source!)]);
+        MountService.SupportedForTests = true;
+        Core.Infrastructure.ProcessRunner.ForTests = (_, _) => new Core.Infrastructure.ProcessResult(0, "", "");
+        try
+        {
+            var window = Open();
+            window.ShowRescue();
+            var page = window.RescuePage;
+            Wait(window, page.OpenAsync(RescueService.Sources().Single(source => source.Disk!.Serial == "BITLOCKER").Key));
+            var card = page.Unlocking!;
+            Assert.Equal((false, true, false, true), (page.MountButton.IsVisible, page.ImageButton.IsVisible, page.Message.IsVisible, card.FileButton.IsVisible));
+            Assert.Contains(TextsOf(window), text => text.Contains(array.Reports["recoveryId"].Trim('{', '}'), StringComparison.OrdinalIgnoreCase));
+            Assert.Contains("Verschlüsselt mit BitLocker (AES-XTS 128)", TextsOf(window));
+
+            // wrong, and then right
+            card.KeyBox.Text = "falsch";
+            Press(card.OpenButton);
+            WaitUntil(window, () => card.Problem is not null);
+            Assert.Equal("Dieser Schlüssel passt nicht.", card.Problem);
+            Save(window, "rescue-encrypted");
+            card.KeyBox.Text = array.Reports["recovery"];
+            Press(card.OpenButton);
+            WaitUntil(window, () => page.Table.Items.Count > 0);
+            Assert.Null(page.Unlocking);
+            Assert.StartsWith("Der Schlüssel passt.", page.Message.Text, StringComparison.Ordinal);
+            Assert.Contains(TextsOf(window), text => text.StartsWith("Entschlüsselt · NTFS", StringComparison.Ordinal));
+            Assert.Equal((true, true), (page.MountButton.IsVisible, page.ImageButton.IsVisible));
+
+            // a drive of the system: the other disk is only opened when it is taken away
+            Wait(window, page.MountAsync());
+            Assert.StartsWith("Eingehängt als", page.Message.Text, StringComparison.Ordinal);
+            var mounted = Assert.Single(MountService.Mounted);
+            Assert.Equal($"{Texts.MountPath(mounted)} trennen", ((IconLabel)page.MountButton.Content!).Text);
+            Save(window, "rescue-mounted");
+            Wait(window, page.OpenAsync(RescueService.Sources().Single(source => source.Disk!.Serial == "ANDERE").Key));
+            Assert.Contains("noch im System eingehängt", page.Message.Text, StringComparison.Ordinal);
+            Assert.Equal("BITLOCKER", RescueService.Current!.Source.Disk!.Serial);
+            Press(page.MountButton);
+            WaitUntil(window, () => MountService.Mounted.Count == 0 && page.MountButton.IsEnabled);
+            Assert.Equal("Als Laufwerk einhängen", ((IconLabel)page.MountButton.Content!).Text);
+
+            // the volume as an image: without its encryption, and it opens again like a disk
+            var target = Directory.CreateDirectory(Path.Combine(data.Folder, "Images")).FullName;
+            page.SaveTo(target, isImage: true);
+            WaitUntil(window, () => page.Message.Text?.StartsWith("Das Image ist gespeichert", StringComparison.Ordinal) == true);
+            var image = Assert.Single(Directory.GetFiles(target, "*.img", SearchOption.AllDirectories));
+            Assert.Equal(page.CurrentVolume!.Devices[0].Length, new FileInfo(image).Length);
+            var run = Assert.Single(RescueService.Runs());
+            Assert.Equal((true, 1L, new FileInfo(image).Length, ContentKind.Ntfs), (run.IsImage, run.Saved, run.Bytes, run.Kind));
+            using (var stream = File.OpenRead(image))
+            {
+                var first = new byte[512];
+                stream.ReadExactly(first);
+                Assert.Equal("NTFS    ", System.Text.Encoding.ASCII.GetString(first, 3, 8));
+            }
+
+            window.Close();
+        }
+        finally
+        {
+            MountService.SupportedForTests = null;
+        }
+    }
+
     private static void Press(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 
     [AvaloniaFact]

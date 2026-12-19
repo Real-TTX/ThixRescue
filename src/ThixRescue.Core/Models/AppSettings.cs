@@ -55,6 +55,12 @@ public sealed record AppSettings
     /// <summary>The menu at the left of the main window is folded to its icons.</summary>
     public bool IsSidebarCollapsed { get; init; }
 
+    /// <summary>What stands at the top of the report (whose disks they are, a number).</summary>
+    public string ReportTitle { get; init; } = "";
+
+    /// <summary>The notes at the end of the report.</summary>
+    public string ReportNotes { get; init; } = "";
+
     /// <summary>Image files that are shown and read like disks.</summary>
     public IReadOnlyList<string> Images { get; init; } = [];
 

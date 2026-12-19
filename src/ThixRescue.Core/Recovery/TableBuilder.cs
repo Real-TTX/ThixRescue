@@ -77,7 +77,7 @@ public static class TableBuilder
     private static readonly Guid AppleHfs = new("48465300-0000-11aa-aa11-00306543ecac");
 
     /// <summary>The kinds that can be entered.</summary>
-    public static bool CanEnter(ContentKind kind) => kind is ContentKind.Ntfs or ContentKind.Fat or ContentKind.ExFat or ContentKind.ReFs or ContentKind.Ext or ContentKind.Xfs or ContentKind.Btrfs or ContentKind.HfsPlus or ContentKind.Apfs;
+    public static bool CanEnter(ContentKind kind) => kind is ContentKind.Ntfs or ContentKind.Fat or ContentKind.ExFat or ContentKind.ReFs or ContentKind.Ext or ContentKind.Xfs or ContentKind.Btrfs or ContentKind.HfsPlus or ContentKind.Apfs or ContentKind.BitLocker;
 
     /// <summary>The changes that enter the partitions; the table there stays with everything in it. Without one a new table is made.</summary>
     /// <exception cref="TableException">They do not fit.</exception>
@@ -208,7 +208,7 @@ public static class TableBuilder
     private static byte TypeOf(TableEntry entry) => entry.Kind switch
     {
         ContentKind.Fat => entry.IsLargeFat ? (byte)0x0C : (byte)0x0E,
-        ContentKind.Ntfs or ContentKind.ExFat or ContentKind.ReFs => 0x07,
+        ContentKind.Ntfs or ContentKind.ExFat or ContentKind.ReFs or ContentKind.BitLocker => 0x07,
         ContentKind.HfsPlus or ContentKind.Apfs => 0xAF,
         _ => 0x83,
     };

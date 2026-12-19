@@ -135,9 +135,7 @@ public static class MountService
 
     private static SmbServer Start()
     {
-        // an address of its own: Windows allows one user for each address, and somebody may be connected to 127.0.0.1 already
-        var address = OperatingSystem.IsWindows() ? IPAddress.Parse("127.83.76.1") : IPAddress.Loopback;
-        return new SmbServer(address, "thixrescue", RandomNumberGenerator.GetString("abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789", 32));
+        return new SmbServer(IPAddress.Loopback, "thixrescue", RandomNumberGenerator.GetString("abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789", 32));
     }
 
     private static string ConnectWindows(SmbServer server, string share)
@@ -149,8 +147,18 @@ public static class MountService
             throw new BusinessException(T("Es ist kein Laufwerksbuchstabe mehr frei.", "No drive letter is free any more."));
         }
 
-        var result = ProcessRunner.Run("net.exe", ["use", $"{letter}:", $@"\\127.83.76.1\{share}", server.Password, $"/user:{server.User}", $"/tcpport:{server.Port}", "/persistent:no"], Patience);
-        return result.Succeeded ? $@"{letter}:\" : throw Failed(result);
+        // Windows allows one user for each name of a computer, and somebody may be connected to the first one already; other addresses of the loopback it does not reach
+        ProcessResult result = null!;
+        foreach (var host in new[] { "127.0.0.1", "localhost" })
+        {
+            result = ProcessRunner.Run("net.exe", ["use", $"{letter}:", $@"\\{host}\{share}", server.Password, $"/user:{server.User}", $"/tcpport:{server.Port}", "/persistent:no"], Patience);
+            if (result.Succeeded)
+            {
+                return $@"{letter}:\";
+            }
+        }
+
+        throw Failed(result);
     }
 
     private static string ConnectMac(SmbServer server, string share)

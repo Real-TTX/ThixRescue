@@ -20,7 +20,8 @@ namespace ThixRescue.Pages;
 
 /// <summary>
 /// "Retten": an array or disk is opened, its volumes stand side by side, the files of the chosen one below, with a preview. "Speichern nach …" saves the chosen files – or
-/// everything – to another drive. Lost partitions and deleted files are searched from here; a found partition can be entered into the table of its disk again.
+/// everything – to another drive, or the whole volume as an image. An encrypted one is opened with its key; an opened one can be shown by the system as a drive of its own. Lost partitions and
+/// deleted files are searched from here; a found partition can be entered into the table of its disk again.
 /// </summary>
 public sealed class RescuePage : UserControl, IRescuePage
 {
@@ -46,11 +47,14 @@ public sealed class RescuePage : UserControl, IRescuePage
     private readonly TableColumn _state = new(T("Zustand", "State"), new GridLength(140), row => Texts.Condition(((FileEntry)row).Condition) is var (state, left) && state.Length > 0 ? DataTable.TwoLines(state, left) : new Panel());
     private readonly TextBlock _count = new();
     private readonly ContentControl _job = new() { IsVisible = false };
+    private readonly ContentControl _unlock = new() { IsVisible = false };
     private readonly Border _preview;
     private readonly Image _picture = new() { MaxHeight = 220, Stretch = Stretch.Uniform };
     private readonly TextBlock _name = Look.Strong("");
     private readonly TextBlock _facts = Look.Muted("", MatTokens.Type.FsXs);
     private readonly Button _save = PageLayout.Primary("save", T("Alles speichern nach …", "Save everything to …"));
+    private readonly Button _mount = PageLayout.Button("monitor", T("Als Laufwerk einhängen", "Mount as a drive"));
+    private readonly Button _image = PageLayout.Button("archive", T("Als Image speichern …", "Save as an image …"));
     private readonly Button _deleted = PageLayout.Button("trash", T("Gelöschte suchen", "Search deleted files"));
     private readonly Button _deep = PageLayout.Button("zoom-in", T("Tiefensuche …", "Deep search …"));
     private readonly Button _enter = PageLayout.Button("hard-drive", T("In Tabelle eintragen …", "Enter into the table …"));
@@ -61,6 +65,7 @@ public sealed class RescuePage : UserControl, IRescuePage
     private readonly List<FileEntry> _folders = [];
     private IReadOnlyList<FileEntry> _entries = [];
     private bool _isFilling;
+    private bool _isMounting;
     private int _previewNumber;
     private string? _lastTarget;
     private OpenedSource? _opened;
@@ -119,7 +124,9 @@ public sealed class RescuePage : UserControl, IRescuePage
         };
         _table.ShowColumn(_state, false);
         _toolbar.Changed += (_, _) => ShowEntries();
-        _save.Click += async (_, _) => await SaveAsync();
+        _save.Click += async (_, _) => await SaveAsync(isImage: false);
+        _image.Click += async (_, _) => await SaveAsync(isImage: true);
+        _mount.Click += async (_, _) => await (MountService.Of(CurrentVolume) is { } mounted ? UnmountAsync(mounted) : MountAsync());
         _build.Click += (_, _) => (Ui.WindowOf(this) as MainWindow)?.ShowArray(_sources[_source.SelectedIndex].Array!.Letter, showBuild: true);
         AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Bubble);
 
@@ -130,16 +137,17 @@ public sealed class RescuePage : UserControl, IRescuePage
         _name.TextWrapping = TextWrapping.Wrap;
         Grid.SetColumn(_preview, 1);
         var body = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { _table, _preview } };
-        var top = new StackPanel { Spacing = 12, Children = { _job, Look.Line(8, _source, _reopen, _search), _notes, _volumes, _path } };
+        var top = new StackPanel { Spacing = 12, Children = { _job, Look.Line(8, _source, _reopen, _search), _notes, _volumes, _unlock, _path } };
         Content = PageLayout.List(T("Retten", "Rescue"), T("Dateien ansehen und auf ein anderes Laufwerk kopieren. Auf die Platte selbst kommt höchstens ihre Partitionstabelle, und nur, wenn du es sagst.",
                 "Look at the files and copy them to another drive. Nothing goes to the disk itself but its partition table, and only when you say so."),
-            _toolbar, _message, body, new ActionBar { Children = { _save, _enter, _deleted, _deep, _build } }, _count, top);
+            _toolbar, _message, body, new ActionBar { Children = { _save, _mount, _image, _enter, _deleted, _deep, _build } }, _count, top);
         DiskService.Changed += (_, _) => Ui.Post(RefreshSources);
         RescueService.Changed += (_, _) => Ui.Post(ShowJob);
         RescueService.ProgressChanged += (_, _) => Ui.Post(() => (_job.Content as CopyCard)?.Refresh());
         RescueService.Finished += (_, outcome) => Ui.Post(() => ShowOutcome(outcome));
         SearchService.Changed += (_, _) => Ui.Post(ShowJob);
         SearchService.ProgressChanged += (_, _) => Ui.Post(() => (_job.Content as SearchCard)?.Refresh());
+        MountService.Changed += (_, _) => Ui.Post(UpdateActions);
         Refresh();
     }
 
@@ -157,6 +165,10 @@ public sealed class RescuePage : UserControl, IRescuePage
 
     public Button BuildButton => _build;
 
+    public Button MountButton => _mount;
+
+    public Button ImageButton => _image;
+
     public Button SearchButton => _search;
 
     public Button DeletedButton => _deleted;
@@ -170,6 +182,9 @@ public sealed class RescuePage : UserControl, IRescuePage
     internal CopyCard? Card => _job.Content as CopyCard;
 
     internal SearchCard? Searching => _job.Content as SearchCard;
+
+    /// <summary>The field for the key of an encrypted volume.</summary>
+    internal UnlockCard? Unlocking => _unlock.IsVisible ? _unlock.Content as UnlockCard : null;
 
     /// <summary>The names in the path line ("Daten", "Fotos").</summary>
     public IReadOnlyList<string> PathNames => [.. _path.Children.OfType<Button>().Select(button => button.Content as string ?? "")];
@@ -211,6 +226,24 @@ public sealed class RescuePage : UserControl, IRescuePage
         {
             Select(busy.Source.Key);
             _message.Show(T("Hier wird noch gelesen. Warte, bis das fertig ist, oder brich es ab.", "Something is still being read here. Wait until that is finished, or cancel it."), InfoSeverity.Info);
+            return;
+        }
+
+        if (MountService.Mounted.Count > 0 && _opened is { } shown)
+        {
+            // it stays in sight, with the button that takes the drive away
+            Select(shown.Source.Key);
+            _message.Show(F("{0} ist noch im System eingehängt. Beim Öffnen einer anderen Quelle verschwindet das Laufwerk, auch für Programme, die gerade daraus lesen.", "{0} is still mounted in the system. Opening another source takes the drive away, also from programs that are reading from it.",
+                string.Join(", ", MountService.Mounted.Select(Texts.MountPath))), InfoSeverity.Warning);
+            _message.ShowAction(T("Trennen und öffnen", "Unmount and open"), async () =>
+            {
+                foreach (var mounted in MountService.Mounted)
+                {
+                    await MountService.UnmountAsync(mounted);
+                }
+
+                await OpenAsync(source);
+            });
             return;
         }
 
@@ -268,6 +301,7 @@ public sealed class RescuePage : UserControl, IRescuePage
     {
         _folders.Clear();
         _message.Hide();
+        ShowUnlock();
         if (_toolbar.FilterIndex == OnlyDeleted && CurrentVolume?.DeletedFiles is null)
         {
             _toolbar.FilterIndex = 0;
@@ -290,7 +324,11 @@ public sealed class RescuePage : UserControl, IRescuePage
             _entries = [];
             ShowPath();
             ShowEntries();
-            _message.Show(Texts.Problem(volume), InfoSeverity.Warning);
+            if (Unlocking is null)
+            {
+                _message.Show(Texts.Problem(volume), InfoSeverity.Warning);
+            }
+
             if (volume.Problem is OpenProblem.NoFiles or OpenProblem.Damaged && volume.Kind is not (ContentKind.BitLocker or ContentKind.Luks or ContentKind.Zfs) && SearchService.DeepPlaces(_opened).Any(place => place.Volume == volume))
             {
                 _message.ShowAction(T("Tiefensuche …", "Deep search …"), async () => await AskDeepAsync());
@@ -301,6 +339,86 @@ public sealed class RescuePage : UserControl, IRescuePage
 
         await LoadAsync(volume);
     }
+
+    // ---- Encrypted volumes -----------------------------------------------------------------------------------------------------------------
+
+    private void ShowUnlock()
+    {
+        var volume = CurrentVolume is { Problem: OpenProblem.Encrypted, Keys.Count: > 0 } closed ? closed : null;
+        if (volume is not null && (_unlock.Content as UnlockCard)?.Volume != volume)
+        {
+            var card = new UnlockCard(volume);
+            card.Unlocked += async (_, inside) => await ShowUnlockedAsync(inside);
+            _unlock.Content = card;
+        }
+
+        _unlock.IsVisible = volume is not null;
+        _unlock.Content = volume is null ? null : _unlock.Content; // what was typed goes with it
+        _table.IsVisible = volume is null;
+    }
+
+    /// <summary>The key was right: what was in the volume, its first one with files chosen.</summary>
+    private async Task ShowUnlockedAsync(IReadOnlyList<Volume> inside)
+    {
+        if (_opened is not { } opened)
+        {
+            return;
+        }
+
+        _isFilling = true;
+        _volumes.ItemsSource = opened.Volumes;
+        _volumes.SelectedItem = inside.FirstOrDefault(volume => volume.HasFiles) ?? inside.FirstOrDefault() ?? opened.Volumes.FirstOrDefault();
+        _isFilling = false;
+        await ShowVolumeAsync();
+        if (inside.Any(volume => volume.HasFiles))
+        {
+            _message.Show(Texts.Unlocked(inside), InfoSeverity.Success);
+        }
+        else if (inside.Count == 0)
+        {
+            _message.Show(T("Der Schlüssel passt. Es fehlen noch andere Teile, bevor sich etwas öffnet.", "The key fits. Other parts are still missing before something opens."), InfoSeverity.Info);
+        }
+    }
+
+    // ---- A drive of the system -------------------------------------------------------------------------------------------------------------
+
+    /// <summary>Shows the volume in the Explorer or Finder.</summary>
+    public async Task MountAsync()
+    {
+        if (CurrentVolume is not { } volume)
+        {
+            return;
+        }
+
+        (_isMounting, _mount.IsEnabled) = (true, false);
+        _message.Show(T("Wird eingehängt …", "Mounting …"), InfoSeverity.Info);
+        try
+        {
+            var mounted = await MountService.MountAsync(volume);
+            _message.Show(Texts.Mounted(mounted), InfoSeverity.Success);
+            _message.ShowAction(T("Öffnen", "Open"), () => FileSystemActions.Open(mounted.Path));
+        }
+        catch (BusinessException exception)
+        {
+            _message.Show(exception.Message, InfoSeverity.Error);
+        }
+        finally
+        {
+            _isMounting = false;
+            UpdateActions();
+        }
+    }
+
+    private async Task UnmountAsync(MountedVolume mounted)
+    {
+        (_isMounting, _mount.IsEnabled) = (true, false);
+        await MountService.UnmountAsync(mounted);
+        _isMounting = false;
+        _message.Show(T("Das Laufwerk ist getrennt.", "The drive was taken away."), InfoSeverity.Info);
+        UpdateActions();
+    }
+
+    // ---- Folders ---------------------------------------------------------------------------------------------------------------------------
 
     private async Task EnterAsync(FileEntry folder)
     {
@@ -466,7 +584,7 @@ public sealed class RescuePage : UserControl, IRescuePage
 
     // ---- Saving ------------------------------------------------------------------------------------------------------------------------
 
-    private async Task SaveAsync()
+    private async Task SaveAsync(bool isImage)
     {
         if (TopLevel.GetTopLevel(this)?.StorageProvider is not { } storage)
         {
@@ -475,16 +593,16 @@ public sealed class RescuePage : UserControl, IRescuePage
 
         var folders = await storage.OpenFolderPickerAsync(new FolderPickerOpenOptions
         {
-            Title = T("Wohin sollen die Dateien?", "Where should the files go?"), SuggestedStartLocation = _lastTarget is null ? null : await storage.TryGetFolderFromPathAsync(_lastTarget),
+            Title = isImage ? T("Wohin soll das Image?", "Where should the image go?") : T("Wohin sollen die Dateien?", "Where should the files go?"), SuggestedStartLocation = _lastTarget is null ? null : await storage.TryGetFolderFromPathAsync(_lastTarget),
         });
         if (folders.FirstOrDefault()?.TryGetLocalPath() is { } target)
         {
-            SaveTo(target);
+            SaveTo(target, isImage);
         }
     }
 
-    /// <summary>Saves the chosen files, or everything when none is chosen.</summary>
-    public void SaveTo(string target)
+    /// <summary>Saves the chosen files, or everything when none is chosen; or the volume itself as an image.</summary>
+    public void SaveTo(string target, bool isImage = false)
     {
         if (CurrentVolume is not { } volume)
         {
@@ -494,7 +612,7 @@ public sealed class RescuePage : UserControl, IRescuePage
         _message.Hide();
         try
         {
-            RescueService.Save(volume, [.. _table.SelectedItems.Cast<FileEntry>()], target, isDeleted: _toolbar.FilterIndex == OnlyDeleted);
+            _ = isImage ? RescueService.SaveImage(volume, target) : RescueService.Save(volume, [.. _table.SelectedItems.Cast<FileEntry>()], target, isDeleted: _toolbar.FilterIndex == OnlyDeleted);
             _lastTarget = target;
         }
         catch (BusinessException exception)
@@ -746,6 +864,12 @@ public sealed class RescuePage : UserControl, IRescuePage
         _save.Content = new IconLabel { Icon = "save", Text = _table.SelectedItems.Count == 0 ? isDeleted ? T("Alle gelöschten speichern nach …", "Save all deleted files to …") : T("Alles speichern nach …", "Save everything to …") : T("Auswahl speichern nach …", "Save selection to …") };
         _reopen.IsEnabled = _source.SelectedIndex >= 0 && isFree;
         _search.IsEnabled = _source.SelectedIndex >= 0 && isFree && (_opened is null || SearchService.CanSearchPartitions(_opened));
+        var mounted = MountService.Of(CurrentVolume);
+        _mount.IsVisible = mounted is not null || MountService.CanMount(CurrentVolume);
+        _mount.IsEnabled = !_isMounting && !AccessPolicy.IsReadingDisabled;
+        _mount.Content = mounted is null ? new IconLabel { Icon = "monitor", Text = T("Als Laufwerk einhängen", "Mount as a drive") } : new IconLabel { Icon = "x", Text = F("{0} trennen", "Unmount {0}", Texts.MountPath(mounted)) };
+        _image.IsVisible = RescueService.CanSaveImage(CurrentVolume);
+        _image.IsEnabled = isFree;
         _deleted.IsVisible = SearchService.CanSearchDeleted(CurrentVolume);
         _deleted.IsEnabled = isFree;
         _deep.IsVisible = SearchService.DeepPlaces(_opened).Count > 0;

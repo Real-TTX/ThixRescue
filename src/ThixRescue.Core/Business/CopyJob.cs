@@ -60,10 +60,13 @@ public sealed class CopyJob
     /// <summary>The drive refuses to write: saving ends, because the next file would fail, too.</summary>
     private sealed class TargetException(Exception inner) : Exception(inner.Message, inner);
 
-    internal CopyJob(Volume volume, IReadOnlyList<FileEntry> entries, string target, OpenedSource opened, bool isDeleted = false) =>
-        (Volume, _entries, Target, _opened, _isDeleted) = (volume, entries, target, opened, isDeleted);
+    internal CopyJob(Volume volume, IReadOnlyList<FileEntry> entries, string target, OpenedSource opened, bool isDeleted = false, bool isImage = false) =>
+        (Volume, _entries, Target, _opened, _isDeleted, IsImage) = (volume, entries, target, opened, isDeleted, isImage);
 
     public Volume Volume { get; }
+
+    /// <summary>The volume itself is saved as one file.</summary>
+    public bool IsImage { get; }
 
     /// <summary>The folder the files go to.</summary>
     public string Target { get; }
@@ -77,6 +80,14 @@ public sealed class CopyJob
     internal Task Work { get; set; } = Task.CompletedTask;
 
     public void Stop() => _stop.Cancel();
+
+    /// <summary>The numbers for the report.</summary>
+    internal RescueRun Describe(CopyOutcome outcome) => new()
+    {
+        Finished = AppClock.UtcNow, DiskIds = _opened.Source.Array?.Members.Select(member => member.DiskId).ToList() ?? (_opened.Source.Disk?.Known is { } disk ? [disk.Id] : []),
+        Volume = new[] { Volume.Label, Volume.Name, Volume.Location }.First(name => name.Length > 0 || name == Volume.Location), Kind = Volume.Kind, Target = Target, IsImage = IsImage, Saved = outcome.Saved, AlreadyThere = outcome.AlreadyThere,
+        Damaged = outcome.Damaged, Doubtful = outcome.Doubtful, Failed = outcome.Failed, Bytes = _copied, IsStopped = outcome.IsStopped || outcome.Problem is not null,
+    };
 
     internal CopyOutcome Run(Action report)
     {

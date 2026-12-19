@@ -162,7 +162,8 @@ internal sealed class VolumeBuilder
         });
     }
 
-    private static IBlockSource? TryOpenWithoutKey(VolumeLock? closed)
+    /// <summary>The content of an encrypted volume whose key lies open on the disk.</summary>
+    internal static IBlockSource? TryOpenWithoutKey(VolumeLock? closed)
     {
         try
         {

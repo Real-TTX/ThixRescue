@@ -39,7 +39,7 @@ internal abstract class VolumeLock
 
     public abstract IReadOnlyList<LockKey> Keys { get; }
 
-    /// <summary>The size of the volume inside (bytes); 0: the header does not say, it goes to the end.</summary>
+    /// <summary>The size of the encrypted volume (bytes); 0: its description does not say, it goes to the end.</summary>
     public virtual long Size => 0;
 
     /// <summary>The volume, when its key lies open on the disk itself (BitLocker was suspended); else null.</summary>

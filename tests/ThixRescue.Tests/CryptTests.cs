@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -170,6 +171,129 @@ public sealed class CryptTests(Xunit.Abstractions.ITestOutputHelper output)
         }
     }
 
+    /// <summary>The table is gone, then the beginning of the partition, too: both descriptions know their places.</summary>
+    [Theory]
+    [InlineData("bl-xts128", "password", true)]
+    [InlineData("bl-cbc256", "recovery", true)]
+    [InlineData("bl-xts256", "password", true)]
+    [InlineData("luks-lvm", "passphrase", false)]
+    public void A_lost_encrypted_partition_is_found_and_opens(string name, string key, bool knowsSize)
+    {
+        var array = FixtureArray.Load(name);
+        var partition = PartitionReader.Read(array.Disks[0].Source!).Partitions[^1];
+        foreach (var isDamaged in new[] { false, true }.Where(isDamaged => !isDamaged || knowsSize))
+        {
+            var image = ((SparseImage)array.Disks[0].Source!).Copy();
+            image.Write(0, new byte[17408]);
+            image.Write(image.Length - 16896, new byte[16896]);
+            if (isDamaged)
+            {
+                image.Write(partition.Start, new byte[4096]);
+            }
+
+            foreach (var isThorough in new[] { false, true })
+            {
+                var opened = new OpenedSource(new RescueSource(null, null), null, VolumeBuilder.Build([FixtureArray.Examine(image, 0)]));
+                var container = Assert.Single(opened.Containers);
+                var found = isThorough ? PartitionFinder.Thorough(container, null, CancellationToken.None) : PartitionFinder.Quick(container, null, CancellationToken.None);
+                opened.AddLost(container, found.Partitions);
+                if (isDamaged && !isThorough)
+                {
+                    continue; // its descriptions stand in the middle, where the quick search does not look
+                }
+
+                var closed = Assert.Single(Closed(opened));
+                Assert.Equal((partition.Start, true, isDamaged, !knowsSize), (closed.Start, closed.IsLost, closed.IsFromCopy, closed.IsSizeGuessed));
+                Assert.True(knowsSize ? closed.Size == partition.Length : closed.Size >= partition.Length, $"{closed.Size} of {partition.Length}");
+                Assert.Equal(knowsSize, TableService.CanEnter(new Volume { IsLost = true, Kind = closed.Kind, IsSizeGuessed = closed.IsSizeGuessed, Container = container with { DiskId = Guid.NewGuid() } }));
+                opened.AddUnlocked(closed, closed.Lock!.Open(array.Reports[key])!);
+                Assert.Contains(closed, opened.Volumes);
+                CheckFiles(array, opened);
+            }
+        }
+    }
+
+    [Fact]
+    public void LUKS_2_is_found_by_its_second_description()
+    {
+        var whole = (SparseImage)FixtureArray.Load("luks2").Disks[0].Source!;
+        var image = new SparseImage();
+        const int Start = 4 * 1024 * 1024;
+        for (var at = 0L; at < whole.Length; at += 1024 * 1024)
+        {
+            image.Write(Start + at, whole.Read(at, (int)Math.Min(1024 * 1024, whole.Length - at)));
+        }
+
+        image.Write(Start, new byte[4096]);
+        image.Write(Start + whole.Length + 4 * 1024 * 1024, new byte[512]);
+        var opened = new OpenedSource(new RescueSource(null, null), null, VolumeBuilder.Build([FixtureArray.Examine(image, 0)]));
+        opened.AddLost(opened.Containers[0], PartitionFinder.Quick(opened.Containers[0], null, CancellationToken.None).Partitions);
+        var closed = Assert.Single(Closed(opened));
+        Assert.Equal((Start, true, true), (closed.Start, closed.IsFromCopy, closed.IsSizeGuessed));
+        Assert.NotNull(closed.Lock!.Open(FixtureArray.Load("luks2").Reports["passphrase"]));
+    }
+
+    /// <summary>Bytes of the descriptions changed at random: an answer, or an <see cref="IOException"/>, and soon.</summary>
+    [Theory]
+    [InlineData("luks1-cbc", "passphrase")]
+    [InlineData("luks2-4k", "passphrase")]
+    [InlineData("bl-xts128", "password")]
+    [InlineData("bl-cbc256", "recovery")]
+    public void Damaged_descriptions_never_end_in_more_than_an_io_error(string name, string key)
+    {
+        var array = FixtureArray.Load(name);
+        var disk = (SparseImage)array.Disks[0].Source!;
+        var start = PartitionReader.Read(disk).Partitions.LastOrDefault()?.Start ?? 0;
+        var kind = name.StartsWith("bl", StringComparison.Ordinal) ? ContentKind.BitLocker : ContentKind.Luks;
+        var places = kind == ContentKind.BitLocker ? [.. Enumerable.Range(0, 3).Select(copy => BitConverter.ToInt64(disk.Read(start + 176 + copy * 8, 8)))] : name.StartsWith("luks2", StringComparison.Ordinal) ? [0, 16384] : new long[] { 0 };
+        var random = new Random(6);
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        var (opened, refused) = (0, 0);
+        for (var round = 0; round < 400 && watch.Elapsed < TimeSpan.FromSeconds(10); round++)
+        {
+            var image = disk.Copy();
+            for (var change = 0; change < 1 + round / 60; change++)
+            {
+                // the same change in every copy: else the good one answers
+                var (at, value) = (random.Next(round % 2 == 0 ? 700 : 4096), (byte)random.Next(256));
+                foreach (var place in places)
+                {
+                    image.Write(start + place + at, [value]);
+                }
+            }
+
+            foreach (var place in places.Length == 2 ? places : [])
+            {
+                // whoever wants to do harm gets the checksum right
+                var size = (int)Math.Clamp(BinaryPrimitives.ReadInt64BigEndian(image.Read(place + 8, 8)), 4096, 1 << 20);
+                image.Write(place + 448, new byte[64]);
+                image.Write(place + 448, SHA256.HashData(image.Read(place, size)));
+            }
+
+            var source = new BlockRange(image, start, disk.Length - start);
+            try
+            {
+                var content = VolumeLock.Read(kind, source)?.Open(array.Reports[key]);
+                if (content is null)
+                {
+                    refused++;
+                }
+                else
+                {
+                    content.Read(0, 65536);
+                    content.Read(content.Length / 2 / 4096 * 4096, 65536);
+                    opened++;
+                }
+            }
+            catch (IOException)
+            {
+                refused++;
+            }
+        }
+
+        Assert.True(opened > 3 && refused > 3, $"{opened} opened, {refused} refused");
+    }
+
     // ---- The way of a person ----------------------------------------------------------------------------------------------------------------------------
 
     [Fact]
@@ -242,7 +366,7 @@ public sealed class CryptTests(Xunit.Abstractions.ITestOutputHelper output)
         }
     }
 
-    /// <summary>The images come with a list: their passwords and the checksum of the whole readable volume.</summary>
+    /// <summary>The images come with a list: their passwords and the checksum of the whole readable volume. Of those cryptsetup cannot read itself (encryption was not finished) it has none: there the files must be.</summary>
     [Fact]
     public void Images_of_cryptsetup_are_read_as_cryptsetup_reads_them()
     {
@@ -276,13 +400,25 @@ public sealed class CryptTests(Xunit.Abstractions.ITestOutputHelper output)
             var closed = VolumeLock.Read(ContentKind.BitLocker, source);
             var keys = closed is null ? "" : string.Join(", ", closed.Keys.Select(key => key.Kind).Distinct());
             var results = new List<string>();
-            foreach (var key in new[] { "PW", "RP" }.Where(known.ContainsKey))
+            foreach (var key in new[] { "PW", "RP" }.Where(key => known.GetValueOrDefault(key) is { Length: > 0 }))
             {
                 try
                 {
                     var opened = closed?.OpenWithoutKey() ?? closed?.Open(known[key]);
-                    var hash = opened is null ? "closed" : Convert.ToHexStringLower(SHA256.HashData(opened.AsStream()));
-                    results.Add($"{key} {(hash == known.GetValueOrDefault("SHA256SUM") ? "right" : hash[..Math.Min(8, hash.Length)])}");
+                    if (opened is null)
+                    {
+                        results.Add($"{key} closed");
+                    }
+                    else if (known.GetValueOrDefault("SHA256SUM") is { Length: > 0 } sum)
+                    {
+                        results.Add($"{key} {(Convert.ToHexStringLower(SHA256.HashData(opened.AsStream())) == sum ? "right" : "wrong")}");
+                    }
+                    else
+                    {
+                        var tree = FileTrees.Open(ContentReader.Read(opened, 0)!.Kind, opened);
+                        var files = ReadAll(tree, tree.Root);
+                        results.Add($"{key} {files} files, right");
+                    }
                 }
                 catch (IOException exception)
                 {
@@ -336,6 +472,27 @@ public sealed class CryptTests(Xunit.Abstractions.ITestOutputHelper output)
                 }
             }
         }
+    }
+
+    /// <summary>Reads every file to its end; how many there are.</summary>
+    private static int ReadAll(IFileTree tree, FileEntry folder)
+    {
+        var count = 0;
+        foreach (var entry in tree.List(folder))
+        {
+            if (entry.IsFolder)
+            {
+                count += ReadAll(tree, entry);
+            }
+            else if (entry.Kind == FileKind.File)
+            {
+                using var content = tree.Open(entry);
+                content.CopyTo(Stream.Null);
+                count++;
+            }
+        }
+
+        return count;
     }
 
     /// <summary>For what does not say which space is free: stretches in which nothing stands.</summary>

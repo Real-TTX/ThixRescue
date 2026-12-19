@@ -50,6 +50,9 @@ public sealed class Volume
     /// <summary>Where a found partition begins on its disk or array (bytes).</summary>
     public long Start { get; init; }
 
+    /// <summary>How long a found partition is cannot be told: it goes as far as there is room.</summary>
+    public bool IsSizeGuessed { get; init; }
+
     /// <summary>What a found partition lies on.</summary>
     internal PartitionContainer? Container { get; init; }
 

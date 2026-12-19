@@ -14,7 +14,8 @@ internal sealed class SmbConnection(SmbServer server, TcpClient client) : IDispo
 {
     private const int MaximumMessage = 16 * 1024 * 1024;
     private const int LargestRead = 1024 * 1024;
-    private const int MaximumOpen = 10_000;
+    private const int MaximumOpen = 100_000;
+    private const int MaximumContents = 64;
     private const int AtOnce = 8;
     private const uint PipeTree = 1;
     private const string PipeShare = "IPC$";
@@ -25,6 +26,7 @@ internal sealed class SmbConnection(SmbServer server, TcpClient client) : IDispo
     private readonly ConcurrentDictionary<ulong, Session> _sessions = new();
     private readonly ConcurrentDictionary<uint, SharedFolder?> _trees = new();
     private readonly ConcurrentDictionary<ulong, OpenFile> _files = new();
+    private readonly ConcurrentQueue<OpenFile> _contents = new();
     private long _nextId = 1;
     private ushort _dialect = 0x0210;
 
@@ -190,13 +192,14 @@ internal sealed class SmbConnection(SmbServer server, TcpClient client) : IDispo
 
     private async Task SendAsync(byte[] message, CancellationToken cancellationToken)
     {
-        var length = new byte[4];
-        BinaryPrimitives.WriteInt32BigEndian(length, message.Length);
+        // in one piece: a length that travels alone makes the other side wait
+        var whole = new byte[4 + message.Length];
+        BinaryPrimitives.WriteInt32BigEndian(whole, message.Length);
+        message.CopyTo(whole, 4);
         await _writing.WaitAsync(cancellationToken);
         try
         {
-            await _stream.WriteAsync(length, cancellationToken);
-            await _stream.WriteAsync(message, cancellationToken);
+            await _stream.WriteAsync(whole, cancellationToken);
         }
         finally
         {
@@ -343,7 +346,8 @@ internal sealed class SmbConnection(SmbServer server, TcpClient client) : IDispo
 
     private const ushort SigningRequired = 3;
 
-    private uint Capabilities => _dialect == 0x0210 ? 4u : 0; // reads of more than 64 KB
+    /// <summary>Leases, and reads of more than 64 KB.</summary>
+    private uint Capabilities => _dialect == 0x0210 ? 2u | 4u : 0;
 
     private byte[] Negotiated(ushort dialect)
     {
@@ -476,7 +480,37 @@ internal sealed class SmbConnection(SmbServer server, TcpClient client) : IDispo
         last = (ulong)Interlocked.Increment(ref _nextId);
         _files[last] = new OpenFile(share, path, entry);
         const uint Opened = 1;
-        return new Answer(SmbStatus.Success, new SmbWriter().U16(89).U8(0).U8(0).U32(Opened).Bytes(Times(entry)).U64(Allocated(entry)).U64(entry.Size).U32(Attributes(entry)).U32(0).U64((long)last).U64((long)last).U32(0).U32(0).U8(0).ToArray());
+        const byte Leased = 0xFF;
+        var lease = body.UInt8(3) == Leased && !entry.IsFolder ? Lease(body) : [];
+        return new Answer(SmbStatus.Success, new SmbWriter().U16(89).U8(lease.Length > 0 ? Leased : (byte)0).U8(0).U32(Opened).Bytes(Times(entry)).U64(Allocated(entry)).U64(entry.Size).U32(Attributes(entry)).U32(0)
+            .U64((long)last).U64((long)last).U32(lease.Length > 0 ? SmbHead.Size + 88u : 0).U32((uint)lease.Length).Bytes(lease.Length > 0 ? lease : [0]).ToArray());
+    }
+
+    /// <summary>
+    /// The client may keep what it has read, and the file open: nothing ever changes here, so it never has to be taken back. macOS waits 40 ms at the end of every file without it.
+    /// </summary>
+    private static byte[] Lease(Fields body)
+    {
+        const uint ReadAndKeepOpen = 1 | 2;
+        for (var (at, left, count) = ((int)Math.Min(body.UInt32(48), int.MaxValue) - SmbHead.Size, (long)body.UInt32(52), 0); left >= 16 && at > 0 && count < 32; count++)
+        {
+            var context = body.At(at);
+            if (context.UInt16(6) == 4 && context.Slice(context.UInt16(4), 4).SequenceEqual("RqLs"u8) && context.UInt32(12) >= 32)
+            {
+                var key = context.Slice(context.UInt16(10), 16);
+                return new SmbWriter().U32(0).U16(16).U16(4).U16(0).U16(24).U32(32).Bytes("RqLs"u8).U32(0).Bytes(key).U32(context.UInt32(context.UInt16(10) + 16) & ReadAndKeepOpen).U32(0).U64(0).ToArray();
+            }
+
+            var next = context.UInt32(0);
+            if (next < 16 || next > left)
+            {
+                break;
+            }
+
+            (at, left) = (at + (int)next, left - next);
+        }
+
+        return [];
     }
 
     private Answer Close(ulong id, Fields body)
@@ -492,7 +526,7 @@ internal sealed class SmbConnection(SmbServer server, TcpClient client) : IDispo
         return new Answer(SmbStatus.Success, (isAsked ? answer.Bytes(Times(file.Entry)).U64(Allocated(file.Entry)).U64(file.Entry.Size).U32(Attributes(file.Entry)) : answer.Zeros(52)).ToArray());
     }
 
-    private static Answer Read(OpenFile file, Fields body)
+    private Answer Read(OpenFile file, Fields body)
     {
         if (file.Entry.IsFolder)
         {
@@ -508,14 +542,43 @@ internal sealed class SmbConnection(SmbServer server, TcpClient client) : IDispo
         var data = new byte[16 + (int)Math.Min(length, file.Entry.Size - offset)];
         lock (file.Gate)
         {
-            file.Content ??= file.Share.Open(file.Entry);
+            if (file.Content is null)
+            {
+                file.Content = file.Share.Open(file.Entry);
+                _contents.Enqueue(file);
+            }
+
             file.Content.Position = offset;
             file.Content.ReadExactly(data, 16, data.Length - 16);
         }
 
+        CloseOldest();
         (data[0], data[2]) = (17, SmbHead.Size + 16);
         BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(4), data.Length - 16);
         return new Answer(SmbStatus.Success, data);
+    }
+
+    /// <summary>A client keeps files open long after it has read them: their contents are closed, and opened again when it asks.</summary>
+    private void CloseOldest()
+    {
+        for (var tries = 0; _contents.Count > MaximumContents && tries < MaximumContents && _contents.TryDequeue(out var old); tries++)
+        {
+            if (!Monitor.TryEnter(old.Gate))
+            {
+                _contents.Enqueue(old); // somebody is reading it right now
+                continue;
+            }
+
+            try
+            {
+                old.Content?.Dispose();
+                old.Content = null;
+            }
+            finally
+            {
+                Monitor.Exit(old.Gate);
+            }
+        }
     }
 
     private static byte[] Times(SharedEntry entry) => new SmbWriter().U64(entry.Time).U64(entry.Time).U64(entry.Time).U64(entry.Time).ToArray();
