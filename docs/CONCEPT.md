@@ -191,6 +191,8 @@ noch nichts davon probiert.
 - BitLocker und LUKS sind selbst geschrieben. .NET bringt AES, SHA und PBKDF2 mit; AES-XTS, Argon2, BLAKE2b, der Diffusor von Windows 7 und das Auspacken der Schlüssel fehlen dort.
 - Ein verschlüsseltes Laufwerk ist danach eine Quelle wie jede andere. Darin liegende Dateisysteme, LVM, Partitionen, gelöschte Dateien und die Tiefensuche gehen also ohne eigenen Code. Liegt ein Btrfs über
   zwei verschlüsselten Platten, setzt ThixRescue es zusammen, sobald beide offen sind.
+- Hält Windows mitten im Verschlüsseln an, ist das Laufwerk gemischt: Eine Karte sagt für je 4 MB, ob sie schon verschlüsselt sind. Wie sie aufgebaut ist, steht nirgends; es wurde an angehaltenen
+  Laufwerken von Windows 11 herausgefunden. Fehlt die Karte, öffnet ThixRescue das Laufwerk nicht, statt falsche Dateien zu zeigen.
 - BitLocker legt seine Beschreibung dreimal ab, LUKS 2 zweimal. Deshalb findet sich eine verlorene Partition auch dann, wenn ihr Anfang überschrieben ist.
 - Eingehängt wird ohne Treiber: ThixRescue spielt Netzlaufwerk (SMB 2.1, nur lesend, nur auf der Loopback-Adresse), und Windows oder macOS verbinden sich damit. Ein Treiber wie Dokan oder macFUSE müsste
   installiert und auf dem Mac freigegeben werden. Windows kann das erst ab 11 24H2, vorher spricht es nur den Port 445 an, und der gehört Windows selbst.
