@@ -8,9 +8,9 @@ on:
   workflow_dispatch:
     inputs:
       set:
-        description: data (metadata), volumes (opened with their files), large (disks of terabytes) or layouts (every arrangement of Linux md)
+        description: data (metadata), volumes (opened with their files), large (disks of terabytes), layouts (every arrangement of Linux md) or deleted (deleted files)
         type: choice
-        options: [data, volumes, large, layouts]
+        options: [data, volumes, large, layouts, deleted]
         default: data
 
 permissions:
@@ -25,7 +25,7 @@ jobs:
 
       - name: Tools
         env:
-          TOOLS: mdadm lvm2 thin-provisioning-tools btrfs-progs xfsprogs ntfs-3g dosfstools exfatprogs parted gdisk jq zfsutils-linux
+          TOOLS: mdadm lvm2 thin-provisioning-tools btrfs-progs xfsprogs ntfs-3g dosfstools exfatprogs attr parted gdisk jq zfsutils-linux
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq $TOOLS "linux-modules-extra-$(uname -r)" || sudo apt-get install -y -qq $TOOLS

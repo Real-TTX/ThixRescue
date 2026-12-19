@@ -8,11 +8,11 @@
 # Needs root, loop devices and the md, dm and btrfs modules: meant for a throw-away machine (ubuntu-latest of GitHub), never for a computer with arrays of
 # its own. An array that cannot be made (no zfs module, say) is reported and left out.
 #
-# Four sets: "data" (the metadata of every kind of array), "volumes" (arrays with volume groups, partitions and file systems on them, opened by the tests) and
-# "large" (disks of terabytes, of which only what is written is kept), "layouts" (every arrangement Linux md knows, filled with numbers instead of files: which sector lies where, and what P and Q are).
+# Five sets: "data" (the metadata of every kind of array), "volumes" (arrays with volume groups, partitions and file systems on them, opened by the tests) and
+# "deleted" (file systems from which files were deleted, with their checksums from before), "large" (disks of terabytes, of which only what is written is kept), "layouts" (every arrangement Linux md knows, filled with numbers instead of files: which sector lies where, and what P and Q are).
 #
 #   sudo apt-get install -y mdadm lvm2 thin-provisioning-tools btrfs-progs xfsprogs ntfs-3g dosfstools exfatprogs zfsutils-linux jq
-#   sudo tests/fixtures/build-fixtures.sh <out> [data | volumes | large | layouts | <name of one array>]
+#   sudo tests/fixtures/build-fixtures.sh <out> [data | volumes | large | layouts | deleted | <name of one array>]
 #
 set -euo pipefail
 shopt -s inherit_errexit
@@ -20,6 +20,7 @@ shopt -s inherit_errexit
 readonly self=$(readlink -f "$0")
 readonly set_volumes=(shr lvm-thin lvm-raid md-raid0-ntfs md-raid5-parts md-raid6-xfs btrfs-packed many-files)
 readonly set_large=(large-ext4 large-xfs large-btrfs large-ntfs large-ntfs-raid0 ext4-crash)
+readonly set_deleted=(del-ntfs del-ntfs3 del-fat32 del-fat16 del-exfat del-ext4 del-ext3 del-ext2)
 readonly set_layouts=(
   layout-0-original layout-0-alternate layout-4
   layout-5-left-asymmetric layout-5-right-asymmetric layout-5-left-symmetric layout-5-right-symmetric layout-5-parity-first layout-5-parity-last
@@ -45,6 +46,7 @@ build_all() {
     volumes) sections=("${set_volumes[@]}") ;;
     layouts) sections=("${set_layouts[@]}") ;;
     large) sections=("${set_large[@]}") ;;
+    deleted) sections=("${set_deleted[@]}") ;;
     *) sections=("$set") ;;
   esac
 
@@ -896,6 +898,65 @@ build_ext4_crash() {
   save '[]'
 }
 
+# ---- Deleted files ---------------------------------------------------------------------------------------------------------------------------------------------------
+
+# build_deleted <kind> : one disk with files, some of which are deleted in the same session. The files before the deletion are listed as volume "deleted", what is left as "live".
+build_deleted() {
+  local kind=$1 size=96 type=auto options=noatime folder=$work/mnt index part=()
+  [[ $kind == fat16 ]] && size=40
+  make_images 1 "$size"
+  attach
+  case $kind in
+    ntfs | ntfs3) mkfs.ntfs --fast --force --label deleted "${disks[0]}" ;;
+    fat32) mkfs.vfat -F 32 -n DELETED "${disks[0]}" && options=utf8,noatime ;;
+    fat16) mkfs.vfat -F 16 -n DELETED "${disks[0]}" && options=utf8,noatime ;;
+    exfat) mkfs.exfat -L deleted "${disks[0]}" ;;
+    ext4) mkfs.ext4 -q -F -L deleted "${disks[0]}" ;;
+    ext3) mkfs.ext3 -q -F -L deleted "${disks[0]}" ;;
+    ext2) mkfs.ext2 -q -F -L deleted "${disks[0]}" ;;
+  esac
+  mkdir -p "$folder"
+  case $kind in
+    ntfs) mount -t ntfs-3g -o noatime,compression "${disks[0]}" "$folder" ;;
+    ntfs3) mount -t ntfs3 -o "$options" "${disks[0]}" "$folder" ;;
+    *) mount -o "$options" "${disks[0]}" "$folder" ;;
+  esac
+
+  mkdir -p "$folder/Fotos/Urlaub" "$folder/Dokumente" "$folder/Alt/Unterordner/Tief"
+  echo "this file stays" >"$folder/bleibt.txt"
+  head -c 300K /dev/urandom >"$folder/Fotos/Urlaub/bild1.bin"
+  echo "short" >"$folder/Fotos/Urlaub/Ein langer Dateiname mit Umlauten äöü und Leerzeichen.txt"
+  seq 1 3000 >"$folder/Dokumente/brief.txt"
+  seq 1 700000 >"$folder/gross.bin"
+  seq 5 20000 >"$folder/Alt/liste.txt"
+  head -c 100K /dev/urandom >"$folder/Alt/Unterordner/Tief/daten.bin"
+  : >"$folder/Dokumente/leer.txt"
+  if [[ $kind == ntfs ]]; then
+    mkdir "$folder/Gepackt"
+    setfattr -h -v 0x00000800 -n system.ntfs_attrib_be "$folder/Gepackt"
+    seq 1 90000 >"$folder/Gepackt/packed.txt"
+  fi
+  # two files that grow in turns lie in pieces
+  for ((index = 0; index < 12; index++)); do
+    head -c 60000 /dev/urandom >>"$folder/Fotos/stueckweise.bin"
+    head -c 30000 /dev/urandom >>"$folder/Fotos/bleibt auch.bin"
+    sync "$folder/Fotos/stueckweise.bin" "$folder/Fotos/bleibt auch.bin"
+  done
+  sync
+  sleep 2
+
+  list_files "$folder" deleted | jq -c 'select(.name | test("bleibt") | not)' >>"$work/files.jsonl"
+  rm "$folder/Fotos/Urlaub/bild1.bin" "$folder/Fotos/Urlaub/Ein langer"* "$folder/Dokumente/brief.txt" "$folder/Dokumente/leer.txt" "$folder/gross.bin" "$folder/Fotos/stueckweise.bin"
+  rm -r "$folder/Alt"
+  [[ $kind != ntfs ]] || rm "$folder/Gepackt/packed.txt"
+  sync
+  list_files "$folder" live >>"$work/files.jsonl"
+  umount "$folder"
+  hold_udev
+  member 0 ""
+  save '[]'
+}
+
 # Every sector of the array begins with its own number (twice, the second time plus one), the rest is empty: 16 rows of chunks on every member.
 # build_layout <level> <layout or empty>
 build_layout() {
@@ -1011,6 +1072,7 @@ build_section() {
     large-ntfs) build_large_ntfs ;;
     large-ntfs-raid0) build_large_ntfs_raid0 ;;
     ext4-crash) build_ext4_crash ;;
+    del-*) build_deleted "${name#del-}" ;;
     layout-*) IFS=- read -r _ level layout <<<"$name" && build_layout "$level" "$layout" ;;
     *) echo "unknown array: $name" >&2 && return 1 ;;
   esac
