@@ -215,7 +215,7 @@ if ($Set -eq 'bitlocker') {
 
     New-Locked 'bl-cbc128' ntfs 120 Aes128
     Wait-Encryption
-    Suspend-BitLocker -MountPoint $drive -RebootCount 0 | Out-Null # the key lies open on the disk now
+    manage-bde -protectors -disable $drive | Write-Host # the key lies open on the disk now
     Save-Locked 'bl-cbc128'
 
     # stopped in the middle: the rest is not encrypted yet
