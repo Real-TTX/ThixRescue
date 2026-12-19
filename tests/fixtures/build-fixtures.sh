@@ -8,11 +8,11 @@
 # Needs root, loop devices and the md, dm and btrfs modules: meant for a throw-away machine (ubuntu-latest of GitHub), never for a computer with arrays of
 # its own. An array that cannot be made (no zfs module, say) is reported and left out.
 #
-# Five sets: "data" (the metadata of every kind of array), "volumes" (arrays with volume groups, partitions and file systems on them, opened by the tests) and
-# "deleted" (file systems from which files were deleted, with their checksums from before), "large" (disks of terabytes, of which only what is written is kept), "layouts" (every arrangement Linux md knows, filled with numbers instead of files: which sector lies where, and what P and Q are).
+# Seven sets: "data" (the metadata of every kind of array), "volumes" (arrays with volume groups, partitions and file systems on them, opened by the tests) and
+# "deleted" (file systems from which files were deleted, with their checksums from before), "zfs" (pools with their files), "search" (disks that were formatted over, and one file of every kind), "large" (disks of terabytes, of which only what is written is kept), "layouts" (every arrangement Linux md knows, filled with numbers instead of files: which sector lies where, and what P and Q are).
 #
 #   sudo apt-get install -y mdadm lvm2 thin-provisioning-tools btrfs-progs xfsprogs ntfs-3g dosfstools exfatprogs zfsutils-linux jq
-#   sudo tests/fixtures/build-fixtures.sh <out> [data | volumes | large | layouts | deleted | <name of one array>]
+#   sudo tests/fixtures/build-fixtures.sh <out> [data | volumes | large | layouts | deleted | zfs | search | <name of one array>]
 #
 set -euo pipefail
 shopt -s inherit_errexit
@@ -21,6 +21,8 @@ readonly self=$(readlink -f "$0")
 readonly set_volumes=(shr lvm-thin lvm-raid md-raid0-ntfs md-raid5-parts md-raid6-xfs btrfs-packed many-files)
 readonly set_large=(large-ext4 large-xfs large-btrfs large-ntfs large-ntfs-raid0 ext4-crash)
 readonly set_deleted=(del-ntfs del-ntfs3 del-fat32 del-fat16 del-exfat del-ext4 del-ext3 del-ext2)
+readonly set_zfs=(zfs-everything zfs-mirrors zfs-raidz3 zfs-outdated zfs-expanded)
+readonly set_search=(formatted-ntfs formatted-fat32 formatted-exfat types)
 readonly set_layouts=(
   layout-0-original layout-0-alternate layout-4
   layout-5-left-asymmetric layout-5-right-asymmetric layout-5-left-symmetric layout-5-right-symmetric layout-5-parity-first layout-5-parity-last
@@ -47,6 +49,8 @@ build_all() {
     layouts) sections=("${set_layouts[@]}") ;;
     large) sections=("${set_large[@]}") ;;
     deleted) sections=("${set_deleted[@]}") ;;
+    zfs) sections=("${set_zfs[@]}") ;;
+    search) sections=("${set_search[@]}") ;;
     *) sections=("$set") ;;
   esac
 
@@ -994,6 +998,221 @@ PYTHON
   save_md
 }
 
+# ---- A pool with everything in it ------------------------------------------------------------------------------------------------------------------------
+
+# Nothing is mounted by a device here: the pool mounts itself below $work/mnt.
+# write_zfs <folder> : what files can be like
+write_zfs() {
+  local folder=$1 index
+  mkdir -p "$folder/Ordner mit Leerzeichen/Übung/tief/tiefer"
+  head -c 300K /dev/urandom >"$folder/random.bin"
+  seq 1 150000 >"$folder/Ordner mit Leerzeichen/numbers.txt"
+  for ((index = 0; index < 12; index++)); do
+    echo "File $index in $1" >"$folder/Ordner mit Leerzeichen/Übung/tief/file $index.txt"
+  done
+  echo "Grüße" >"$folder/Ordner mit Leerzeichen/Übung/tief/tiefer/Größe.txt"
+  : >"$folder/empty.txt"
+  truncate --size 3M "$folder/hole.bin"
+  printf 'end' >>"$folder/hole.bin"
+  ln -s random.bin "$folder/link.bin"
+  ln -s /somewhere/else/with/a/path/that/is/longer/than/sixty/characters/so/it/has/to/go/somewhere/else "$folder/far"
+}
+
+save_zfs() {
+  local index
+  zpool sync "$pool"
+  zpool export "$pool"
+  for index in "${!images[@]}"; do
+    report "zdb -l $index" zdb -l "${images[index]}" >/dev/null
+    member "$index" ""
+  done
+  save '[]'
+}
+
+# A RAID-Z2 with 4K sectors and everything a pool can have: every way to pack and every checksum, snapshots, a clone, the disk of a virtual machine, an encrypted dataset, the old
+# kind of file descriptions, large blocks, hundreds of files in a folder.
+build_zfs_everything() {
+  modprobe zfs
+  make_images 5 192
+  zpool create -f -o cachefile=none -o ashift=12 -O mountpoint="$work/mnt" -O compression=lz4 -O atime=off "$pool" raidz2 "${images[@]}"
+  local kind
+  fill_many "$work/mnt" ""
+  : >"$work/files.jsonl"
+  for kind in off lzjb gzip zle zstd; do
+    zfs create -o "compression=$kind" "$pool/$kind"
+    write_zfs "$work/mnt/$kind"
+  done
+  for kind in fletcher2 sha256 sha512 skein edonr blake3; do
+    if zfs create -o "checksum=$kind" "$pool/$kind"; then
+      seq 7 60000 >"$work/mnt/$kind/numbers.txt"
+    fi
+  done
+  zfs create -o version=4 "$pool/alt"
+  write_zfs "$work/mnt/alt"
+  zfs create -o recordsize=1M -o dnodesize=auto -o xattr=sa "$pool/gross"
+  head -c 5M /dev/zero | tr '\0' 'x' >"$work/mnt/gross/gross.bin"
+  head -c 400K /dev/urandom >>"$work/mnt/gross/gross.bin"
+  setfattr -n user.note -v "$(seq 1 60 | tr '\n' ' ')" "$work/mnt/gross/gross.bin"
+  zfs create "$pool/gross/Kind"
+  echo "a dataset in a dataset" >"$work/mnt/gross/Kind/innen.txt"
+  echo "geheimes Passwort" | zfs create -o encryption=on -o keyformat=passphrase -o keylocation=prompt "$pool/geheim"
+  echo "nobody reads this" >"$work/mnt/geheim/geheim.txt"
+
+  # as it was yesterday, and what became of it
+  zpool sync "$pool"
+  zfs snapshot "$pool/zstd@gestern"
+  zfs clone "$pool/zstd@gestern" "$pool/klon"
+  echo "only in the clone" >"$work/mnt/klon/neu.txt"
+  rm "$work/mnt/zstd/random.bin"
+  echo "after the snapshot" >"$work/mnt/zstd/after.txt"
+
+  zfs create -V 32M -o volblocksize=16K "$pool/vm"
+  udevadm settle || true
+  mkfs.ext4 -q -F -L vmdisk "/dev/zvol/$pool/vm"
+  mkdir -p "$work/vm"
+  mount "/dev/zvol/$pool/vm" "$work/vm"
+  seq 1 100000 >"$work/vm/in der Maschine.txt"
+  sync
+  list_files "$work/vm" vm >>"$work/files.jsonl"
+  umount "$work/vm"
+
+  zpool sync "$pool"
+  list_files "$work/mnt" "" | jq -c 'select((.name | startswith("viele/") | not) and (.name | startswith("geheim/") | not))' >>"$work/files.jsonl"
+  jq -n --arg sha256 "$(cd "$work/mnt/viele" && sha256sum -- * | cut -d ' ' -f 1 | sha256sum | cut -d ' ' -f 1)" '{volume: "", name: "viele/", size: 400, sha256: $sha256}' >>"$work/files.jsonl"
+  list_files "$work/mnt/zstd/.zfs/snapshot/gestern" "zstd@gestern" >>"$work/files.jsonl"
+  report "zfs list" zfs list -t all -o name,type,used,version "$pool" -r >/dev/null
+  save_zfs
+}
+
+# Two mirrors side by side and a disk for the log.
+build_zfs_mirrors() {
+  modprobe zfs
+  make_images 5 64
+  zpool create -f -o cachefile=none -O mountpoint="$work/mnt" "$pool" mirror "${images[@]:0:2}" mirror "${images[@]:2:2}" log "${images[4]}"
+  write_zfs "$work/mnt"
+  seq 1 900000 >"$work/mnt/many.txt"
+  sync
+  list_files "$work/mnt" "" >>"$work/files.jsonl"
+  save_zfs
+}
+
+build_zfs_raidz3() {
+  modprobe zfs
+  make_images 7 64
+  zpool create -f -o cachefile=none -O mountpoint="$work/mnt" "$pool" raidz3 "${images[@]}"
+  write_zfs "$work/mnt"
+  list_files "$work/mnt" "" >>"$work/files.jsonl"
+  save_zfs
+}
+
+# The second disk was away while files were written: what it has is old.
+build_zfs_outdated() {
+  modprobe zfs
+  make_images 4 64
+  zpool create -f -o cachefile=none -O mountpoint="$work/mnt" "$pool" raidz1 "${images[@]}"
+  write_zfs "$work/mnt"
+  zpool sync "$pool"
+  zpool offline "$pool" "${images[1]}"
+  seq 3 300000 >"$work/mnt/later.txt"
+  seq 9 120000 >"$work/mnt/Ordner mit Leerzeichen/numbers.txt"
+  rm "$work/mnt/random.bin"
+  zpool sync "$pool"
+  list_files "$work/mnt" "" >>"$work/files.jsonl"
+  save_zfs
+}
+
+# A RAID-Z1 that got a disk more: the old blocks keep their narrower stripes.
+build_zfs_expanded() {
+  modprobe zfs
+  make_images 4 96
+  zpool create -f -o cachefile=none -O mountpoint="$work/mnt" "$pool" raidz1 "${images[@]:0:3}"
+  write_zfs "$work/mnt"
+  seq 1 500000 >"$work/mnt/before.txt"
+  zpool sync "$pool"
+  zpool attach -w "$pool" raidz1-0 "${images[3]}"
+  seq 2 500000 >"$work/mnt/behind.txt"
+  list_files "$work/mnt" "" >>"$work/files.jsonl"
+  report "zpool status" zpool status "$pool" >/dev/null
+  save_zfs
+}
+
+# ---- What was formatted over, and files without any file system ------------------------------------------------------------------------------------------------------
+
+# write_photos <folder> : folders with so many files that they need several clusters, pictures that can be told by their content, a file in pieces
+write_photos() {
+  local folder=$1 index
+  mkdir -p "$folder/DCIM/100KAMERA" "$folder/DCIM/101KAMERA" "$folder/Dokumente/Briefe/Entwürfe"
+  for ((index = 1; index <= 60; index++)); do
+    convert -size 160x120 -seed "$index" plasma:fractal -quality 60 "$folder/DCIM/100KAMERA/IMG_$(printf %04d "$index").JPG"
+  done
+  for ((index = 61; index <= 70; index++)); do
+    convert -size 640x480 -seed "$index" plasma:fractal -quality 80 "$folder/DCIM/101KAMERA/Urlaub am Meer, Bild $index.jpg"
+  done
+  echo "Sehr geehrte Damen und Herren," >"$folder/Dokumente/Briefe/Brief 1.txt"
+  seq 1 20000 >"$folder/Dokumente/Briefe/Entwürfe/lang.txt"
+  convert -size 300x200 plasma:blue-red "$folder/Dokumente/Bild.png"
+  (cd "$folder/Dokumente" && 7z a -bd -mx=1 Archiv.zip Briefe >/dev/null)
+  for ((index = 0; index < 8; index++)); do
+    head -c 60000 /dev/urandom >>"$folder/Dokumente/stueckweise.bin"
+    head -c 30000 /dev/urandom >>"$folder/Dokumente/daneben.bin"
+    sync "$folder/Dokumente/stueckweise.bin" "$folder/Dokumente/daneben.bin"
+  done
+  sync
+}
+
+# build_formatted <kind> : files, then the quick format of the same kind, then one new file.
+build_formatted() {
+  local kind=$1 options=noatime folder=$work/mnt
+  make_images 1 128
+  attach
+  format() {
+    case $kind in
+      ntfs) mkfs.ntfs --fast --force --label "$1" "${disks[0]}" ;;
+      fat32) mkfs.vfat -F 32 -n "$1" "${disks[0]}" && options=utf8,noatime ;;
+      exfat) mkfs.exfat -L "$1" "${disks[0]}" ;;
+    esac
+  }
+  format ALT
+  mkdir -p "$folder"
+  mount -o "$options" "${disks[0]}" "$folder"
+  write_photos "$folder"
+  list_files "$folder" before >>"$work/files.jsonl"
+  umount "$folder"
+  format NEU
+  mount -o "$options" "${disks[0]}" "$folder"
+  echo "the first file after the format" >"$folder/neu.txt"
+  sync
+  list_files "$folder" live >>"$work/files.jsonl"
+  umount "$folder"
+  hold_udev
+  member 0 ""
+  save '[]'
+}
+
+# One file of every kind ThixRescue knows by its content, written by the programs people use; then another file system over it.
+build_types() {
+  local folder=$work/mnt
+  make_images 1 160
+  attach
+  mkfs.ext4 -q -F -E lazy_itable_init=0 "${disks[0]}"
+  mkdir -p "$folder" "$work/made"
+  bash "$(dirname "$self")/build-types.sh" "$work/made"
+  mount -o noatime "${disks[0]}" "$folder"
+  local file
+  for file in "$work/made"/*; do
+    cp "$file" "$folder/"
+    sync "$folder/$(basename "$file")"
+  done
+  sync
+  (cd "$folder" && filefrag -- * || true)
+  list_files "$folder" types | jq -c 'select(.name | startswith("lost+found") | not)' >>"$work/files.jsonl"
+  umount "$folder"
+  mkfs.exfat -L NEU "${disks[0]}"
+  hold_udev
+  member 0 ""
+  save '[]'
+}
+
 # ---- ZFS and Btrfs -------------------------------------------------------------------------------------------------------------------------------------------------
 
 build_zfs() {
@@ -1057,6 +1276,9 @@ build_section() {
     lvm) build_lvm ;;
     nas) build_nas ;;
     zfs-raidz1) build_zfs ;;
+    zfs-*) "build_zfs_${name#zfs-}" ;;
+    formatted-*) build_formatted "${name#formatted-}" ;;
+    types) build_types ;;
     btrfs-raid1) build_btrfs ;;
     shr) build_shr ;;
     lvm-thin) build_lvm_thin ;;

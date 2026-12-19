@@ -1,7 +1,8 @@
 # Makes disks with deleted files as Windows itself leaves them: NTFS with packed files, links and the recycle bin, FAT32 with more than 65,536 clusters, exFAT beside a partition
 # that was deleted. Works on virtual disks (diskpart), so only on a throw-away Windows runner of GitHub (.github/workflows/fixtures.yml, set "windows") – never on a PC somebody uses.
-#   pwsh tests/fixtures/build-windows.ps1 <folder>
-param([Parameter(Mandatory)][string]$Target)
+# The set "formatted": disks with files that Windows then formatted (the quick way).
+#   pwsh tests/fixtures/build-windows.ps1 <folder> [windows | formatted]
+param([Parameter(Mandatory)][string]$Target, [string]$Set = 'windows')
 
 $ErrorActionPreference = 'Stop'
 if (-not $env:GITHUB_ACTIONS) { throw 'This script changes the disks of the computer: it only runs on GitHub.' }
@@ -118,6 +119,44 @@ function Save-Disk([string]$Name, [object[]]$Files, [hashtable]$Reports) {
     [ordered]@{
         array = $Name; kernel = [Environment]::OSVersion.VersionString; partitions = @(); members = @([ordered]@{ file = '0.img.gz'; serial = ''; memberships = @() }); files = @($Files); reports = $Reports
     } | ConvertTo-Json -Depth 6 | Set-Content -Encoding utf8NoBOM "$folder\expected.json"
+}
+
+# ---- Formatted over ----------------------------------------------------------------------------------------------------------------------------
+
+# A picture that differs with its number.
+function Write-Picture([string]$Path, [int]$Number) {
+    $picture = [Drawing.Bitmap]::new(160, 120)
+    for ($y = 0; $y -lt 120; $y++) { for ($x = 0; $x -lt 160; $x++) { $picture.SetPixel($x, $y, [Drawing.Color]::FromArgb(($x * 3 + $Number * 11 + $x * $y) % 256, ($y * 2 + $Number * 7) % 256, ($x + $y * 5 + $Number) % 256)) } }
+    [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($Path)) | Out-Null
+    $picture.Save($Path, [Drawing.Imaging.ImageFormat]::Jpeg)
+    $picture.Dispose()
+}
+
+if ($Set -eq 'formatted') {
+    Add-Type -AssemblyName System.Drawing.Common -ErrorAction SilentlyContinue
+    Add-Type -AssemblyName System.Drawing -ErrorAction SilentlyContinue
+    foreach ($kind in 'ntfs', 'fat32', 'exfat') {
+        $size = if ($kind -eq 'ntfs') { 400 } else { 160 }
+        Invoke-Diskpart "create vdisk file=$work\win-formatted-$kind.vhd maximum=$size type=fixed", 'attach vdisk', 'convert mbr', 'create partition primary', "format fs=$kind label=alt quick", 'assign letter=R'
+        Write-Files
+        1..330 | ForEach-Object { Write-Text "$drive\Viele\Datei mit einem langen Namen $_.txt" 1 }
+        1..40 | ForEach-Object { Write-Picture ("$drive\DCIM\100KAMERA\IMG_{0:0000}.JPG" -f $_) $_ }
+        if ($kind -eq 'ntfs') {
+            Write-Text "$drive\Komprimiert\liste.txt" 30000
+            compact /c "$drive\Komprimiert\liste.txt" | Write-Host
+        }
+        Write-VolumeCache R
+        $files = @(Get-Files 'before')
+        Format-Volume -DriveLetter R -FileSystem $kind.ToUpperInvariant() -NewFileSystemLabel neu -Force | Out-String | Write-Host
+        Write-Text "$drive\neu.txt" 3
+        Write-VolumeCache R
+        $files += @(Get-Files 'live')
+        $reports = @{}
+        if ($kind -eq 'ntfs') { $reports.fsutil = (fsutil fsinfo ntfsinfo R: | Out-String) }
+        Save-Disk "win-formatted-$kind" $files $reports
+    }
+    Get-ChildItem -Recurse -File $Target | Format-Table FullName, Length | Out-String | Write-Host
+    return
 }
 
 # ---- NTFS --------------------------------------------------------------------------------------------------------------------------------
