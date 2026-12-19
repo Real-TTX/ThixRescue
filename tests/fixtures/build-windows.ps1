@@ -124,6 +124,7 @@ function Save-Disk([string]$Name, [object[]]$Files, [hashtable]$Reports) {
 
 Invoke-Diskpart "create vdisk file=$work\win-ntfs.vhd maximum=200 type=fixed", 'attach vdisk', 'convert gpt', 'create partition primary', 'format fs=ntfs label=windows quick', 'assign letter=R'
 Write-Files
+fltmc attach Wof $drive | Write-Host # the filter that packs files is not on every drive
 foreach ($kind in 'lzx', 'xpress4k', 'xpress8k', 'xpress16k') {
     foreach ($place in 'Gepackt', 'GepacktWeg') {
         Write-Text "$drive\$place\$kind.txt" 4000
