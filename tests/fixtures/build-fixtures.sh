@@ -1138,6 +1138,12 @@ build_zfs_expanded() {
 
 # ---- What was formatted over, and files without any file system ------------------------------------------------------------------------------------------------------
 
+# The programs that format tell the disk to forget everything first (TRIM): as after the format of a hard disk this one must not.
+attach_without_trim() {
+  attach
+  echo 0 >"/sys/block/$(basename "${disks[0]}")/queue/discard_max_bytes"
+}
+
 # write_photos <folder> : folders with so many files that they need several clusters, pictures that can be told by their content, a file in pieces
 write_photos() {
   local folder=$1 index
@@ -1164,7 +1170,7 @@ write_photos() {
 build_formatted() {
   local kind=$1 options=noatime folder=$work/mnt
   make_images 1 128
-  attach
+  attach_without_trim
   format() {
     case $kind in
       ntfs) mkfs.ntfs --fast --force --label "$1" "${disks[0]}" ;;
@@ -1193,7 +1199,7 @@ build_formatted() {
 build_types() {
   local folder=$work/mnt
   make_images 1 160
-  attach
+  attach_without_trim
   mkfs.ext4 -q -F -E lazy_itable_init=0 "${disks[0]}"
   mkdir -p "$folder" "$work/made"
   bash "$(dirname "$self")/build-types.sh" "$work/made"

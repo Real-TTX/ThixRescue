@@ -26,13 +26,33 @@ list_files() { # list_files <folder> <volume>
   (cd "$1" && find . -type f -not -path './.fseventsd/*' -not -path './.Spotlight-V100/*' -not -path './.Trashes/*' -not -name '.DS_Store' | sed 's|^\./||' | LC_ALL=C sort | while read -r file; do entry "$2" "$file" "$file"; done)
 }
 
+# As in build-fixtures.sh: "SPARSE", the length, then every block of 4 KiB that holds something behind its offset.
+pack_sparse() {
+  python3 - "$1" <<'PYTHON'
+import os, struct, sys
+image = os.open(sys.argv[1], os.O_RDONLY)
+size = os.lseek(image, 0, os.SEEK_END)
+out = sys.stdout.buffer
+out.write(b"SPARSE\0\0" + struct.pack("<Q", size))
+position = 0
+while position < size:
+    block = os.pread(image, 1 << 20, position)
+    if block.count(0) != len(block):
+        for start in range(0, len(block), 4096):
+            part = block[start:start + 4096]
+            if part.count(0) != len(part):
+                out.write(struct.pack("<Q", position + start) + part.ljust(4096, b"\0"))
+    position += len(block)
+PYTHON
+}
+
 save() { # save <name> <images…>
   local name=$1 index=0 image
   shift
   mkdir -p "$out/$name"
   : >"$work/members.jsonl"
   for image in "$@"; do
-    gzip -9 -n -c "$image" >"$out/$name/$index.img.gz"
+    pack_sparse "$image" | gzip -9 -n >"$out/$name/$index.img.gz"
     jq -nc --arg file "$index.img.gz" '{file: $file, serial: "", memberships: []}' >>"$work/members.jsonl"
     index=$((index + 1))
   done
@@ -50,7 +70,7 @@ write_random() { mkdir -p "$(dirname "$1")"; head -c "$2" /dev/urandom >"$1"; }
 # ---- Files of every kind ------------------------------------------------------------------------------------------------------------------
 
 files=$work/files.img
-mkfile -n 220m "$files"
+mkfile -n 2g "$files" # a container takes one volume for every 512 MB
 disk=$(attach "$files")
 diskutil partitionDisk "$disk" 1 GPT APFS Daten 100%
 container=$(diskutil info -plist /Volumes/Daten | plutil -extract ParentWholeDisk raw -)
