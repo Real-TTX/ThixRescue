@@ -166,6 +166,79 @@ public sealed class UiTests
     }
 
     [AvaloniaFact]
+    public void An_array_without_metadata_is_searched_opened_and_its_files_are_saved()
+    {
+        using var data = new TestData();
+        var array = FixtureArray.Load("large-btrfs");
+        for (var index = 0; index < array.Disks.Count; index++)
+        {
+            var image = ((SparseImage)array.Disks[index].Source!).Copy();
+            image.Write(0, new byte[65536]); // the metadata of the array is gone
+            data.Connect($"SN-{index}", image, model: "WDC WD40EFRX");
+        }
+
+        var window = Open();
+        Wait(window, window.DisksPage.ExamineAsync());
+        foreach (var disk in DiskService.Known)
+        {
+            DiskService.Assign(disk.Id, "A", null);
+        }
+
+        window.ShowArray("A");
+        Settle(window);
+        var page = Assert.IsType<ArrayPage>(window.CurrentPage);
+        Press(page.FilesButton);
+        Settle(window);
+        Assert.Contains("braucht ThixRescue den Aufbau", page.Build.Message.Text, StringComparison.Ordinal);
+        Assert.IsType<ArrayPage>(window.CurrentPage);
+
+        Press(page.Build.SearchButton);
+        WaitUntil(window, () => !page.Build.IsSearching);
+        var found = string.Join("\n", page.Build.Suggestions.Items.Cast<Core.Volumes.LayoutCandidate>().Select(candidate => $"{candidate.Score:P2} {candidate.Hits}/{candidate.Anchors} {candidate.IsReadable} {candidate.Build.Level} {candidate.Build.ChunkSize} {candidate.Build.MdLayout} {candidate.Build.DataStart} {string.Join(",", candidate.Build.Disks)}"));
+        Assert.True(page.Build.Message.Text!.StartsWith("Aufbau gefunden", StringComparison.Ordinal), found);
+        Assert.Equal((2, 4, 0), (page.Build.LevelChoice.SelectedIndex, page.Build.ChunkChoice.SelectedIndex, page.Build.LayoutChoice.SelectedIndex)); // RAID 5, 64 KB, left symmetric
+        Assert.Equal(["SN-0", "SN-1", "SN-2"], page.Build.OrderChoices.Select(choice => ((string)choice.SelectedItem!)[..4]));
+        Assert.Contains("Ordner lesbar", page.Build.ResultText, StringComparison.Ordinal);
+        Save(window, "build-found");
+
+        // a value changed by hand: the suggestion is no longer chosen
+        page.Build.ChunkChoice.SelectedIndex = 5;
+        Settle(window);
+        Assert.Null(page.Build.Suggestions.SelectedItem);
+        page.Build.Suggestions.SelectedIndex = 0;
+        Settle(window);
+
+        Press(page.FilesButton);
+        WaitUntil(window, () => window.RescuePage.Table.Items.Count > 0);
+        var rescue = Assert.IsType<RescuePage>(window.CurrentPage);
+        Assert.StartsWith("Verbund A · RAID 5", rescue.SourceChoice.SelectedItem as string, StringComparison.Ordinal);
+        Wait(window, rescue.EnterAsync(["Ordner mit Leerzeichen", "Übung"]));
+        Assert.Equal(["volume_1", "Ordner mit Leerzeichen", "Übung"], rescue.PathNames);
+        Assert.Equal(["tief"], rescue.Table.Items.Select(entry => ((Core.FileSystems.FileEntry)entry).Name));
+        Save(window, "rescue");
+
+        var target = Path.Combine(data.Folder, "Gerettet");
+        Directory.CreateDirectory(target);
+        rescue.Table.Select([rescue.Table.Items[0]]);
+        Settle(window);
+        Assert.Contains("Auswahl speichern nach …", TextsOf(window));
+        rescue.SaveTo(target);
+        WaitUntil(window, () => rescue.Message.Text?.StartsWith("41 Dateien gespeichert", StringComparison.Ordinal) == true);
+        Assert.Equal("Grüße", File.ReadAllText(Path.Combine(target, "tief", "tiefer", "Größe.txt")).Trim());
+
+        rescue.SaveTo(Path.Combine(target, "gibt es nicht"));
+        Assert.Equal("Diesen Ordner gibt es nicht.", rescue.Message.Text);
+
+        // the places are on the card now
+        window.ShowArrays();
+        Settle(window);
+        Assert.Contains("Platz 2", TextsOf(window));
+        window.Close();
+    }
+
+    private static void Press(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+
+    [AvaloniaFact]
     public void Connecting_safely_is_a_switch_that_says_what_it_did()
     {
         using var data = new TestData();
@@ -204,7 +277,7 @@ public sealed class UiTests
             Assert.Equal("8 Platten angeschlossen, 6 gemerkt", window.StatusLine);
             foreach (var (key, page, name) in new (PhysicalKey Key, Type Page, string Name)[]
                      {
-                         (PhysicalKey.Digit2, typeof(ArraysPage), "arrays"), (PhysicalKey.Digit3, typeof(ImagesPage), "images"), (PhysicalKey.Comma, typeof(SettingsPage), "settings"), (PhysicalKey.Digit1, typeof(DisksPage), "disks"),
+                         (PhysicalKey.Digit2, typeof(ArraysPage), "arrays"), (PhysicalKey.Digit3, typeof(RescuePage), "rescue"), (PhysicalKey.Digit4, typeof(ImagesPage), "images"), (PhysicalKey.Comma, typeof(SettingsPage), "settings"), (PhysicalKey.Digit1, typeof(DisksPage), "disks"),
                      })
             {
                 window.KeyPressQwerty(key, CommandModifier);
@@ -249,6 +322,8 @@ public sealed class UiTests
         Assert.Equal((1180, 820), PictureSize(folder, "main-disks-dark.png"));
         Assert.Contains("main-arrays-light.png", report.Written);
         Assert.Contains("main-images-light.png", report.Written);
+        Assert.Contains("main-rescue-light.png", report.Written);
+        Assert.Contains("main-array-build-dark.png", report.Written);
         Assert.Equal((64, 64), PictureSize(folder, "tray-icon-windows.png"));
 
         // Clock, version and computer name run and read as before.
@@ -376,7 +451,7 @@ public sealed class UiTests
         var entries = tray.Menu.Build();
         Assert.Equal($"ThixRescue {AppInfo.Version}", entries[0].Text);
         Assert.Equal("ThixRescue öffnen", entries[3].Text);
-        Assert.Equal(["Platten", "Verbünde", "Sichern"], entries.Where(entry => entry.Role == MatTrayRole.Own).Select(entry => entry.Text));
+        Assert.Equal(["Platten", "Verbünde", "Retten", "Sichern"], entries.Where(entry => entry.Role == MatTrayRole.Own).Select(entry => entry.Text));
         Assert.Equal(MatState.Running, Tray.TrayIcon.State);
         Assert.Equal("Beenden", entries[^1].Text);
 

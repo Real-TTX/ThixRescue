@@ -1,6 +1,7 @@
 using ThixRescue.Core.Business;
 using ThixRescue.Core.Imaging;
 using ThixRescue.Core.Models;
+using ThixRescue.Core.Volumes;
 
 namespace ThixRescue;
 
@@ -120,6 +121,130 @@ internal static class Texts
         ParityLayout.ParityLast => T("Parität hinten", "parity last"),
         _ => "",
     };
+
+    /// <summary>An arrangement by its number of Linux md.</summary>
+    public static string MdLayout(RaidLevel level, int layout) => (level, layout) switch
+    {
+        (RaidLevel.Raid10, 0x102) => T("nebeneinander", "side by side"),
+        (RaidLevel.Raid10, 0x10201) => T("um einen Stripe versetzt", "one stripe further"),
+        (RaidLevel.Raid10, 0x201) => T("in der zweiten Hälfte", "in the second half"),
+        (RaidLevel.Raid10, _) => F("{0} nebeneinander, {1} entfernt", "{0} side by side, {1} far", layout & 0xFF, (layout >> 8) & 0xFF),
+        (_, 0) => Layout(ParityLayout.LeftAsymmetric),
+        (_, 1) => Layout(ParityLayout.RightAsymmetric),
+        (_, 2) => Layout(ParityLayout.LeftSymmetric),
+        (_, 3) => Layout(ParityLayout.RightSymmetric),
+        (_, 4) => Layout(ParityLayout.ParityFirst),
+        (_, 5) => Layout(ParityLayout.ParityLast),
+        (_, 8) => T("DDF, rechts-asymmetrisch", "DDF, right asymmetric"),
+        (_, 9) => T("DDF, links-asymmetrisch", "DDF, left asymmetric"),
+        (_, 10) => T("DDF, links-symmetrisch", "DDF, left symmetric"),
+        (_, >= 16 and <= 20) => F("{0}, Q auf eigener Platte", "{0}, Q on a disk of its own", MdLayout(RaidLevel.Raid5, layout - 16)),
+        _ => "",
+    };
+
+    /// <summary>"64 KB, links-symmetrisch" – the level where the rest says nothing.</summary>
+    public static string Build(ArrayBuild build) => string.Join(", ", new[]
+    {
+        Level(build.Level), LayoutService.HasChunks(build.Level) ? ChunkSize(build.ChunkSize) : "", build.MdLayout >= 0 && LayoutService.LayoutsOf(build.Level).Count > 0 ? MdLayout(build.Level, build.MdLayout) : "",
+    }.Where(part => part.Length > 0));
+
+    // ---- Retten ----------------------------------------------------------------------------------------------------------------------
+
+    /// <summary>"Verbund A · RAID 5 · DiskStation:2" or "WDC WD20EZRZ · WD-WCC4… · 2 TB".</summary>
+    public static string Source(RescueSource source) => source.Array is { } array
+        ? string.Join(" · ", new[] { ArrayName(array), Level(array), array.Name, array.Size > 0 ? DiskSize(array.Size) : "" }.Where(part => part.Length > 0))
+        : string.Join(" · ", new[] { source.Disk!.Model, source.Disk.Serial, DiskSize(source.Disk.Size) }.Where(part => part.Length > 0));
+
+    public static string VolumeName(Volume volume) => new[]
+    {
+        volume.Name, volume.Label, volume.Partition > 0 ? F("Partition {0}", "Partition {0}", volume.Partition) : "", volume.IsComputed ? T("Fehlende Platte", "Missing disk") : "", volume.Location, T("Laufwerk", "Volume"),
+    }.First(name => name.Length > 0);
+
+    /// <summary>"ext · 12 TB · vg1".</summary>
+    public static string VolumeLine(Volume volume) => string.Join(" · ", new[]
+    {
+        volume.Detail.Length > 0 ? volume.Detail : Content(volume.Kind), volume.Size > 0 ? DiskSize(volume.Size) : "", volume.IsComputed ? T("berechnet", "computed") : volume.Location == VolumeName(volume) ? "" : volume.Location,
+    }.Where(part => part.Length > 0));
+
+    /// <summary>Why a volume has no files to show.</summary>
+    public static string Problem(Volume volume) => volume.Problem switch
+    {
+        OpenProblem.TooManyMissing => T("Dieses Laufwerk liegt auf Platten, die fehlen.", "This volume lies on disks that are missing."),
+        OpenProblem.Unsupported => F("{0} kann ThixRescue noch nicht lesen.", "ThixRescue cannot read {0} yet.", volume.Detail),
+        _ when volume.Kind is ContentKind.BitLocker or ContentKind.Luks => F("Dieses Laufwerk ist mit {0} verschlüsselt. ThixRescue kann es noch nicht öffnen.", "This volume is encrypted with {0}. ThixRescue cannot open it yet.", Content(volume.Kind)),
+        _ => T("Hier ist kein Dateisystem, das ThixRescue kennt. Ist der Verbund falsch zusammengesetzt, hilft die Suche unter „Aufbau“.", "There is no file system here that ThixRescue knows. If the array is put together wrongly, the search under “Build” helps."),
+    };
+
+    /// <summary>What to know about an opened source: computed or outdated disks, parts that could not be put together; null: nothing.</summary>
+    public static (string Text, bool IsWarning)? Notes(OpenedSource opened)
+    {
+        var notes = new List<string>();
+        var isWarning = false;
+        foreach (var array in opened.Arrays)
+        {
+            var name = array.Name.Length > 0 ? array.Name : array.Kind == MetadataKind.Unknown ? T("Der Verbund", "The array") : Kind(array.Kind);
+            string Places(IReadOnlyList<int> places) => string.Join(T(" und ", " and "), places.Select(place => place + 1));
+            var problem = array.Problem switch
+            {
+                OpenProblem.TooManyMissing => F("{0}: Es fehlen zu viele Platten (Platz {1}).", "{0}: too many disks are missing (slot {1}).", name, Places(array.Missing)),
+                OpenProblem.UnknownBuild => F("{0}: Stripe-Größe oder Rotation stehen nicht in den Metadaten. Die Suche unter „Aufbau“ findet sie.", "{0}: the metadata does not tell the chunk size or rotation. The search under “Build” finds them.", name),
+                OpenProblem.Reshaping => F("{0}: Der Verbund wurde gerade umgebaut. Das kann ThixRescue noch nicht lesen.", "{0}: the array was just being converted. ThixRescue cannot read that yet.", name),
+                OpenProblem.Unsupported => F("{0}: Diese Art kann ThixRescue noch nicht zusammensetzen.", "{0}: ThixRescue cannot put this kind together yet.", name),
+                _ => "",
+            };
+            if (problem.Length > 0)
+            {
+                notes.Add(problem);
+                isWarning = true;
+                continue;
+            }
+
+            if (array.Outdated.Count > 0)
+            {
+                notes.Add(F("{0}: Platz {1} ist veraltet, ohne diese Platte geht es aber nicht. Was sich nach ihrem Ausfall geändert hat, kann beschädigt sein.", "{0}: slot {1} is outdated, but it does not work without that disk. What changed after its failure may be damaged.", name, Places(array.Outdated)));
+                isWarning = true;
+            }
+
+            if (array.Missing.Count > 0)
+            {
+                notes.Add(array.Level == RaidLevel.Pool ? F("{0}: {1} fehlen. Dateien darauf sind nicht lesbar.", "{0}: {1} missing. Files on them cannot be read.", name, Disks(array.Missing.Count))
+                    : array.Level is RaidLevel.Raid1 or RaidLevel.Raid10 or RaidLevel.Raid1E ? F("{0}: Platz {1} fehlt, gelesen wird von den Kopien.", "{0}: slot {1} is missing, the copies are read.", name, Places(array.Missing))
+                    : F("{0}: Platz {1} fehlt oder ist veraltet und wird aus den anderen Platten berechnet.", "{0}: slot {1} is missing or outdated and is computed from the other disks.", name, Places(array.Missing)));
+                isWarning |= array.Level == RaidLevel.Pool;
+            }
+        }
+
+        return notes.Count == 0 ? null : (string.Join("\n", notes), isWarning);
+    }
+
+    /// <summary>How saving ended, and whether everything is whole.</summary>
+    public static (string Text, bool IsGood) Outcome(CopyOutcome outcome)
+    {
+        var parts = new List<string> { F("{0} gespeichert", "{0} saved", Count((int)Math.Min(int.MaxValue, outcome.Saved), T("Datei", "file"), T("Dateien", "files"))) };
+        if (outcome.AlreadyThere > 0)
+        {
+            parts.Add(F("{0} waren schon da", "{0} were there already", Ui.FormatCount(outcome.AlreadyThere)));
+        }
+
+        if (outcome.Damaged > 0)
+        {
+            parts.Add(F("{0} nur teilweise lesbar", "{0} only partly readable", Ui.FormatCount(outcome.Damaged)));
+        }
+
+        if (outcome.Failed > 0)
+        {
+            parts.Add(F("{0} nicht lesbar", "{0} unreadable", Ui.FormatCount(outcome.Failed)));
+        }
+
+        var text = string.Join(", ", parts) + ".";
+        if (outcome.Report is { } report)
+        {
+            text += " " + F("Welche das sind, steht in „{0}“.", "Which ones these are is written in “{0}”.", Path.GetFileName(report));
+        }
+
+        text = outcome.Problem is { } problem ? $"{problem} {text}" : outcome.IsStopped ? $"{T("Abgebrochen. Noch einmal in denselben Ordner gespeichert, geht es dort weiter.", "Canceled. Saved to the same folder again, it goes on there.")} {text}" : text;
+        return (text, outcome is { Problem: null, IsStopped: false, Damaged: 0, Failed: 0 });
+    }
 
     public static string Certainty(Certainty certainty) => certainty switch
     {

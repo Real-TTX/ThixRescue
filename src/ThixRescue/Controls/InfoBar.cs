@@ -21,7 +21,9 @@ public enum InfoSeverity
 public sealed class InfoBar : Border
 {
     private readonly MatIcon _icon = new() { Size = 18, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 1, 10, 0) };
-    private readonly SelectableTextBlock _text = new() { TextWrapping = TextWrapping.Wrap };
+    private readonly SelectableTextBlock _text = new() { TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
+    private readonly Button _button = new Button { IsVisible = false, Margin = new Thickness(12, -4, -6, -4), VerticalAlignment = VerticalAlignment.Center }.Themed("MatButton.Ghost");
+    private Action? _action;
 
     public InfoBar()
     {
@@ -33,6 +35,9 @@ public sealed class InfoBar : Border
         var dock = new DockPanel();
         DockPanel.SetDock(_icon, Dock.Left);
         dock.Children.Add(_icon);
+        DockPanel.SetDock(_button, Dock.Right);
+        dock.Children.Add(_button);
+        _button.Click += (_, _) => _action?.Invoke();
         dock.Children.Add(_text);
         Child = dock;
     }
@@ -53,7 +58,16 @@ public sealed class InfoBar : Border
         _icon.Use(MatIcon.ForegroundProperty, $"Mat.{state}Text");
         _icon.Icon = icon;
         _text.Text = message;
+        _button.IsVisible = false;
         IsVisible = true;
+    }
+
+    /// <summary>A button beside the message that is shown ("Im Ordner zeigen"); the next message takes it away.</summary>
+    public void ShowAction(string text, Action action)
+    {
+        _button.Content = text;
+        _action = action;
+        _button.IsVisible = true;
     }
 
     public void Hide() => IsVisible = false;

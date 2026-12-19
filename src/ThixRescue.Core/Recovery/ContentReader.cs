@@ -18,7 +18,7 @@ public static class ContentReader
         }
 
         return (Boot(head) ?? Xfs(head) ?? Luks(head) ?? Apfs(head) ?? Swap(head) ?? Ext(head) ?? Hfs(head) ?? Btrfs(Try(area, 0x10000, 4096))) is { } found
-            ? found with { Start = start, Size = found.Size is > 0 and < MaximumSize ? found.Size : 0 }
+            ? found with { Start = start, Size = found.Size is > 0 and < MaximumSize ? found.Size : 0, Label = found.Kind switch { ContentKind.Ntfs => NtfsLabel(area, head), ContentKind.ExFat => ExFatLabel(area, head), _ => found.Label } }
             : null;
     }
 
@@ -53,6 +53,59 @@ public static class ContentReader
         var at = isFat32 ? 67 : 39;
         var label = Encoding.ASCII.GetString(head, at + 4, 11).Trim();
         return new ContentInfo(ContentKind.Fat, 0, (long)sectors * bytesPerSector, label == "NO NAME" ? "" : Printable(label), $"{U32(head, at):x8}");
+    }
+
+    /// <summary>The name of an NTFS: the fourth record of the MFT has it. Empty when it lies on another disk of an array.</summary>
+    private static string NtfsLabel(IBlockSource area, byte[] head)
+    {
+        var perCluster = head[13] > 128 ? 1 << Math.Min(256 - head[13], 12) : head[13];
+        var cluster = (long)U16(head, 11) * perCluster;
+        var size = (sbyte)head[64] is var value && value < 0 ? 1L << Math.Min(-value, 16) : value * cluster;
+        var table = I64(head, 48);
+        if (cluster is <= 0 or > 2 * 1024 * 1024 || size is < 512 or > 65536 || table is <= 0 or > 1L << 40)
+        {
+            return "";
+        }
+
+        var record = new Metadata.Fields(Try(area, table * cluster + 3 * size, (int)size));
+        if (!record.StartsWith("FILE"u8) || record.UInt32(44) != 3)
+        {
+            return "";
+        }
+
+        for (int position = record.UInt16(20); position + 24 < record.Length && record.UInt32(position) is var type and not 0xFFFFFFFF;)
+        {
+            if (type == 0x60 && record.UInt8(position + 8) == 0)
+            {
+                return Printable(Encoding.Unicode.GetString(record.Slice(position + record.UInt16(position + 20), (int)Math.Min(record.UInt32(position + 16), 256))));
+            }
+
+            var length = record.UInt32(position + 4);
+            if (length is < 16 or > 65536)
+            {
+                break;
+            }
+
+            position += (int)length;
+        }
+
+        return "";
+    }
+
+    /// <summary>The name of an exFAT: an entry at the start of its root folder.</summary>
+    private static string ExFatLabel(IBlockSource area, byte[] head)
+    {
+        var (sector, cluster) = (1L << head[108], 1L << (head[108] + Math.Min(head[109], (byte)16)));
+        var folder = new Metadata.Fields(Try(area, U32(head, 88) * sector + (Math.Max(2, U32(head, 96)) - 2L) * cluster, 512));
+        for (var position = 0; position + 32 <= folder.Length && folder.UInt8(position) != 0; position += 32)
+        {
+            if (folder.UInt8(position) == 0x83)
+            {
+                return Printable(Encoding.Unicode.GetString(folder.Slice(position + 2, Math.Min((int)folder.UInt8(position + 1), 11) * 2)));
+            }
+        }
+
+        return "";
     }
 
     private static ContentInfo? Ext(byte[] head)

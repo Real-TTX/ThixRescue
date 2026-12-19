@@ -19,7 +19,7 @@ public static class ArrayService
         lock (Gate)
         {
             var disks = DiskService.Known;
-            var signature = AppPaths.DatabaseFile + string.Join("|", disks.Select(disk => $"{disk.Id:N};{disk.Examined.UtcTicks};{disk.ManualArray};{disk.ManualPlace}"));
+            var signature = $"{AppPaths.DatabaseFile};{LayoutService.Version};" + string.Join("|", disks.Select(disk => $"{disk.Id:N};{disk.Examined.UtcTicks};{disk.ManualArray};{disk.ManualPlace}"));
             if (_arrays is null || signature != _signature)
             {
                 _arrays = Find(disks);
@@ -83,7 +83,8 @@ public static class ArrayService
             RescueStore.SaveLabels(next);
         }
 
-        return [.. changed.OrderBy(array => array.Letter.Length).ThenBy(array => array.Letter, StringComparer.Ordinal)];
+        var builds = RescueStore.LoadBuilds();
+        return [.. changed.Select(array => LayoutService.Apply(array, builds)).OrderBy(array => array.Letter.Length).ThenBy(array => array.Letter, StringComparer.Ordinal)];
     }
 
     private static bool IsEqual(List<ArrayLabel> left, List<ArrayLabel> right) =>

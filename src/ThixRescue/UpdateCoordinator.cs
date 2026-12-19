@@ -47,14 +47,16 @@ internal static class UpdateCoordinator
     /// </summary>
     public static async Task InstallAsync(UpdateManifest manifest, IProgress<double>? progress = null, bool showWindow = false)
     {
-        if ((ExaminationService.IsBusy || ImagingService.IsBusy))
+        if (IsBusy)
         {
-            throw new Core.Models.BusinessException(T("Während Platten untersucht oder gesichert werden, wird nicht aktualisiert. Bitte warten, bis das fertig ist.", "ThixRescue does not update while disks are being examined or imaged. Please wait until that is done."));
+            throw new Core.Models.BusinessException(T("Während Platten untersucht, gesichert oder Dateien gerettet werden, wird nicht aktualisiert. Bitte warten, bis das fertig ist.", "ThixRescue does not update while disks are being examined or imaged or files are being saved. Please wait until that is done."));
         }
 
         await UpdateService.DownloadAndStartInstallerAsync(manifest, progress, showWindowAfter: showWindow || App.Instance.IsMainWindowShown);
         App.Instance.ExitApplication(forUpdate: true);
     }
+
+    private static bool IsBusy => ExaminationService.IsBusy || ImagingService.IsBusy || RescueService.IsBusy;
 
     private static async Task CheckInBackgroundAsync()
     {
@@ -69,7 +71,7 @@ internal static class UpdateCoordinator
             var result = await CheckAsync();
             if (result is { IsUpdateAvailable: true, Manifest: { } manifest } && settings.InstallUpdatesAutomatically)
             {
-                if ((ExaminationService.IsBusy || ImagingService.IsBusy) || (App.Instance.IsMainWindowShown && App.Instance.MainWindow is { } window && DateTime.UtcNow - window.LastActivity < QuietTime))
+                if (IsBusy || (App.Instance.IsMainWindowShown && App.Instance.MainWindow is { } window && DateTime.UtcNow - window.LastActivity < QuietTime))
                 {
                     // a job runs, or somebody works in the window: the update waits until both are over
                     Log.Info($"Full auto update: {manifest.Version} waits while the window is in use");

@@ -17,6 +17,7 @@ internal static class LinuxRaidSuperblock1
     private const int MaximumRoles = (4096 - HeaderSize) / 2;
 
     private const uint FeatureRecovery = 2;
+    private const uint FeatureReshape = 4;
 
     /// <summary>The upper 24 bits of a time are microseconds.</summary>
     private const ulong SecondsMask = 0xFF_FFFF_FFFF;
@@ -87,7 +88,8 @@ internal static class LinuxRaidSuperblock1
             ArrayName = superblock.Text(32, 32),
             Level = level,
             Layout = LinuxRaidLayout.Parity(level, layout),
-            MdLayout = LinuxRaidLayout.HasLayout(level) ? layout : -1,
+            MdLayout = LinuxRaidLayout.HasLayout(level) || level == RaidLevel.Raid0 && layout is 1 or 2 ? layout : -1,
+            IsReshaping = (superblock.UInt32(8) & FeatureReshape) != 0,
             Places = places,
             Place = place,
             Role = role,

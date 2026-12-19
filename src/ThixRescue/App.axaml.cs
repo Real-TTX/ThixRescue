@@ -118,6 +118,7 @@ public partial class App : Application
         DiskService.Start();
         ExaminationService.Finished += OnExamined;
         ImagingService.Finished += OnImaged;
+        RescueService.Finished += OnSaved;
 
         // After an update asked for in the window (or with the window open) the window comes back, even though the restart says "--tray".
         // Without the tray a start in the background would leave nothing to see: then the window shows.
@@ -182,6 +183,18 @@ public partial class App : Application
         _trayIcon?.ShowNotification(title, $"{outcome.Image.Model}: {outcome.Problem ?? Texts.ImageState(outcome.Image).Text}", isWarning: outcome.Problem is not null, navigate: window => window.ShowImages());
     });
 
+    /// <summary>The files are saved (or it ended early).</summary>
+    private void OnSaved(object? sender, CopyOutcome outcome) => Ui.Post(() =>
+    {
+        if (!SettingsService.Get().NotifyWhenDone || outcome.IsStopped || _mainWindow is { IsVisible: true, IsActive: true })
+        {
+            return;
+        }
+
+        var (text, isGood) = Texts.Outcome(outcome);
+        _trayIcon?.ShowNotification(outcome.Problem is null ? T("Dateien gespeichert", "Files saved") : T("Speichern braucht dich", "Saving needs you"), text, isWarning: !isGood, navigate: window => window.ShowRescue());
+    });
+
     /// <summary>
     /// "Beenden" from the tray or the menu – and closing the window with "Anwendung ins Tray minimieren" off. A running examination just ends: it only reads,
     /// and the disks that are done are kept. While an image is made it asks first; ending pauses the image.
@@ -192,6 +205,14 @@ public partial class App : Application
             && !await Dialogs.ConfirmDialog.AskAsync(_mainWindow is { IsVisible: true } ? _mainWindow : null, T("Image anhalten und beenden?", "Pause the image and quit?"),
                 F("Das Image von „{0}“ ist noch nicht fertig. Beenden hält es an, du kannst es später fortsetzen.", "The image of “{0}” is not finished yet. Quitting pauses it, you can continue it later.", job.Image.Model),
                 T("Anhalten und beenden", "Pause and quit")))
+        {
+            return;
+        }
+
+        if (RescueService.IsBusy
+            && !await Dialogs.ConfirmDialog.AskAsync(_mainWindow is { IsVisible: true } ? _mainWindow : null, T("Speichern abbrechen und beenden?", "Cancel saving and quit?"),
+                T("Es werden noch Dateien gespeichert. Speicherst du sie später noch einmal in denselben Ordner, geht es dort weiter.", "Files are still being saved. When you save them to the same folder again later, it goes on there."),
+                T("Abbrechen und beenden", "Cancel and quit")))
         {
             return;
         }
@@ -265,6 +286,7 @@ public partial class App : Application
 
         ExaminationService.Cancel();
         Step("images", () => ImagingService.StopAll(TimeSpan.FromSeconds(8)));
+        Step("files", () => RescueService.Close(TimeSpan.FromSeconds(8)));
         Step("disks", DiskService.Stop);
         Step("mounting", SafeAttachService.Stop);
         Step("reader", Core.Reading.DiskAccess.Close);

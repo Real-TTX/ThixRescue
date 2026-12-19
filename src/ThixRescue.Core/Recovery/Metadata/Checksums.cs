@@ -35,15 +35,22 @@ internal static class Checksums
     }
 
     /// <summary>CRC-32C (Btrfs).</summary>
-    public static uint Crc32C(ReadOnlySpan<byte> data)
+    public static uint Crc32C(ReadOnlySpan<byte> data) => ~Crc32C(0xFFFFFFFF, data);
+
+    /// <summary>The same from any start value and without the final inversion.</summary>
+    public static uint Crc32C(uint crc, ReadOnlySpan<byte> data)
     {
-        var crc = 0xFFFFFFFF;
+        for (; data.Length >= 8; data = data[8..])
+        {
+            crc = BitOperations.Crc32C(crc, BinaryPrimitives.ReadUInt64LittleEndian(data));
+        }
+
         foreach (var value in data)
         {
             crc = BitOperations.Crc32C(crc, value);
         }
 
-        return ~crc;
+        return crc;
     }
 
     /// <summary>The sum of all whole little-endian words of 16 bits.</summary>

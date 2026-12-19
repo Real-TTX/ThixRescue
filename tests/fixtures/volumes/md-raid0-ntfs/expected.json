@@ -1,0 +1,399 @@
+{
+  "array": "md-raid0-ntfs",
+  "kernel": "7.0.0-1024-azure",
+  "partitions": [],
+  "members": [
+    {
+      "file": "0.img.br",
+      "serial": "",
+      "memberships": [
+        {
+          "kind": "LinuxRaid",
+          "format": "md 1.2",
+          "arrayId": "e9705891:a375e660:cd5dfb39:143876e1",
+          "name": "fixture:fixture",
+          "memberId": "9b227027:c74c5486:9facae80:8f5b6484",
+          "level": "Raid0",
+          "places": 3,
+          "place": 0,
+          "role": "Active",
+          "chunk": 65536,
+          "events": 0,
+          "dataStart": 1048576
+        }
+      ]
+    },
+    {
+      "file": "1.img.br",
+      "serial": "",
+      "memberships": [
+        {
+          "kind": "LinuxRaid",
+          "format": "md 1.2",
+          "arrayId": "e9705891:a375e660:cd5dfb39:143876e1",
+          "name": "fixture:fixture",
+          "memberId": "29f36af3:6a68c2d0:a1e0fc71:8279cc34",
+          "level": "Raid0",
+          "places": 3,
+          "place": 1,
+          "role": "Active",
+          "chunk": 65536,
+          "events": 0,
+          "dataStart": 1048576
+        }
+      ]
+    },
+    {
+      "file": "2.img.br",
+      "serial": "",
+      "memberships": [
+        {
+          "kind": "LinuxRaid",
+          "format": "md 1.2",
+          "arrayId": "e9705891:a375e660:cd5dfb39:143876e1",
+          "name": "fixture:fixture",
+          "memberId": "bf997050:8c96df0d:7c350807:79b8b133",
+          "level": "Raid0",
+          "places": 3,
+          "place": 2,
+          "role": "Active",
+          "chunk": 65536,
+          "events": 0,
+          "dataStart": 1048576
+        }
+      ]
+    }
+  ],
+  "files": [
+    {
+      "volume": "ntfs",
+      "name": "Ordner mit Leerzeichen/numbers.txt",
+      "size": 938895,
+      "time": 1797640789,
+      "sha256": "771c3995129ed087c7336651f32a510b009e3c9d2190f13bda69d91dd91a257e"
+    },
+    {
+      "volume": "ntfs",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 0.txt",
+      "size": 15,
+      "time": 1797640789,
+      "sha256": "2154ccf3072eb6af82fd448a467941b70a5561e3bfadc4687ee140711a151ced"
+    },
+    {
+      "volume": "ntfs",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 1.txt",
+      "size": 15,
+      "time": 1797640789,
+      "sha256": "a25c1017f10fc531ffc0ce8fa56d0e577ae4b2284a7392346eb58175345ce923"
+    },
+    {
+      "volume": "ntfs",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 10.txt",
+      "size": 16,
+      "time": 1797640789,
+      "sha256": "9726a7f750b16c5c8d6994a90cef07d48fd7ee9688b5bcb2b34c20f588a8b41e"
+    },
+    {
+      "volume": "ntfs",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 11.txt",
+      "size": 16,
+      "time": 1797640789,
+      "sha256": "6e3021af0bace94abb232f3536f1ac14ff1675c53d0a6028ea2d447fcd37e21e"
+    },
+    {
+      "volume": "ntfs",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 12.txt",
+      "size": 16,
+      "time": 1797640789,
+      "sha256": "a4be7e255924c13e84423dffc975b186457dfd0fb275428ecb49e8b49d45619c"
+    },
+    {
+      "volume": "ntfs",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 13.txt",
+      "size": 16,
+      "time": 1797640789,
+      "sha256": "6a121e4bd5327d490ef20fcf70415552309e6e87a4e734caa9ad6ad5dbaafe81"
+    },
+    {
+      "volume": "ntfs",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 14.txt",
+      "size": 16,
+      "time": 1797640789,
+      "sha256": "9270815273d5905b2ed7d12fb78529897874bb5209ea1f298704ceee27c9a684"
+    },
+    {
+      "volume": "ntfs",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 15.txt",
+      "size": 16,
+      "time": 1797640789,
+      "sha256": "53ecc7aa28e21b34ffc55d858a705f3994d228ff5e6bd29e4ca7ca650075a7b8"
+    },
+    {
+      "volume": "ntfs",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 16.txt",
+      "size": 16,
+      "time": 1797640789,
+      "sha256": "106d408fa0c190e4933c4252ad54a69fa88e0e409bba019b1b2d17b4eb4b67a1"
+    },
+    {
+      "volume": "ntfs",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 17.txt",
+      "size": 16,
+      "time": 1797640789,
+      "sha256": "cd39cc6b88272efb362c9ef6707843473393ee3d1d5e39353eed9c4e2355b661"
+    },
+    {
+      "volume": "ntfs",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 18.txt",
+      "size": 16,
+      "time": 1797640789,
+      "sha256": "0d0e4d6b9abd544b1914ee4803dbb596f7bbc7101579337d13a423a631c7e9a8"
+    },
+    {
+      "volume": "ntfs",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 19.txt",
+      "size": 16,
+      "time": 1797640789,
+      "sha256": "5b7e609e229b6223362d06479b9f6b868e8f447477453359dcb7ed92bc8b8813"
+    },
+    {
+      "volume": "ntfs",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 2.txt",
+      "size": 15,
+      "time": 1797640789,
+      "sha256": "273a2549a30b0f43d3dda6759e00eefaf69ffe63d1e49023a6e2e3d41b4699f2"
+    },
+    {
+      "volume": "ntfs",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 20.txt",
+      "size": 16,
+      "time": 1797640789,
+      "sha256": "221b29b2257015f5b93aaa53e8d98af0cb6be75584f91f14c864f680b4f5bbad"
+    },
+    {
+      "volume": "ntfs",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 21.txt",
+      "size": 16,
+      "time": 1797640789,
+      "sha256": "29818ec23daf011cf88bc5fbbc3bc39734cd5be18d6a8ebc8cc2b9d7fb94a891"
+    },
+    {
+      "volume": "ntfs",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 22.txt",
+      "size": 16,
+      "time": 1797640789,
+      "sha256": "d901f2e12b3f1f4d14d99cf9ab3727e7ddc4f0c05b6c3b35b45d77c4dac670ec"
+    },
+    {
+      "volume": "ntfs",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 23.txt",
+      "size": 16,
+      "time": 1797640789,
+      "sha256": "d6534fee9d567d37abe1706d6ce9f5a5f7b42c9fb1b8976c614ea91039695f20"
+    },
+    {
+      "volume": "ntfs",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 24.txt",
+      "size": 16,
+      "time": 1797640789,
+      "sha256": "a438008396608109c682bc46293d951c1e578ec800d95f28cb12ab1ac595cab2"
+    },
+    {
+      "volume": "ntfs",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 25.txt",
+      "size": 16,
+      "time": 1797640789,
+      "sha256": "35a41a97f6d7a80d590154f1b35b48ba26ed307b1d675ca16ac7192837af1ab6"
+    },
+    {
+      "volume": "ntfs",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 26.txt",
+      "size": 16,
+      "time": 1797640789,
+      "sha256": "36c006b4c168073bd666b5095bb063783da673be91711225e658b82a3c24b464"
+    },
+    {
+      "volume": "ntfs",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 27.txt",
+      "size": 16,
+      "time": 1797640789,
+      "sha256": "e7b140dc9ce67ceb6a469cb3c96805a03c14a7f1dae50b9da4f71a199ff84703"
+    },
+    {
+      "volume": "ntfs",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 28.txt",
+      "size": 16,
+      "time": 1797640789,
+      "sha256": "a2b930ec53c3cc410cab5375ec9077d1c73c561db56d42d33c5c0e9e9602a15d"
+    },
+    {
+      "volume": "ntfs",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 29.txt",
+      "size": 16,
+      "time": 1797640789,
+      "sha256": "57652f8fd0c4bea0f85a3512ab82b907b3422238fe0fdc0e1ee35612f948bc1c"
+    },
+    {
+      "volume": "ntfs",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 3.txt",
+      "size": 15,
+      "time": 1797640789,
+      "sha256": "3ecfe5576f1f224b8b31d27a719cb98bdea94de2937da6d821dca2a801dbd415"
+    },
+    {
+      "volume": "ntfs",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 30.txt",
+      "size": 16,
+      "time": 1797640789,
+      "sha256": "89321dfe4cb2b48552172ba5afb0080e8313f1d56304cf82d0164c84d80d7a74"
+    },
+    {
+      "volume": "ntfs",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 31.txt",
+      "size": 16,
+      "time": 1797640789,
+      "sha256": "bf494488c13c82f225cc37bc4eb0f96993754142b3d9086e9e1efefb04cc43d7"
+    },
+    {
+      "volume": "ntfs",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 32.txt",
+      "size": 16,
+      "time": 1797640789,
+      "sha256": "7e9cf221d98d4bd5db8b82992c882b8bfa563781ef3874ab5091efcbb570fcb6"
+    },
+    {
+      "volume": "ntfs",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 33.txt",
+      "size": 16,
+      "time": 1797640789,
+      "sha256": "4e69953ef51305bc634d82f0abceae9a61ded30b8f51e537cb5b49bc2f73cfcd"
+    },
+    {
+      "volume": "ntfs",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 34.txt",
+      "size": 16,
+      "time": 1797640789,
+      "sha256": "e3335fb64a40fb166f33cb55926fd0cb2b748543a28ded31ba032ca213fa8724"
+    },
+    {
+      "volume": "ntfs",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 35.txt",
+      "size": 16,
+      "time": 1797640789,
+      "sha256": "2f99aa262f8bd88df99cd388b60069109e879e3601b467a2541a5a5d05634810"
+    },
+    {
+      "volume": "ntfs",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 36.txt",
+      "size": 16,
+      "time": 1797640789,
+      "sha256": "9b8f37f9e46c8f37cd5a058d008a27313bf123faad37b99f77ab6ba56fff4c4c"
+    },
+    {
+      "volume": "ntfs",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 37.txt",
+      "size": 16,
+      "time": 1797640789,
+      "sha256": "0bede2484f778e27aa028bf8f94c614c73d1e187db9a3b0a45a88441a3bc0496"
+    },
+    {
+      "volume": "ntfs",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 38.txt",
+      "size": 16,
+      "time": 1797640789,
+      "sha256": "dc15bfd00e5b8bdab9785f3c22a1bf799d7fdc459e8d876f19bf554058cc4a30"
+    },
+    {
+      "volume": "ntfs",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 39.txt",
+      "size": 16,
+      "time": 1797640789,
+      "sha256": "41d22118c4c3a220204b8401eb91e2d0ea36d9036ab89a756719b73a91e4cf82"
+    },
+    {
+      "volume": "ntfs",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 4.txt",
+      "size": 15,
+      "time": 1797640789,
+      "sha256": "120531a8c075000ae125148fe9e993486064262794843099d7b6fc66619551fa"
+    },
+    {
+      "volume": "ntfs",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 5.txt",
+      "size": 15,
+      "time": 1797640789,
+      "sha256": "222634835f0d90d60c27f9695e83987209c87e0f7ae9360b92bb33249b22aff5"
+    },
+    {
+      "volume": "ntfs",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 6.txt",
+      "size": 15,
+      "time": 1797640789,
+      "sha256": "797e4e30c90c4b71cd037e92a3450f9b4a43e521951126c7f681399d747f8915"
+    },
+    {
+      "volume": "ntfs",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 7.txt",
+      "size": 15,
+      "time": 1797640789,
+      "sha256": "0337791648efd9caa51c6ccab485a60435b3f2951b13f6f3bd49ccc0dd17aab8"
+    },
+    {
+      "volume": "ntfs",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 8.txt",
+      "size": 15,
+      "time": 1797640789,
+      "sha256": "b54fccbd13ab841e53f287bd3826688274787c02ff894b282b6887d8cf1c4ed4"
+    },
+    {
+      "volume": "ntfs",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 9.txt",
+      "size": 15,
+      "time": 1797640789,
+      "sha256": "3bbf15b4f0fd322d1b1d1ea467972699f7706ad5e7f85b7427f0c20b5119fcc4"
+    },
+    {
+      "volume": "ntfs",
+      "name": "Ordner mit Leerzeichen/Übung/tief/tiefer/Größe.txt",
+      "size": 8,
+      "time": 1797640789,
+      "sha256": "b1de61b8108f15d9913e0fa2e6371ed737fbe2be84e63a89ca8ae7a370322371"
+    },
+    {
+      "volume": "ntfs",
+      "name": "archiv.zip",
+      "size": 2212064,
+      "time": 1797640790,
+      "sha256": "84b4d34a5fac1f91a7a50a8ff5f01d069732a4863c0554d19ca98c0e37f091fc"
+    },
+    {
+      "volume": "ntfs",
+      "name": "empty.txt",
+      "size": 0,
+      "time": 1797640790,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "volume": "ntfs",
+      "name": "hole.bin",
+      "size": 3145731,
+      "time": 1797640790,
+      "sha256": "224aecff2c0af98c6504162c8e11aff292cdb6d7ded73f3878af8dcfaafb08ef"
+    },
+    {
+      "volume": "ntfs",
+      "name": "random.bin",
+      "size": 307200,
+      "time": 1797640789,
+      "sha256": "711f20ff091e2071739012370b706c78d9870f7eb12bfc286eb94271f1e408c5"
+    }
+  ],
+  "reports": {
+    "mdadm --examine 0": "/dev/loop0:\n          Magic : a92b4efc\n        Version : 1.2\n    Feature Map : 0x1000\n     Array UUID : e9705891:a375e660:cd5dfb39:143876e1\n           Name : fixture:fixture\n  Creation Time : Sat Dec 19 00:39:49 2026\n     Raid Level : raid0\n   Raid Devices : 3\n\n Avail Dev Size : 79872 sectors (39.00 MiB 40.89 MB)\n    Data Offset : 2048 sectors\n   Super Offset : 8 sectors\n   Unused Space : before=1968 sectors, after=0 sectors\n          State : clean\n    Device UUID : 9b227027:c74c5486:9facae80:8f5b6484\n\n    Update Time : Sat Dec 19 00:39:49 2026\n  Bad Block Log : 512 entries available at offset 8 sectors\n       Checksum : 63c3f078 - correct\n         Events : 0\n\n         Layout : alternate\n     Chunk Size : 64K\n\n   Device Role : Active device 0\n   Array State : AAA ('A' == active, '.' == missing, 'R' == replacing)\n",
+    "mdadm --examine --export 0": "MD_LEVEL=raid0\nMD_DEVICES=3\nMD_NAME=fixture:fixture\nMD_UUID=e9705891:a375e660:cd5dfb39:143876e1\nMD_UPDATE_TIME=1797640789\nMD_DEV_UUID=9b227027:c74c5486:9facae80:8f5b6484\nMD_EVENTS=0\n",
+    "mdadm --examine 1": "/dev/loop1:\n          Magic : a92b4efc\n        Version : 1.2\n    Feature Map : 0x1000\n     Array UUID : e9705891:a375e660:cd5dfb39:143876e1\n           Name : fixture:fixture\n  Creation Time : Sat Dec 19 00:39:49 2026\n     Raid Level : raid0\n   Raid Devices : 3\n\n Avail Dev Size : 79872 sectors (39.00 MiB 40.89 MB)\n    Data Offset : 2048 sectors\n   Super Offset : 8 sectors\n   Unused Space : before=1968 sectors, after=0 sectors\n          State : clean\n    Device UUID : 29f36af3:6a68c2d0:a1e0fc71:8279cc34\n\n    Update Time : Sat Dec 19 00:39:49 2026\n  Bad Block Log : 512 entries available at offset 8 sectors\n       Checksum : 1be32ea0 - correct\n         Events : 0\n\n         Layout : alternate\n     Chunk Size : 64K\n\n   Device Role : Active device 1\n   Array State : AAA ('A' == active, '.' == missing, 'R' == replacing)\n",
+    "mdadm --examine --export 1": "MD_LEVEL=raid0\nMD_DEVICES=3\nMD_NAME=fixture:fixture\nMD_UUID=e9705891:a375e660:cd5dfb39:143876e1\nMD_UPDATE_TIME=1797640789\nMD_DEV_UUID=29f36af3:6a68c2d0:a1e0fc71:8279cc34\nMD_EVENTS=0\n",
+    "mdadm --examine 2": "/dev/loop2:\n          Magic : a92b4efc\n        Version : 1.2\n    Feature Map : 0x1000\n     Array UUID : e9705891:a375e660:cd5dfb39:143876e1\n           Name : fixture:fixture\n  Creation Time : Sat Dec 19 00:39:49 2026\n     Raid Level : raid0\n   Raid Devices : 3\n\n Avail Dev Size : 129024 sectors (63.00 MiB 66.06 MB)\n    Data Offset : 2048 sectors\n   Super Offset : 8 sectors\n   Unused Space : before=1968 sectors, after=0 sectors\n          State : clean\n    Device UUID : bf997050:8c96df0d:7c350807:79b8b133\n\n    Update Time : Sat Dec 19 00:39:49 2026\n  Bad Block Log : 512 entries available at offset 8 sectors\n       Checksum : 49f75729 - correct\n         Events : 0\n\n         Layout : alternate\n     Chunk Size : 64K\n\n   Device Role : Active device 2\n   Array State : AAA ('A' == active, '.' == missing, 'R' == replacing)\n",
+    "mdadm --examine --export 2": "MD_LEVEL=raid0\nMD_DEVICES=3\nMD_NAME=fixture:fixture\nMD_UUID=e9705891:a375e660:cd5dfb39:143876e1\nMD_UPDATE_TIME=1797640789\nMD_DEV_UUID=bf997050:8c96df0d:7c350807:79b8b133\nMD_EVENTS=0\n"
+  }
+}

@@ -1,0 +1,144 @@
+using System.Buffers.Binary;
+using System.Text;
+using ThixRescue.Core.FileSystems;
+using ThixRescue.Core.Infrastructure;
+using ThixRescue.Core.Models;
+using ThixRescue.Core.Recovery;
+using ThixRescue.Core.Volumes;
+
+namespace ThixRescue.Core.Business;
+
+/// <summary>Invented files on the array A of <see cref="SampleData"/>, the suggestions for the one without metadata and files that are being saved: for the snapshots and the self test.</summary>
+internal sealed class SampleFiles : IFileTree
+{
+    /// <summary>The letter of the RAID 6 without metadata.</summary>
+    public const string OpenArray = "C";
+
+    private static readonly DateTimeOffset Summer = new(2019, 7, 3, 19, 14, 0, TimeSpan.Zero);
+
+    private readonly Dictionary<string, List<FileEntry>> _folders = [];
+
+    private SampleFiles()
+    {
+        Folder("", "Dokumente", -40);
+        Folder("", "Fotos", -2);
+        Folder("", "Musik", -300);
+        Folder("", "Sicherung PC", -9);
+        File("", "Inventar.xlsx", 184_320, -14);
+        File("", "Lies mich.txt", 1_204, -900);
+        Folder("Fotos", "2018", -700);
+        Folder("Fotos", "2019", -360);
+        Folder("Fotos/2019", "Norwegen", -360);
+        Folder("Fotos/2019/Norwegen", "Auswahl Fotobuch", -320);
+        foreach (var (number, size, minutes) in new[] { (4471, 6_210_000L, 0), (4472, 5_930_000L, 1), (4475, 6_440_000L, 8), (4480, 6_120_000L, 746) })
+        {
+            Add("Fotos/2019/Norwegen", $"IMG_{number}.jpg", FileKind.File, size, Summer.AddMinutes(minutes));
+        }
+
+        Add("Fotos/2019/Norwegen", "Fjord.mp4", FileKind.File, 412_000_000, Summer.AddHours(11));
+        Add("Fotos/2019/Norwegen", "Route.pdf", FileKind.File, 2_300_000, Summer.AddDays(-30));
+    }
+
+    public FileEntry Root { get; } = new() { Name = "", Kind = FileKind.Folder };
+
+    public IReadOnlyList<FileEntry> List(FileEntry folder) => FileTrees.Sorted(_folders.GetValueOrDefault(folder.Path) ?? []);
+
+    /// <summary>A drawn landscape for every picture, else some text; zeros up to the size of the file.</summary>
+    public Stream Open(FileEntry file)
+    {
+        var content = file.Name.EndsWith(".jpg", StringComparison.Ordinal) ? Landscape() : Encoding.UTF8.GetBytes("ThixRescue");
+        return new ContentStream(file.Size, (offset, buffer) =>
+        {
+            buffer.Clear();
+            if (offset < content.Length)
+            {
+                var length = (int)Math.Min(buffer.Length, content.Length - offset);
+                content.AsSpan((int)offset, length).CopyTo(buffer);
+            }
+        });
+    }
+
+    public void Dispose()
+    {
+    }
+
+    /// <summary>The array A, opened: the volume of the NAS and its small system partition.</summary>
+    public static OpenedSource Opened()
+    {
+        var array = ArrayService.Find("A")!;
+        var volumes = new[]
+        {
+            new Volume { Name = "volume_1", Location = "vg1", Kind = ContentKind.Btrfs, Label = "volume_1", Size = array.Size }.WithFiles(new SampleFiles()),
+            new Volume { Location = "DiskStation:0", Kind = ContentKind.Ext, Label = "1.42.6-5004", Size = 2_550_005_760 }.WithFiles(new SampleFiles()),
+        };
+        return new OpenedSource(new RescueSource(array, null), null, new VolumeBuilder.Result(
+            [new OpenedArray { Kind = MetadataKind.LinuxRaid, Name = "DiskStation:2", Level = RaidLevel.Raid5, Places = 4, Missing = [2] }], volumes, []));
+    }
+
+    /// <summary>The folder the pictures show.</summary>
+    public static IReadOnlyList<string> Folders { get; } = ["Fotos", "2019", "Norwegen"];
+
+    /// <summary>The volume is being saved, a third is done.</summary>
+    public static CopyJob Saving(OpenedSource opened) => new(opened.Volumes[0], [], OperatingSystem.IsMacOS() ? "/Volumes/Rettung" : @"R:\Rettung", opened)
+    {
+        Progress = new CopyProgress(16_204, 48_210, 1_310_000_000_000, 3_940_000_000_000, "Fotos/2019/Norwegen/IMG_4475.jpg", 148_000_000, false),
+    };
+
+    /// <summary>What the search finds for <see cref="OpenArray"/>, the RAID 6 without metadata whose fourth disk is missing.</summary>
+    public static IReadOnlyList<LayoutCandidate> Suggestions()
+    {
+        var ids = ArrayService.Find(OpenArray)!.Members.Select(member => member.DiskId).ToDictionary(id => DiskService.Find(id)!.Serial);
+        Guid?[] Order(params string[] serials) => [.. serials.Select(serial => serial.Length == 0 ? (Guid?)null : ids[serial])];
+        var right = new ArrayBuild { Level = RaidLevel.Raid6, MdLayout = 2, ChunkSize = 131_072, Disks = Order("WKD1F7QZ", "WKD1F8M2", "WKD1G0XB", "", "WKD1F9TT", "WKD1F7RP") };
+        return
+        [
+            new LayoutCandidate { Build = right, Score = 0.98, Hits = 1_468, Anchors = 1_500, Kind = ContentKind.Ext, Label = "Archiv", IsReadable = true },
+            new LayoutCandidate { Build = right with { ChunkSize = 262_144, MdLayout = 1 }, Score = 0.41, Hits = 612, Anchors = 1_500, Kind = ContentKind.Ext, Label = "Archiv" },
+            new LayoutCandidate { Build = right with { ChunkSize = 524_288, MdLayout = 0 }, Score = 0.12, Hits = 180, Anchors = 1_500 },
+        ];
+    }
+
+    private void Folder(string parent, string name, int days) => Add(parent, name, FileKind.Folder, 0, AppClock.UtcNow.AddDays(days));
+
+    private void File(string parent, string name, long size, int days) => Add(parent, name, FileKind.File, size, AppClock.UtcNow.AddDays(days));
+
+    private void Add(string parent, string name, FileKind kind, long size, DateTimeOffset modified)
+    {
+        if (!_folders.TryGetValue(parent, out var entries))
+        {
+            _folders[parent] = entries = [];
+        }
+
+        entries.Add(new FileEntry { Name = name, Path = parent.Length == 0 ? name : $"{parent}/{name}", Kind = kind, Size = size, Modified = modified });
+    }
+
+    /// <summary>A picture without any file of somebody: sky, mountains and water, as a bitmap.</summary>
+    private static byte[] Landscape()
+    {
+        const int width = 440, height = 292, stride = width * 3;
+        var data = new byte[54 + stride * height];
+        data[0] = (byte)'B';
+        data[1] = (byte)'M';
+        BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(2), data.Length);
+        BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(10), 54);
+        BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(14), 40);
+        BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(18), width);
+        BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(22), -height);
+        data[26] = 1;
+        data[28] = 24;
+        for (var y = 0; y < height; y++)
+        {
+            for (var x = 0; x < width; x++)
+            {
+                var far = 96 + 46 * Math.Abs(Math.Sin(x * 0.021)) + 14 * Math.Sin(x * 0.07);
+                var near = 150 + 52 * Math.Abs(Math.Sin(x * 0.014 + 1)) + 8 * Math.Sin(x * 0.09);
+                var light = Math.Min(1, y / 190.0);
+                var (red, green, blue) = y > 218 ? (134 - (y - 218) / 2, 160 - (y - 218) / 2, 180 - (y - 218) / 2) : y > near ? (74, 96, 120) : y > far ? (124, 143, 168) : (91 + (int)(151 * light), 127 + (int)(69 * light), 166 - (int)(11 * light));
+                var at = 54 + y * stride + x * 3;
+                (data[at], data[at + 1], data[at + 2]) = ((byte)blue, (byte)green, (byte)red);
+            }
+        }
+
+        return data;
+    }
+}

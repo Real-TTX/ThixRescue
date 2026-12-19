@@ -1,0 +1,1046 @@
+{
+  "array": "md-raid5-parts",
+  "kernel": "7.0.0-1024-azure",
+  "partitions": [],
+  "members": [
+    {
+      "file": "0.img.br",
+      "serial": "",
+      "memberships": [
+        {
+          "kind": "LinuxRaid",
+          "format": "md 1.2",
+          "arrayId": "47b9e51a:2a040d9f:cffc00fe:4a39228b",
+          "name": "fixture:fixture",
+          "memberId": "d5874d52:260e3f60:b1273753:873f6e50",
+          "level": "Raid5",
+          "layout": 1,
+          "places": 3,
+          "place": 0,
+          "role": "Active",
+          "chunk": 131072,
+          "events": 4,
+          "dataStart": 1048576
+        }
+      ]
+    },
+    {
+      "file": "1.img.br",
+      "serial": "",
+      "memberships": [
+        {
+          "kind": "LinuxRaid",
+          "format": "md 1.2",
+          "arrayId": "47b9e51a:2a040d9f:cffc00fe:4a39228b",
+          "name": "fixture:fixture",
+          "memberId": "20fd3a61:8a6e95a2:dc51e976:faf1faf6",
+          "level": "Raid5",
+          "layout": 1,
+          "places": 3,
+          "place": 1,
+          "role": "Active",
+          "chunk": 131072,
+          "events": 4,
+          "dataStart": 1048576
+        }
+      ]
+    },
+    {
+      "file": "2.img.br",
+      "serial": "",
+      "memberships": [
+        {
+          "kind": "LinuxRaid",
+          "format": "md 1.2",
+          "arrayId": "47b9e51a:2a040d9f:cffc00fe:4a39228b",
+          "name": "fixture:fixture",
+          "memberId": "5342c535:414492ad:9c151b13:7284692f",
+          "level": "Raid5",
+          "layout": 1,
+          "places": 3,
+          "place": 2,
+          "role": "Active",
+          "chunk": 131072,
+          "events": 4,
+          "dataStart": 1048576
+        }
+      ]
+    }
+  ],
+  "files": [
+    {
+      "volume": "windows",
+      "name": "Ordner mit Leerzeichen/numbers.txt",
+      "size": 938895,
+      "time": 1797640792,
+      "sha256": "771c3995129ed087c7336651f32a510b009e3c9d2190f13bda69d91dd91a257e"
+    },
+    {
+      "volume": "windows",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 0.txt",
+      "size": 18,
+      "time": 1797640792,
+      "sha256": "d2ca429a41729ff4a8dafed7be1908af3e06c01268aa48b662ea00c7c1331115"
+    },
+    {
+      "volume": "windows",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 1.txt",
+      "size": 18,
+      "time": 1797640792,
+      "sha256": "b3664794b64b9ba521190f7fb7d6ff249eabb62f0c30064d718525bc76a208ff"
+    },
+    {
+      "volume": "windows",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 10.txt",
+      "size": 19,
+      "time": 1797640792,
+      "sha256": "b8c4d9f8162fc0e9bb1d3b25e7ef95b3980a0edb7640f75526c504083e5deb1b"
+    },
+    {
+      "volume": "windows",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 11.txt",
+      "size": 19,
+      "time": 1797640792,
+      "sha256": "4ff6465d254be14d4d7534506f741d1a9feff82573392eb34da56d670ec897ff"
+    },
+    {
+      "volume": "windows",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 12.txt",
+      "size": 19,
+      "time": 1797640792,
+      "sha256": "a9f7b820f1c1b4a37bd94073c42a5466c0647f57bde2b74ce0c28591f0b2ec69"
+    },
+    {
+      "volume": "windows",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 13.txt",
+      "size": 19,
+      "time": 1797640792,
+      "sha256": "cffab2b3ff1879979bee33f4b356e0b18020f68dabee0b9c3371e9263defd95f"
+    },
+    {
+      "volume": "windows",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 14.txt",
+      "size": 19,
+      "time": 1797640792,
+      "sha256": "6817c333c577ff6574a3b7b0d74357ceed7dfe67ed8e12c122ba8ff7c9662885"
+    },
+    {
+      "volume": "windows",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 15.txt",
+      "size": 19,
+      "time": 1797640792,
+      "sha256": "7ab86edf386dbd4ea8abda7b1adadf1d3a1df65e587bb5839eee0ac6dd248170"
+    },
+    {
+      "volume": "windows",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 16.txt",
+      "size": 19,
+      "time": 1797640792,
+      "sha256": "0364221eb784fb480e2c38f43377f09fbb5b09f0c93de0b6b84eb39f47b4a852"
+    },
+    {
+      "volume": "windows",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 17.txt",
+      "size": 19,
+      "time": 1797640792,
+      "sha256": "ee4b033d06c6a0ccf40733a0b1b4e8562afec2ca591ebe90e7b7bf2a61d3ee94"
+    },
+    {
+      "volume": "windows",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 18.txt",
+      "size": 19,
+      "time": 1797640792,
+      "sha256": "09bfec08da5de272d73dbed7dd3cd92264aa1d516905a82907d7f44b4ee26415"
+    },
+    {
+      "volume": "windows",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 19.txt",
+      "size": 19,
+      "time": 1797640792,
+      "sha256": "2bea526e24179ebe6618a51938e17f29045d2028ad58cd24c1cb432a2daedf91"
+    },
+    {
+      "volume": "windows",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 2.txt",
+      "size": 18,
+      "time": 1797640792,
+      "sha256": "fc9b9ac2484899584ff4df20a8f76e573dd7aca8d710e8934355ebb3f2ed7a59"
+    },
+    {
+      "volume": "windows",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 20.txt",
+      "size": 19,
+      "time": 1797640792,
+      "sha256": "17e6a7f0c3ff819816877df1b392e99ce518b2e4381b7b4f2a1c27eb73b2e670"
+    },
+    {
+      "volume": "windows",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 21.txt",
+      "size": 19,
+      "time": 1797640792,
+      "sha256": "32c9fa2dc7158a497283c8bbec8f6be87c86636d6956ab8b0636897d2963e334"
+    },
+    {
+      "volume": "windows",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 22.txt",
+      "size": 19,
+      "time": 1797640792,
+      "sha256": "147f11a22e092a14716917f41dbe8500e73240c784f56a0b7d77c7bb0b023990"
+    },
+    {
+      "volume": "windows",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 23.txt",
+      "size": 19,
+      "time": 1797640792,
+      "sha256": "bd6a1fc8c025349e2eb0ef3894437eca8c6077618a71aff04f4f688c1c569344"
+    },
+    {
+      "volume": "windows",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 24.txt",
+      "size": 19,
+      "time": 1797640792,
+      "sha256": "00c02a841aa28571857676876a6a8bcf02640df73c5ebc73e3590baec7c8b6e5"
+    },
+    {
+      "volume": "windows",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 25.txt",
+      "size": 19,
+      "time": 1797640792,
+      "sha256": "99e5fc1c8e9726e5ae217d8992ae9cdf8759daebda86eaa219dadcefe3fdc367"
+    },
+    {
+      "volume": "windows",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 26.txt",
+      "size": 19,
+      "time": 1797640792,
+      "sha256": "982a5a07b05b0cfa2435d5b473283f1fdb817939e7fe8635bd5fc61e46eb9a18"
+    },
+    {
+      "volume": "windows",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 27.txt",
+      "size": 19,
+      "time": 1797640792,
+      "sha256": "ff700a2099f5a604c65b9ef8722c81811ae25c3db6461d45977e5022758889e0"
+    },
+    {
+      "volume": "windows",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 28.txt",
+      "size": 19,
+      "time": 1797640792,
+      "sha256": "ccd0cc30be2df7a95f644b53891759ccc265f426911b160aec7aabca4bcfadc5"
+    },
+    {
+      "volume": "windows",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 29.txt",
+      "size": 19,
+      "time": 1797640792,
+      "sha256": "26a6b1659e3351e11966944b4a1e027c06a4da60fda30aff6720166f477b1617"
+    },
+    {
+      "volume": "windows",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 3.txt",
+      "size": 18,
+      "time": 1797640792,
+      "sha256": "e280051ed58c33873b302701a6e5802c3d6cb6f9917fa6fd60586eabecf910be"
+    },
+    {
+      "volume": "windows",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 30.txt",
+      "size": 19,
+      "time": 1797640792,
+      "sha256": "d5e372ddf4872e589f6e16a848dedd1813b72f4d201abfc6757b6ee172a76b03"
+    },
+    {
+      "volume": "windows",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 31.txt",
+      "size": 19,
+      "time": 1797640792,
+      "sha256": "a04dc54dcadd484a481972602990cdb5889c5531ac8f7ce5088e10925410d74f"
+    },
+    {
+      "volume": "windows",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 32.txt",
+      "size": 19,
+      "time": 1797640792,
+      "sha256": "1a14317ede0e8c68394c6edf026f506d1b1aed0d2005af5d8eef959aa4204075"
+    },
+    {
+      "volume": "windows",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 33.txt",
+      "size": 19,
+      "time": 1797640792,
+      "sha256": "1d4662940b56c797b2604bfd7972a38473b97198357873f35d4c7ce1d59c59ad"
+    },
+    {
+      "volume": "windows",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 34.txt",
+      "size": 19,
+      "time": 1797640792,
+      "sha256": "ac5da785bb4e45a546d378ca0fa018940dcdd4def19e8b5519d68c49311e0527"
+    },
+    {
+      "volume": "windows",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 35.txt",
+      "size": 19,
+      "time": 1797640792,
+      "sha256": "c4b1d59c917aab47414a204f71fbe6868d59ab3d1b608f6a6157cf6738e48cb9"
+    },
+    {
+      "volume": "windows",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 36.txt",
+      "size": 19,
+      "time": 1797640792,
+      "sha256": "ae84fb584b7b6ceabe1ad459193aca5a324bfc937aa047a10f92b9b848e8c811"
+    },
+    {
+      "volume": "windows",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 37.txt",
+      "size": 19,
+      "time": 1797640792,
+      "sha256": "03b4f20ffd02a13800c417b1811d9aeecde12f154b063fc678f2efd7edcb628f"
+    },
+    {
+      "volume": "windows",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 38.txt",
+      "size": 19,
+      "time": 1797640792,
+      "sha256": "cc2da1ccfd6dda5cacf3c67f4114a39b550f650cd062d37d13c0b78b609727d1"
+    },
+    {
+      "volume": "windows",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 39.txt",
+      "size": 19,
+      "time": 1797640792,
+      "sha256": "1c8cf74b15c3223d5524145a34d292dc74f456ad0ddf514a98ee79b59d739f2e"
+    },
+    {
+      "volume": "windows",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 4.txt",
+      "size": 18,
+      "time": 1797640792,
+      "sha256": "1c6bc208d36c34bdfe1ec74bad1a37042c5609370c1d7646b37530fcf28f6014"
+    },
+    {
+      "volume": "windows",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 5.txt",
+      "size": 18,
+      "time": 1797640792,
+      "sha256": "f62caa3cc8c225e23c58b6493861998def5f88d65971635f01d91d8fcbfcdb1f"
+    },
+    {
+      "volume": "windows",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 6.txt",
+      "size": 18,
+      "time": 1797640792,
+      "sha256": "a6b59756e6a0d4e284b23aee8406eac6a08e2b076a9eb27c8e673504acb5141e"
+    },
+    {
+      "volume": "windows",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 7.txt",
+      "size": 18,
+      "time": 1797640792,
+      "sha256": "9f67389827b9c1ff88bd153dc7ab02da3762f1ca85bdb9a66384ac5c9c849387"
+    },
+    {
+      "volume": "windows",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 8.txt",
+      "size": 18,
+      "time": 1797640792,
+      "sha256": "dc73cb08751b75b751e8a4ef8edffb93bbc58e6d820104758538be7971dffc83"
+    },
+    {
+      "volume": "windows",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 9.txt",
+      "size": 18,
+      "time": 1797640792,
+      "sha256": "5c1569b72e6e7701b779384e31ed34ef028f4ccf39e7cb79e1a61e0a960d27e4"
+    },
+    {
+      "volume": "windows",
+      "name": "Ordner mit Leerzeichen/Übung/tief/tiefer/Größe.txt",
+      "size": 8,
+      "time": 1797640792,
+      "sha256": "b1de61b8108f15d9913e0fa2e6371ed737fbe2be84e63a89ca8ae7a370322371"
+    },
+    {
+      "volume": "windows",
+      "name": "archiv.zip",
+      "size": 2212064,
+      "time": 1797640792,
+      "sha256": "84b4d34a5fac1f91a7a50a8ff5f01d069732a4863c0554d19ca98c0e37f091fc"
+    },
+    {
+      "volume": "windows",
+      "name": "empty.txt",
+      "size": 0,
+      "time": 1797640792,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "volume": "windows",
+      "name": "hole.bin",
+      "size": 3145731,
+      "time": 1797640792,
+      "sha256": "224aecff2c0af98c6504162c8e11aff292cdb6d7ded73f3878af8dcfaafb08ef"
+    },
+    {
+      "volume": "windows",
+      "name": "random.bin",
+      "size": 307200,
+      "time": 1797640792,
+      "sha256": "b51a6052537c42e0dcfb3d5c4c30a9e1aa58fe0e2daa57a23a1e88698e174469"
+    },
+    {
+      "volume": "fat",
+      "name": "Ordner mit Leerzeichen/numbers.txt",
+      "size": 938895,
+      "time": 1797640792,
+      "sha256": "771c3995129ed087c7336651f32a510b009e3c9d2190f13bda69d91dd91a257e"
+    },
+    {
+      "volume": "fat",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 0.txt",
+      "size": 14,
+      "time": 1797640792,
+      "sha256": "d0b690b4d4df1e41d0e82b2d941f6520d4d975e5331d8116ff6d6d2c67910213"
+    },
+    {
+      "volume": "fat",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 1.txt",
+      "size": 14,
+      "time": 1797640792,
+      "sha256": "7d55e3f5aa3fab6bfa905a7e87c818b96b6e81af1fbd5b773be079ace370651f"
+    },
+    {
+      "volume": "fat",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 10.txt",
+      "size": 15,
+      "time": 1797640792,
+      "sha256": "0d3173aa60f3fb1cac24e267512f719b5c00b4b3b74772b43a286708d10a6283"
+    },
+    {
+      "volume": "fat",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 11.txt",
+      "size": 15,
+      "time": 1797640792,
+      "sha256": "04ce00f47fe156fc546c462bc3ae9c3b4ef25ddadc274bd3af15856fecc59577"
+    },
+    {
+      "volume": "fat",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 12.txt",
+      "size": 15,
+      "time": 1797640792,
+      "sha256": "3739d92242d3926e1d30af05a878a5077712b19d6cc754fc064d13ab84cbcbb6"
+    },
+    {
+      "volume": "fat",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 13.txt",
+      "size": 15,
+      "time": 1797640792,
+      "sha256": "183af6c000b760abf1a0524c9f822faebcfe1b1bd3f8485f8f49264a95876b5a"
+    },
+    {
+      "volume": "fat",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 14.txt",
+      "size": 15,
+      "time": 1797640792,
+      "sha256": "19fbd4f1bb84a825d7c0f90394ac4120fedd23199b505886faa5453ac0c3abc0"
+    },
+    {
+      "volume": "fat",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 15.txt",
+      "size": 15,
+      "time": 1797640792,
+      "sha256": "d7e18e2b97cbe0066029d3ba797936ffec596d5055c9c7fa2a5c473f165d011d"
+    },
+    {
+      "volume": "fat",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 16.txt",
+      "size": 15,
+      "time": 1797640792,
+      "sha256": "27eaecc6a3757badab7bdb137ffe832a12aebc0e3365b628bff1f95ca27b34ce"
+    },
+    {
+      "volume": "fat",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 17.txt",
+      "size": 15,
+      "time": 1797640792,
+      "sha256": "ca1bc69a707e574e4dc06b559cd3ec74f2d552efc5928fd828b3402d6fd515ef"
+    },
+    {
+      "volume": "fat",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 18.txt",
+      "size": 15,
+      "time": 1797640792,
+      "sha256": "f8f3d0be93b6810be499e03034f9d2f7d229e57e10c6fe9ef937b05a5260da05"
+    },
+    {
+      "volume": "fat",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 19.txt",
+      "size": 15,
+      "time": 1797640792,
+      "sha256": "20d01b9d7b866ee65e2d25fd0ac881f3b9da494a2778c253d49191b6f063e898"
+    },
+    {
+      "volume": "fat",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 2.txt",
+      "size": 14,
+      "time": 1797640792,
+      "sha256": "cb15d36aa5eeff12cac4a00fcebaf1b25ed595bb9407cd9b53daf14a792b18c7"
+    },
+    {
+      "volume": "fat",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 20.txt",
+      "size": 15,
+      "time": 1797640792,
+      "sha256": "1ed22b9cbb9a4b0141814cc6fd86dcf2b14f1c4b8400196faf7b477e77b1082b"
+    },
+    {
+      "volume": "fat",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 21.txt",
+      "size": 15,
+      "time": 1797640792,
+      "sha256": "1e60666fc0ebb4adbf9610e05696513d9b6e2b8be29f841a082cc0b59c4e7af3"
+    },
+    {
+      "volume": "fat",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 22.txt",
+      "size": 15,
+      "time": 1797640792,
+      "sha256": "e2e485db9687f2f8bd5d45bb1d2c8e1f9e2d7c0661969a0cbdbf3e3c994758b1"
+    },
+    {
+      "volume": "fat",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 23.txt",
+      "size": 15,
+      "time": 1797640792,
+      "sha256": "6f4243fc1f9f0bbd7fe395b0ab049b373f2a24feb2b6f8ccd9b2fbf7a5460626"
+    },
+    {
+      "volume": "fat",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 24.txt",
+      "size": 15,
+      "time": 1797640792,
+      "sha256": "ff7cb21a1db385f75b1d2c07ac1edb8fa3a5c7834acdc5988f5bcda496d62f85"
+    },
+    {
+      "volume": "fat",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 25.txt",
+      "size": 15,
+      "time": 1797640792,
+      "sha256": "666d38968cf64dbc4ae4bb214432dea3faf34b1731c35f04e85169552c613a9d"
+    },
+    {
+      "volume": "fat",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 26.txt",
+      "size": 15,
+      "time": 1797640792,
+      "sha256": "74fd1c5b814a951628b03f35a313f4e16f236ffa53e73434b91fc2b2c89898ee"
+    },
+    {
+      "volume": "fat",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 27.txt",
+      "size": 15,
+      "time": 1797640792,
+      "sha256": "d7e376c0b8c040ac5b256a579abd6903a1b948b56af10d5b660361dd05897f6b"
+    },
+    {
+      "volume": "fat",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 28.txt",
+      "size": 15,
+      "time": 1797640792,
+      "sha256": "c26f0024fef9fdaeaf24271fd30741d019ffb6c24668874c82988ee0d92b9ca4"
+    },
+    {
+      "volume": "fat",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 29.txt",
+      "size": 15,
+      "time": 1797640792,
+      "sha256": "c09676da45299b34dbda0eaf9a3d5c4d941f57aff017e094cc5eb3be98d68a44"
+    },
+    {
+      "volume": "fat",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 3.txt",
+      "size": 14,
+      "time": 1797640792,
+      "sha256": "55076a12798631e0402b108633fac5fee198d77a14c95a8dacb376481458b490"
+    },
+    {
+      "volume": "fat",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 30.txt",
+      "size": 15,
+      "time": 1797640792,
+      "sha256": "6955cf62f835da4c25403dfa88648eec3d8cf48f66bfe71a57bf00dada841fa5"
+    },
+    {
+      "volume": "fat",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 31.txt",
+      "size": 15,
+      "time": 1797640792,
+      "sha256": "b75056afc0a59bedf59a5ed2de3ff609f8e02e160b9d6c61a60ecff0206ef686"
+    },
+    {
+      "volume": "fat",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 32.txt",
+      "size": 15,
+      "time": 1797640792,
+      "sha256": "852009a0aa511b5b46a7b5099f4f0ce69b45a4fbcc0d79f187c8369ff78d5d96"
+    },
+    {
+      "volume": "fat",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 33.txt",
+      "size": 15,
+      "time": 1797640792,
+      "sha256": "f9f47cd5089bfba0183e92efb34d4a2b58c07f623c24b0089645c58db3a5147e"
+    },
+    {
+      "volume": "fat",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 34.txt",
+      "size": 15,
+      "time": 1797640792,
+      "sha256": "b2c9f45f06bceebd496d54d2a8333b9f15f80bf8a29d7007c35f2ee354d63653"
+    },
+    {
+      "volume": "fat",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 35.txt",
+      "size": 15,
+      "time": 1797640792,
+      "sha256": "9a6c3d0e54f4b49188e54a4d741eb12f38f3f2e077a4918c0ada34b55263b826"
+    },
+    {
+      "volume": "fat",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 36.txt",
+      "size": 15,
+      "time": 1797640792,
+      "sha256": "519ebde4ef292ed9a0cc50e2d7ab47f89ae0b2f5216ef66a33f6ea35e3f50d85"
+    },
+    {
+      "volume": "fat",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 37.txt",
+      "size": 15,
+      "time": 1797640792,
+      "sha256": "f106ddf5bac17c1a4d7bcf0210975742aad4aec6adb5c512ac4e7eacea0479e5"
+    },
+    {
+      "volume": "fat",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 38.txt",
+      "size": 15,
+      "time": 1797640792,
+      "sha256": "31471be823d6ec8b7054f0b9d665d40885d9f43afbaed6b8cd673068f50eabfc"
+    },
+    {
+      "volume": "fat",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 39.txt",
+      "size": 15,
+      "time": 1797640792,
+      "sha256": "b29002cdd1ee720aa436c793c1b440809a691b2b3293c8580cef3e2e7ff91cf0"
+    },
+    {
+      "volume": "fat",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 4.txt",
+      "size": 14,
+      "time": 1797640792,
+      "sha256": "14b383bc6e8167e63b3d7f76f5b60e93e918af9131a414404ef767c608edabbf"
+    },
+    {
+      "volume": "fat",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 5.txt",
+      "size": 14,
+      "time": 1797640792,
+      "sha256": "fc4cdc497d406af9ae01711afac4a33b26321ebea38b3fe669a6150f725eae60"
+    },
+    {
+      "volume": "fat",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 6.txt",
+      "size": 14,
+      "time": 1797640792,
+      "sha256": "4748ca349c846e850b894f043224c602beca60bddd168645c259aa3fdc569b3b"
+    },
+    {
+      "volume": "fat",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 7.txt",
+      "size": 14,
+      "time": 1797640792,
+      "sha256": "ba6ee085e31e150e573e38e2ff49782e7a3b7a6d962da0c3bf4dbdd6f5d76bad"
+    },
+    {
+      "volume": "fat",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 8.txt",
+      "size": 14,
+      "time": 1797640792,
+      "sha256": "127e6b220988eb45c80ea5d0591835039f8b3d9164e51e0bce0da08c07e2fe61"
+    },
+    {
+      "volume": "fat",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 9.txt",
+      "size": 14,
+      "time": 1797640792,
+      "sha256": "9b40463ffce55b3c6783843511c555fbed4e3555f0579c7ee9bb7b4c58f22e88"
+    },
+    {
+      "volume": "fat",
+      "name": "Ordner mit Leerzeichen/Übung/tief/tiefer/Größe.txt",
+      "size": 8,
+      "time": 1797640792,
+      "sha256": "b1de61b8108f15d9913e0fa2e6371ed737fbe2be84e63a89ca8ae7a370322371"
+    },
+    {
+      "volume": "fat",
+      "name": "archiv.zip",
+      "size": 2212064,
+      "time": 1797640792,
+      "sha256": "84b4d34a5fac1f91a7a50a8ff5f01d069732a4863c0554d19ca98c0e37f091fc"
+    },
+    {
+      "volume": "fat",
+      "name": "empty.txt",
+      "size": 0,
+      "time": 1797640792,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "volume": "fat",
+      "name": "hole.bin",
+      "size": 3145731,
+      "time": 1797640792,
+      "sha256": "224aecff2c0af98c6504162c8e11aff292cdb6d7ded73f3878af8dcfaafb08ef"
+    },
+    {
+      "volume": "fat",
+      "name": "random.bin",
+      "size": 307200,
+      "time": 1797640792,
+      "sha256": "d0d201ac8b9f464e2cc6816e85faaaac00ed15173611019bd29f4f5fbec5f040"
+    },
+    {
+      "volume": "exfat",
+      "name": "Ordner mit Leerzeichen/numbers.txt",
+      "size": 938895,
+      "time": 1797640793,
+      "sha256": "771c3995129ed087c7336651f32a510b009e3c9d2190f13bda69d91dd91a257e"
+    },
+    {
+      "volume": "exfat",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 0.txt",
+      "size": 16,
+      "time": 1797640793,
+      "sha256": "7963e0fd442371029896749378192705845baff97effcccc0c7d9538545bead7"
+    },
+    {
+      "volume": "exfat",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 1.txt",
+      "size": 16,
+      "time": 1797640793,
+      "sha256": "a899cbe23ffaae8454c861711d4b105550eea7f2a4e0f25e9ab604d95374a69a"
+    },
+    {
+      "volume": "exfat",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 10.txt",
+      "size": 17,
+      "time": 1797640793,
+      "sha256": "1e8379b277f133168c42ce86f791baacffa8fa25a5dba94f7602dcc778faa358"
+    },
+    {
+      "volume": "exfat",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 11.txt",
+      "size": 17,
+      "time": 1797640793,
+      "sha256": "642e4a49ef738ab630d0625ee49fc5b920b167d717f6a59f7509376213ce8367"
+    },
+    {
+      "volume": "exfat",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 12.txt",
+      "size": 17,
+      "time": 1797640793,
+      "sha256": "ff0c91eb793321831afb4ec61c4ad9201393046bc1a45fce0227556b2ee6568c"
+    },
+    {
+      "volume": "exfat",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 13.txt",
+      "size": 17,
+      "time": 1797640793,
+      "sha256": "35bb5c3b6ebfd918633f198c4f43339088ae3da5be4a36e1efdb92a0013a8c43"
+    },
+    {
+      "volume": "exfat",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 14.txt",
+      "size": 17,
+      "time": 1797640793,
+      "sha256": "3396a381c99cd64f9ad65d949b7af93cf693fc891a5eb6b7b0a3e05ee121953f"
+    },
+    {
+      "volume": "exfat",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 15.txt",
+      "size": 17,
+      "time": 1797640793,
+      "sha256": "f38c4d6472b75105e476ff7ad8df1f044f8a9a59511de51ef903732c7a7c7db3"
+    },
+    {
+      "volume": "exfat",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 16.txt",
+      "size": 17,
+      "time": 1797640793,
+      "sha256": "79ddc2117ff1fc117d07127c0137b5c26aa8b41ffdbba9527931ca8b2bbc5319"
+    },
+    {
+      "volume": "exfat",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 17.txt",
+      "size": 17,
+      "time": 1797640793,
+      "sha256": "b152c905af2bf9b7fa5cbd5f155d7a1b1c7b185a8ed6454e393e672bf51afaf2"
+    },
+    {
+      "volume": "exfat",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 18.txt",
+      "size": 17,
+      "time": 1797640793,
+      "sha256": "7c37d7589c9453dffd973ec67252fda2d0bd721c447a1795f64c11e3781b0d86"
+    },
+    {
+      "volume": "exfat",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 19.txt",
+      "size": 17,
+      "time": 1797640793,
+      "sha256": "e7b44b9d6086d7e0875cb261a21dd72d9ebac5f232a50c83f74f1cc7330367c7"
+    },
+    {
+      "volume": "exfat",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 2.txt",
+      "size": 16,
+      "time": 1797640793,
+      "sha256": "e9434f5780e59a69275d0e01e10efc9b8288f96922434ba90369060f687a41c6"
+    },
+    {
+      "volume": "exfat",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 20.txt",
+      "size": 17,
+      "time": 1797640793,
+      "sha256": "4b245d5e301ca0a518e9d15738c2a6ed9ea975e36a6bbc10bffb83115b92f573"
+    },
+    {
+      "volume": "exfat",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 21.txt",
+      "size": 17,
+      "time": 1797640793,
+      "sha256": "f2e32478ebb1dddf97873fa0e60b520af405be34744f7be1d8ce8400e4887ee1"
+    },
+    {
+      "volume": "exfat",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 22.txt",
+      "size": 17,
+      "time": 1797640793,
+      "sha256": "867461c75ce7fb4180d112a04e5cbacfdd13ce380bb622cd7b86cb2420e0b8f1"
+    },
+    {
+      "volume": "exfat",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 23.txt",
+      "size": 17,
+      "time": 1797640793,
+      "sha256": "d648270ce8bdd3ec209d5bf3f54f77f59e4f84bb4d03d44d190f705d3a1a92e3"
+    },
+    {
+      "volume": "exfat",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 24.txt",
+      "size": 17,
+      "time": 1797640793,
+      "sha256": "db573f1c77562f004bc8355d6f6af318d92017be6dc8e242fb9031fe335ba27f"
+    },
+    {
+      "volume": "exfat",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 25.txt",
+      "size": 17,
+      "time": 1797640793,
+      "sha256": "df82e69c3b5665ee3bf0325127ef2e9ee9b4cf3361326479019a55e021ce53ad"
+    },
+    {
+      "volume": "exfat",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 26.txt",
+      "size": 17,
+      "time": 1797640793,
+      "sha256": "9dbd8ed8b02f622bc03a892add15f3a464408a1c86dcccb48ad649eb136c930a"
+    },
+    {
+      "volume": "exfat",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 27.txt",
+      "size": 17,
+      "time": 1797640793,
+      "sha256": "085c27dae9441da49bd1f7a988b294c4ce0b74f6d1b7f997e0ebe3d07f2946fc"
+    },
+    {
+      "volume": "exfat",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 28.txt",
+      "size": 17,
+      "time": 1797640793,
+      "sha256": "f673d2c57806bf5da6f39d3a0b18258a6e4a3f159870f1b9deb5d026675befc1"
+    },
+    {
+      "volume": "exfat",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 29.txt",
+      "size": 17,
+      "time": 1797640793,
+      "sha256": "232c9982e3d0e78c0912965968c7c33f9eab43d4090750250de5417a4b1f75f4"
+    },
+    {
+      "volume": "exfat",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 3.txt",
+      "size": 16,
+      "time": 1797640793,
+      "sha256": "25d8162387e1f44bf6fbbefd18bc063feb62ab90f6daca7f2a95e20eceda4dc4"
+    },
+    {
+      "volume": "exfat",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 30.txt",
+      "size": 17,
+      "time": 1797640793,
+      "sha256": "1f5825617b68919b5e48b0233d759932f5569cdc92485a1f207f0e1e3d748991"
+    },
+    {
+      "volume": "exfat",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 31.txt",
+      "size": 17,
+      "time": 1797640793,
+      "sha256": "9065ab6d9ab8f6e0c481c7024452bba93bc62d09882c27c7d967802cacbdb4ec"
+    },
+    {
+      "volume": "exfat",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 32.txt",
+      "size": 17,
+      "time": 1797640793,
+      "sha256": "f83deaaf660bcdff83990fbb8bef0770dff9249cec88cdbfaa3a6dd5b9fac4b4"
+    },
+    {
+      "volume": "exfat",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 33.txt",
+      "size": 17,
+      "time": 1797640793,
+      "sha256": "b659c44d4c4b120a59fbde1216a9f120577028fbb73029c663e32b4c4109f9aa"
+    },
+    {
+      "volume": "exfat",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 34.txt",
+      "size": 17,
+      "time": 1797640793,
+      "sha256": "52e1ab71c6d2fb56d282fea0cde613882bbb7c43e98ae189ee9056f7592e4481"
+    },
+    {
+      "volume": "exfat",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 35.txt",
+      "size": 17,
+      "time": 1797640793,
+      "sha256": "b58c165f33feffb68085df02d09c4103dd56fbb4f891ba5d0202cdec49834745"
+    },
+    {
+      "volume": "exfat",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 36.txt",
+      "size": 17,
+      "time": 1797640793,
+      "sha256": "dfc5d0a671010bc200122f255bf0d7c8e357e1d9660c3b3068dd70c65d5f1c4a"
+    },
+    {
+      "volume": "exfat",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 37.txt",
+      "size": 17,
+      "time": 1797640793,
+      "sha256": "2c57ce2ba666a3249c3816f2f24a5a10645250c29877a29e8d0c5c097747c7d5"
+    },
+    {
+      "volume": "exfat",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 38.txt",
+      "size": 17,
+      "time": 1797640793,
+      "sha256": "4ce51184715748b8b83a6d52c40cd80da5325e1c8e58d2a370438c3efc469f49"
+    },
+    {
+      "volume": "exfat",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 39.txt",
+      "size": 17,
+      "time": 1797640793,
+      "sha256": "16c8e8e4327a3c45008340739d2b47204bde6a881f23b6e6272e86abdb2913dd"
+    },
+    {
+      "volume": "exfat",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 4.txt",
+      "size": 16,
+      "time": 1797640793,
+      "sha256": "d38296072b03a0feeb40ff9787e24775ab2f77b3474121d325fb50dd708044ba"
+    },
+    {
+      "volume": "exfat",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 5.txt",
+      "size": 16,
+      "time": 1797640793,
+      "sha256": "5b55147201a08a5938daa8f951b6a7884a3d92e43f7035175cb4019c485825b0"
+    },
+    {
+      "volume": "exfat",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 6.txt",
+      "size": 16,
+      "time": 1797640793,
+      "sha256": "f1d982f5a10c24a13e72ee987473c668da8e520af235fa3bcb5a0b0598af9360"
+    },
+    {
+      "volume": "exfat",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 7.txt",
+      "size": 16,
+      "time": 1797640793,
+      "sha256": "788e3a3ee84f36994372003a9ccdb7f135493156523d2279c8c66538336a7446"
+    },
+    {
+      "volume": "exfat",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 8.txt",
+      "size": 16,
+      "time": 1797640793,
+      "sha256": "570a2e35927c4df72c17d01cabfa6294a0946fb0264b956afb3a5ab954c782a6"
+    },
+    {
+      "volume": "exfat",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 9.txt",
+      "size": 16,
+      "time": 1797640793,
+      "sha256": "05b4c986ae4f61d658177189c8b700b75eca4927fe3d9080b8f5b0f06541353c"
+    },
+    {
+      "volume": "exfat",
+      "name": "Ordner mit Leerzeichen/Übung/tief/tiefer/Größe.txt",
+      "size": 8,
+      "time": 1797640793,
+      "sha256": "b1de61b8108f15d9913e0fa2e6371ed737fbe2be84e63a89ca8ae7a370322371"
+    },
+    {
+      "volume": "exfat",
+      "name": "archiv.zip",
+      "size": 2212064,
+      "time": 1797640793,
+      "sha256": "84b4d34a5fac1f91a7a50a8ff5f01d069732a4863c0554d19ca98c0e37f091fc"
+    },
+    {
+      "volume": "exfat",
+      "name": "empty.txt",
+      "size": 0,
+      "time": 1797640793,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "volume": "exfat",
+      "name": "hole.bin",
+      "size": 3145731,
+      "time": 1797640793,
+      "sha256": "224aecff2c0af98c6504162c8e11aff292cdb6d7ded73f3878af8dcfaafb08ef"
+    },
+    {
+      "volume": "exfat",
+      "name": "random.bin",
+      "size": 307200,
+      "time": 1797640793,
+      "sha256": "4e4587fdb299c8e4fc72306a745604b1d92a87969460541dc4e1ffd97aa389d3"
+    }
+  ],
+  "reports": {
+    "mdadm --examine 0": "/dev/loop0:\n          Magic : a92b4efc\n        Version : 1.2\n    Feature Map : 0x0\n     Array UUID : 47b9e51a:2a040d9f:cffc00fe:4a39228b\n           Name : fixture:fixture\n  Creation Time : Sat Dec 19 00:39:51 2026\n     Raid Level : raid5\n   Raid Devices : 3\n\n Avail Dev Size : 194560 sectors (95.00 MiB 99.61 MB)\n     Array Size : 194560 KiB (190.00 MiB 199.23 MB)\n    Data Offset : 2048 sectors\n   Super Offset : 8 sectors\n   Unused Space : before=1968 sectors, after=0 sectors\n          State : clean\n    Device UUID : d5874d52:260e3f60:b1273753:873f6e50\n\n    Update Time : Sat Dec 19 00:39:54 2026\n  Bad Block Log : 512 entries available at offset 16 sectors\n       Checksum : 3c8897cf - correct\n         Events : 4\n\n         Layout : right-asymmetric\n     Chunk Size : 128K\n\n   Device Role : Active device 0\n   Array State : AAA ('A' == active, '.' == missing, 'R' == replacing)\n",
+    "mdadm --examine --export 0": "MD_LEVEL=raid5\nMD_DEVICES=3\nMD_NAME=fixture:fixture\nMD_ARRAY_SIZE=199.23MB\nMD_UUID=47b9e51a:2a040d9f:cffc00fe:4a39228b\nMD_UPDATE_TIME=1797640794\nMD_DEV_UUID=d5874d52:260e3f60:b1273753:873f6e50\nMD_EVENTS=4\n",
+    "mdadm --examine 1": "/dev/loop1:\n          Magic : a92b4efc\n        Version : 1.2\n    Feature Map : 0x0\n     Array UUID : 47b9e51a:2a040d9f:cffc00fe:4a39228b\n           Name : fixture:fixture\n  Creation Time : Sat Dec 19 00:39:51 2026\n     Raid Level : raid5\n   Raid Devices : 3\n\n Avail Dev Size : 194560 sectors (95.00 MiB 99.61 MB)\n     Array Size : 194560 KiB (190.00 MiB 199.23 MB)\n    Data Offset : 2048 sectors\n   Super Offset : 8 sectors\n   Unused Space : before=1968 sectors, after=0 sectors\n          State : clean\n    Device UUID : 20fd3a61:8a6e95a2:dc51e976:faf1faf6\n\n    Update Time : Sat Dec 19 00:39:54 2026\n  Bad Block Log : 512 entries available at offset 16 sectors\n       Checksum : 580b4a1e - correct\n         Events : 4\n\n         Layout : right-asymmetric\n     Chunk Size : 128K\n\n   Device Role : Active device 1\n   Array State : AAA ('A' == active, '.' == missing, 'R' == replacing)\n",
+    "mdadm --examine --export 1": "MD_LEVEL=raid5\nMD_DEVICES=3\nMD_NAME=fixture:fixture\nMD_ARRAY_SIZE=199.23MB\nMD_UUID=47b9e51a:2a040d9f:cffc00fe:4a39228b\nMD_UPDATE_TIME=1797640794\nMD_DEV_UUID=20fd3a61:8a6e95a2:dc51e976:faf1faf6\nMD_EVENTS=4\n",
+    "mdadm --examine 2": "/dev/loop2:\n          Magic : a92b4efc\n        Version : 1.2\n    Feature Map : 0x0\n     Array UUID : 47b9e51a:2a040d9f:cffc00fe:4a39228b\n           Name : fixture:fixture\n  Creation Time : Sat Dec 19 00:39:51 2026\n     Raid Level : raid5\n   Raid Devices : 3\n\n Avail Dev Size : 194560 sectors (95.00 MiB 99.61 MB)\n     Array Size : 194560 KiB (190.00 MiB 199.23 MB)\n    Data Offset : 2048 sectors\n   Super Offset : 8 sectors\n   Unused Space : before=1968 sectors, after=0 sectors\n          State : clean\n    Device UUID : 5342c535:414492ad:9c151b13:7284692f\n\n    Update Time : Sat Dec 19 00:39:54 2026\n  Bad Block Log : 512 entries available at offset 16 sectors\n       Checksum : c32bb40 - correct\n         Events : 4\n\n         Layout : right-asymmetric\n     Chunk Size : 128K\n\n   Device Role : Active device 2\n   Array State : AAA ('A' == active, '.' == missing, 'R' == replacing)\n",
+    "mdadm --examine --export 2": "MD_LEVEL=raid5\nMD_DEVICES=3\nMD_NAME=fixture:fixture\nMD_ARRAY_SIZE=199.23MB\nMD_UUID=47b9e51a:2a040d9f:cffc00fe:4a39228b\nMD_UPDATE_TIME=1797640794\nMD_DEV_UUID=5342c535:414492ad:9c151b13:7284692f\nMD_EVENTS=4\n"
+  }
+}

@@ -121,6 +121,9 @@ public sealed record Membership
 
     public MemberRole Role { get; init; } = MemberRole.Active;
 
+    /// <summary>The array was being converted (more disks, another level): its data lies partly in the old, partly in the new way.</summary>
+    public bool IsReshaping { get; init; }
+
     /// <summary>Bytes of one chunk (stripe unit); 0: none or not known.</summary>
     public int ChunkSize { get; init; }
 

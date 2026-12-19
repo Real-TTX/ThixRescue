@@ -121,6 +121,9 @@ public static class DiskService
         Changed?.Invoke(null, EventArgs.Empty);
     }
 
+    /// <summary>Something else that shows with the disks has changed (the build of an array).</summary>
+    internal static void RaiseChanged() => Changed?.Invoke(null, EventArgs.Empty);
+
     /// <summary>Opens an image file (a raw copy of a whole disk) like a disk.</summary>
     public static void AddImage(string path)
     {

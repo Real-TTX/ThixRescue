@@ -1,0 +1,346 @@
+{
+  "array": "ext4-crash",
+  "kernel": "7.0.0-1024-azure",
+  "partitions": [],
+  "members": [
+    {
+      "file": "0.img.br",
+      "serial": "",
+      "memberships": []
+    }
+  ],
+  "files": [
+    {
+      "volume": "crash",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 0.txt",
+      "size": 16,
+      "time": 1797639888,
+      "sha256": "f4c0b17a194b1d7728e7eeb32274f167b5e588d6e195f80d8870b2aa74a6f56c"
+    },
+    {
+      "volume": "crash",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 1.txt",
+      "size": 16,
+      "time": 1797639888,
+      "sha256": "1a094ca9d8b909d34c2eba54e80234a7b7e93cd7c3084f359f2823befd08fc2f"
+    },
+    {
+      "volume": "crash",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 10.txt",
+      "size": 17,
+      "time": 1797639888,
+      "sha256": "bb76299bccff2778f0d30c866b36890fc0ee9b27ef8fcfde593b7913ea4687ec"
+    },
+    {
+      "volume": "crash",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 11.txt",
+      "size": 17,
+      "time": 1797639888,
+      "sha256": "17acc52448889a9d0f344df27d7826aa888feb123158fc6644bc226b75ce658f"
+    },
+    {
+      "volume": "crash",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 12.txt",
+      "size": 17,
+      "time": 1797639888,
+      "sha256": "59b7987ab1e24cfb1954de0babe2a4da37b5f36e052eb25e15616661565e3587"
+    },
+    {
+      "volume": "crash",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 13.txt",
+      "size": 17,
+      "time": 1797639888,
+      "sha256": "9549ad48610847af4c9be0fca056c767d48465bffe6c4a17e9d89a98d4f7878c"
+    },
+    {
+      "volume": "crash",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 14.txt",
+      "size": 17,
+      "time": 1797639888,
+      "sha256": "792967481a5b3a0580674e0b1277c8afe6664898f6720e02c072c96c3f98c717"
+    },
+    {
+      "volume": "crash",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 15.txt",
+      "size": 17,
+      "time": 1797639888,
+      "sha256": "6e8ce9213759c0dfc863967b296e74b0854e46d390518acc039d860dca249164"
+    },
+    {
+      "volume": "crash",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 16.txt",
+      "size": 17,
+      "time": 1797639888,
+      "sha256": "d98cf962921439e05a593174b8cc00ee4936cd0981c2edd88d19de9fd364151b"
+    },
+    {
+      "volume": "crash",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 17.txt",
+      "size": 17,
+      "time": 1797639888,
+      "sha256": "0e5d5956b22d31725b970ece7622296f0a9bbb408063f1754e377510cacccc72"
+    },
+    {
+      "volume": "crash",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 18.txt",
+      "size": 17,
+      "time": 1797639888,
+      "sha256": "beed02d00b2d5ffae063aa6f1a0b8232ebd9eb41b84e4218b02ad919d489c91e"
+    },
+    {
+      "volume": "crash",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 19.txt",
+      "size": 17,
+      "time": 1797639888,
+      "sha256": "665ee779998902b1a7f7c0540bc883d8fb486982b52c30fd8433b45cf3b3a3a2"
+    },
+    {
+      "volume": "crash",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 2.txt",
+      "size": 16,
+      "time": 1797639888,
+      "sha256": "416d82ae2519e747778609f1c8ab1fcf632ff9eebc470fd3d53d803022914be1"
+    },
+    {
+      "volume": "crash",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 20.txt",
+      "size": 17,
+      "time": 1797639888,
+      "sha256": "30e8d6965a1195675a180a6d5722736d299cf7cc6c2eadbe4be5256d3dca7951"
+    },
+    {
+      "volume": "crash",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 21.txt",
+      "size": 17,
+      "time": 1797639888,
+      "sha256": "4f8620322d90856e86f9a4fc015b92bfb6958af8c8ff2caddc08d1e59f0adae7"
+    },
+    {
+      "volume": "crash",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 22.txt",
+      "size": 17,
+      "time": 1797639888,
+      "sha256": "2987232d642683bd98c28a3219729968a90d1fb5265d9d07e562782e578ed506"
+    },
+    {
+      "volume": "crash",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 23.txt",
+      "size": 17,
+      "time": 1797639888,
+      "sha256": "7f7732cb84c562cb1f7aa2c8e9d0b167fa8326f6552211649782d32087d076fc"
+    },
+    {
+      "volume": "crash",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 24.txt",
+      "size": 17,
+      "time": 1797639888,
+      "sha256": "510c9c72b9ee3428bd799f22d43d0773032b7c4f54bb01f1153dbb89d7ff65cc"
+    },
+    {
+      "volume": "crash",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 25.txt",
+      "size": 17,
+      "time": 1797639888,
+      "sha256": "3f2fd44b2b6d9f844808a6054c56dc9e8a1a9ab2f3ba5a8732a331471f1793e6"
+    },
+    {
+      "volume": "crash",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 26.txt",
+      "size": 17,
+      "time": 1797639888,
+      "sha256": "d7d91eb78cc5c910a5edebf1bf0fc532be0313b387179bbbe158c6d2ff6f96b0"
+    },
+    {
+      "volume": "crash",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 27.txt",
+      "size": 17,
+      "time": 1797639888,
+      "sha256": "923c0c37fa30965a314b68ab3a6128f4f64e06a08196b8cf42256af5add90a9e"
+    },
+    {
+      "volume": "crash",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 28.txt",
+      "size": 17,
+      "time": 1797639888,
+      "sha256": "6c3b72810ca82f1972f62d1b3519c3eab9fab699d0b200140c11c686cbdd1554"
+    },
+    {
+      "volume": "crash",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 29.txt",
+      "size": 17,
+      "time": 1797639888,
+      "sha256": "05f0ee4cebe96365de8a7b1a8797b1cc3ec8f491b51b0b1c7c69f4e84ef89f0f"
+    },
+    {
+      "volume": "crash",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 3.txt",
+      "size": 16,
+      "time": 1797639888,
+      "sha256": "80540d5b5afaf175f17828ac82aef6d8f4b0338bf306a31f688e6ae5fb69dda3"
+    },
+    {
+      "volume": "crash",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 30.txt",
+      "size": 17,
+      "time": 1797639888,
+      "sha256": "bb9bca438f4ca2d286641aa6d2bee6501430e5f236fb650127b29ef931dec820"
+    },
+    {
+      "volume": "crash",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 31.txt",
+      "size": 17,
+      "time": 1797639888,
+      "sha256": "cb6ef498c1ec0ed47f3c2b2353c396e71eaade5ddfca4a6dd051de7b3996db90"
+    },
+    {
+      "volume": "crash",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 32.txt",
+      "size": 17,
+      "time": 1797639888,
+      "sha256": "303cfeb42e9245ebcd5ea08c6ac1a30f3aff8535df4b956f7636b6e0bc0f484f"
+    },
+    {
+      "volume": "crash",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 33.txt",
+      "size": 17,
+      "time": 1797639888,
+      "sha256": "5f7aab2659485ed0b3e4970f6f67ae2a91d364410215d711f6e927b3aea7fef8"
+    },
+    {
+      "volume": "crash",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 34.txt",
+      "size": 17,
+      "time": 1797639888,
+      "sha256": "fa5632fd01f9bac2898f88b8e8ca26e20ded0c70cb874726ac3f9de2293931c0"
+    },
+    {
+      "volume": "crash",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 35.txt",
+      "size": 17,
+      "time": 1797639888,
+      "sha256": "7045367ae81baac7628a9cf29f4cefc5aa1dc2e8748daf7d95800a709dfa75da"
+    },
+    {
+      "volume": "crash",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 36.txt",
+      "size": 17,
+      "time": 1797639888,
+      "sha256": "f8831f7c4fb7e8c01341098147f76b8eb7f0ff4c3fdfc1063ca3924a9bc7cdc7"
+    },
+    {
+      "volume": "crash",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 37.txt",
+      "size": 17,
+      "time": 1797639888,
+      "sha256": "cab023b36ba8cfc3b0b1430ee1b8a0a7b496f9b4d951acb8fd651ef9a31d61bd"
+    },
+    {
+      "volume": "crash",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 38.txt",
+      "size": 17,
+      "time": 1797639888,
+      "sha256": "f7dfafe465f0bf00fe8682d45a99f2e40c84644bfebf57e9400dcb78839f8eaa"
+    },
+    {
+      "volume": "crash",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 39.txt",
+      "size": 17,
+      "time": 1797639888,
+      "sha256": "6036c257f1962fa26169cfa7011e3b3565d187c3bd6940dfa24fe710a7420085"
+    },
+    {
+      "volume": "crash",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 4.txt",
+      "size": 16,
+      "time": 1797639888,
+      "sha256": "fc6df63872993b5470e4621e251b83813f02c76d4e1bab18a37c24ebd209ff69"
+    },
+    {
+      "volume": "crash",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 5.txt",
+      "size": 16,
+      "time": 1797639888,
+      "sha256": "f2ac05e6cae94d9664392b67941b20b79fee4b30ffa77d9a1407c5ef7e9203dc"
+    },
+    {
+      "volume": "crash",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 6.txt",
+      "size": 16,
+      "time": 1797639888,
+      "sha256": "236130d129ebc85457830f79000cbf4ab7a1a2b66498fca50efbc4ad09ca2d6b"
+    },
+    {
+      "volume": "crash",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 7.txt",
+      "size": 16,
+      "time": 1797639888,
+      "sha256": "c2fbb866ff60daad8e6c5dce234e6e73af9a2b4e4ee9452d8e8b7edd849b2403"
+    },
+    {
+      "volume": "crash",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 8.txt",
+      "size": 16,
+      "time": 1797639888,
+      "sha256": "d9d109acee701a4a37f356d8a716127a4772694e7749591ec5a0800b362ac244"
+    },
+    {
+      "volume": "crash",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 9.txt",
+      "size": 16,
+      "time": 1797639888,
+      "sha256": "751fe7c09ed5b8c061d22647f7445ff3cce2792d6593a895ca2bf1e39ab86d9a"
+    },
+    {
+      "volume": "crash",
+      "name": "Ordner mit Leerzeichen/Übung/tief/tiefer/Größe.txt",
+      "size": 8,
+      "time": 1797639888,
+      "sha256": "b1de61b8108f15d9913e0fa2e6371ed737fbe2be84e63a89ca8ae7a370322371"
+    },
+    {
+      "volume": "crash",
+      "name": "archiv.zip",
+      "size": 2212064,
+      "time": 1797639888,
+      "sha256": "84b4d34a5fac1f91a7a50a8ff5f01d069732a4863c0554d19ca98c0e37f091fc"
+    },
+    {
+      "volume": "crash",
+      "name": "empty.txt",
+      "size": 0,
+      "time": 1797639888,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "volume": "crash",
+      "name": "hole.bin",
+      "size": 3145731,
+      "time": 1797639888,
+      "sha256": "224aecff2c0af98c6504162c8e11aff292cdb6d7ded73f3878af8dcfaafb08ef"
+    },
+    {
+      "volume": "crash",
+      "name": "neu/kopie.bin",
+      "size": 307200,
+      "time": 1797639888,
+      "sha256": "a90be5d1b01718a534f46111da79353f9f27f129fa466c1f770ffb21f1787a74"
+    },
+    {
+      "volume": "crash",
+      "name": "neu/last.txt",
+      "size": 11,
+      "time": 1797639888,
+      "sha256": "e6f553707953b69907021e0e279cce24087a8571df1d807994d02fbd825ffff6"
+    },
+    {
+      "volume": "crash",
+      "name": "random.bin",
+      "size": 307200,
+      "time": 1797639888,
+      "sha256": "a90be5d1b01718a534f46111da79353f9f27f129fa466c1f770ffb21f1787a74"
+    }
+  ],
+  "reports": {
+    "dumpe2fs": "Filesystem volume name:   crash\nLast mounted on:          /tmp/tmp.GpXRtsC44G/mnt\nFilesystem UUID:          86379cea-d475-4ccc-a110-fc74c2e979ce\nFilesystem magic number:  0xEF53\nFilesystem revision #:    1 (dynamic)\nFilesystem features:      has_journal ext_attr resize_inode dir_index orphan_file filetype needs_recovery extent 64bit flex_bg metadata_csum_seed sparse_super large_file huge_file dir_nlink extra_isize metadata_csum orphan_present\nFilesystem flags:         signed_directory_hash \nDefault mount options:    user_xattr acl\nFilesystem state:         clean\nErrors behavior:          Continue\nFilesystem OS type:       Linux\nInode count:              16384\nBlock count:              16384\nReserved block count:     819\nOverhead clusters:        2059\nFree blocks:              14287\nFree inodes:              16372\nFirst block:              0\nBlock size:               4096\nFragment size:            4096\nGroup descriptor size:    64\nReserved GDT blocks:      7\nBlocks per group:         32768\nFragments per group:      32768\nInodes per group:         16384\nInode blocks per group:   1024\nFlex block group size:    16\nFilesystem created:       Sat Dec 19 00:24:48 2026\nLast mount time:          Sat Dec 19 00:24:48 2026\nLast write time:          Sat Dec 19 00:24:48 2026\nMount count:              1\nMaximum mount count:      -1\nLast checked:             Sat Dec 19 00:24:48 2026\nCheck interval:           0 (<none>)\nLifetime writes:          173 kB\nReserved blocks uid:      0 (user root)\nReserved blocks gid:      0 (group root)\nFirst inode:              11\nInode size:               256\nRequired extra isize:     32\nDesired extra isize:      32\nJournal inode:            8\nDefault directory hash:   half_md4\nDirectory Hash Seed:      b062a560-c773-4cc7-9111-7c6733ba57b9\nJournal backup:           inode blocks\nChecksum type:            crc32c\nChecksum:                 0xb9aad9b4\nChecksum seed:            0x1d7c88d2\nOrphan file inode:        12\nJournal features:         journal_64bit journal_checksum_v3\nTotal journal size:       4096k\nTotal journal blocks:     1024\nMax transaction length:   1024\nFast commit length:       0\nJournal sequence:         0x00000002\nJournal start:            1\nJournal checksum type:    crc32c\nJournal checksum:         0xad8bdbd1\n\n"
+  }
+}

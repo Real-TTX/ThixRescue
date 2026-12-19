@@ -17,20 +17,22 @@ using ThixRescue.Pages;
 namespace ThixRescue;
 
 /// <summary>
-/// The main window: Platten (with the details of a disk), Verbünde (with the details of an array and the labels), Sichern (the images), the settings and About in one window
-/// (DESK-03/04). The middle of the title bar shows the running examination or image with its progress, or the disks connected. With "Anwendung ins Tray minimieren"
-/// (TrayBehavior) closing the window only hides it; without it closing ends ThixRescue like "Beenden". Keys: Ctrl/Cmd+1 … 3 the sections, +, settings,
+/// The main window: Platten (with the details of a disk), Verbünde (with the details of an array and the labels), Retten (the files), Sichern (the images), the settings and About in one window
+/// (DESK-03/04). The middle of the title bar shows the running examination, image or copy with its progress, or the disks connected. With "Anwendung ins Tray minimieren"
+/// (TrayBehavior) closing the window only hides it; without it closing ends ThixRescue like "Beenden". Keys: Ctrl/Cmd+1 … 4 the sections, +, settings,
 /// +B fold the menu, F5 refresh.
 /// </summary>
 public partial class MainWindow : MatWindow
 {
     private readonly Lazy<DisksPage> _disks = new(() => new DisksPage());
     private readonly Lazy<ArraysPage> _arrays = new(() => new ArraysPage());
+    private readonly Lazy<RescuePage> _rescue = new(() => new RescuePage());
     private readonly Lazy<ImagesPage> _images = new(() => new ImagesPage());
     private readonly Lazy<SettingsPage> _settings = new(() => new SettingsPage());
     private readonly Lazy<AboutPage> _about = new(() => new AboutPage());
     private readonly MatNavItem _navDisks;
     private readonly MatNavItem _navArrays;
+    private readonly MatNavItem _navRescue;
     private readonly MatNavItem _navImages;
     private readonly MatNavItem _navSettings;
 
@@ -54,9 +56,10 @@ public partial class MainWindow : MatWindow
         var command = Ui.CommandKey.Name;
         _navDisks = new MatNavItem("hard-drive", T("Platten", "Disks"), $"{command}+1");
         _navArrays = new MatNavItem("layers", T("Verbünde", "Arrays"), $"{command}+2");
-        _navImages = new MatNavItem("archive", T("Sichern", "Back up"), $"{command}+3");
+        _navRescue = new MatNavItem("folder-open", T("Retten", "Rescue"), $"{command}+3");
+        _navImages = new MatNavItem("archive", T("Sichern", "Back up"), $"{command}+4");
         _navSettings = new MatNavItem("settings", T("Einstellungen", "Settings"), $"{command}+,");
-        Sidebar.Items.AddRange([_navDisks, _navArrays, _navImages]);
+        Sidebar.Items.AddRange([_navDisks, _navArrays, _navRescue, _navImages]);
         Sidebar.Settings = _navSettings;
         Sidebar.Version = AppInfo.Version;
         Sidebar.Channel = AppInfo.Channel;
@@ -73,7 +76,11 @@ public partial class MainWindow : MatWindow
         };
         StatusButton.Click += (_, _) =>
         {
-            if (!ExaminationService.IsBusy && ImagingService.IsBusy)
+            if (!ExaminationService.IsBusy && RescueService.IsBusy)
+            {
+                ShowRescue();
+            }
+            else if (!ExaminationService.IsBusy && ImagingService.IsBusy)
             {
                 ShowImages();
             }
@@ -100,6 +107,8 @@ public partial class MainWindow : MatWindow
         ExaminationService.Finished += (_, _) => Ui.Post(RefreshStatus);
         ImagingService.Changed += (_, _) => Ui.Post(RefreshStatus);
         ImagingService.ProgressChanged += (_, _) => Ui.Post(RefreshStatus);
+        RescueService.Changed += (_, _) => Ui.Post(RefreshStatus);
+        RescueService.ProgressChanged += (_, _) => Ui.Post(RefreshStatus);
         ApplySidebar();
         RefreshStatus();
         ShowDisks();
@@ -124,6 +133,8 @@ public partial class MainWindow : MatWindow
     public DisksPage DisksPage => _disks.Value;
 
     public ArraysPage ArraysPage => _arrays.Value;
+
+    public RescuePage RescuePage => _rescue.Value;
 
     public ImagesPage ImagesPage => _images.Value;
 
@@ -159,7 +170,26 @@ public partial class MainWindow : MatWindow
 
     public void ShowArrays() => Select(_navArrays, _arrays.Value);
 
-    public void ShowArray(string letter) => Select(_navArrays, new ArrayPage(letter));
+    /// <summary>The details of an array, on the tab with its build when asked for.</summary>
+    public void ShowArray(string letter, bool showBuild = false)
+    {
+        var page = new ArrayPage(letter);
+        Select(_navArrays, page);
+        if (showBuild)
+        {
+            page.ShowBuild();
+        }
+    }
+
+    /// <summary>The files; of an array (its letter) or a disk (its key) when given.</summary>
+    public void ShowRescue(string? key = null)
+    {
+        Select(_navRescue, _rescue.Value);
+        if (key is not null)
+        {
+            _ = _rescue.Value.OpenAsync(key);
+        }
+    }
 
     /// <summary>The images; the form of a new one for a disk when given.</summary>
     public void ShowImages(string? deviceId = null)
@@ -250,7 +280,8 @@ public partial class MainWindow : MatWindow
         {
             Key.D1 => ShowDisks,
             Key.D2 => ShowArrays,
-            Key.D3 => () => ShowImages(),
+            Key.D3 => () => ShowRescue(),
+            Key.D4 => () => ShowImages(),
             Key.OemComma => () => ShowSettings(),
             Key.B when !e.KeyModifiers.HasFlag(KeyModifiers.Shift) => ToggleSidebar,
             _ => null,
@@ -271,6 +302,10 @@ public partial class MainWindow : MatWindow
         else if (item == _navArrays)
         {
             ShowArrays();
+        }
+        else if (item == _navRescue)
+        {
+            ShowRescue();
         }
         else if (item == _navImages)
         {
@@ -294,6 +329,15 @@ public partial class MainWindow : MatWindow
             StatusProgress.IsVisible = true;
             StatusProgress.Value = progress.Fraction;
             Title = $"{progress.Fraction.ToString("P0", Culture)} – ThixRescue";
+        }
+        else if (RescueService.Job is { } copy)
+        {
+            var fraction = copy.Progress?.Fraction ?? 0;
+            StatusIcon.Icon = "save";
+            StatusText.Text = copy.Progress is null or { IsCounting: true } ? T("Dateien werden gezählt", "Counting files") : F("Speichere {0} Dateien · {1:P0}", "Saving {0} files · {1:P0}", Ui.FormatCount(copy.Progress.TotalFiles), fraction);
+            StatusProgress.IsVisible = true;
+            StatusProgress.Value = fraction;
+            Title = $"{fraction.ToString("P0", Culture)} – ThixRescue";
         }
         else if (ImagingService.Jobs is { Count: > 0 } jobs)
         {

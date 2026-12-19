@@ -8,7 +8,7 @@ using ThixRescue.Core.Models;
 
 namespace ThixRescue.Pages;
 
-/// <summary>One array: its places, every disk with what its place rests on, how it is built, and its other parts (volumes, system partitions).</summary>
+/// <summary>One array: its places, every disk with what its place rests on, how it is put together (found, searched or set by hand), and its other parts.</summary>
 public sealed class ArrayPage : UserControl, IRescuePage
 {
     private readonly string _letter;
@@ -17,10 +17,14 @@ public sealed class ArrayPage : UserControl, IRescuePage
     private readonly InfoBar _message = new();
     private readonly ContentControl _places = new() { Margin = new Thickness(0, 12, 0, 14) };
     private readonly DataTable _table;
-    private readonly MatFacts _facts = new() { Margin = new Thickness(0, 12, 0, 0) };
+    private readonly MatFacts _facts = new();
+    private readonly BuildPanel _build = new();
+    private readonly TabControl _tabs;
+    private readonly TabItem _buildTab;
     private readonly MatFacts _parts = new() { Margin = new Thickness(0, 12, 0, 0) };
     private readonly TabItem _partsTab;
-    private readonly Button _disk = PageLayout.Primary("hard-drive", T("Platte öffnen", "Open disk"));
+    private readonly Button _files = PageLayout.Primary("folder-open", T("Dateien ansehen", "Show files"));
+    private readonly Button _disk = PageLayout.Button("hard-drive", T("Platte öffnen", "Open disk"));
 
     public ArrayPage(string letter)
     {
@@ -36,6 +40,7 @@ public sealed class ArrayPage : UserControl, IRescuePage
         ], T("Platten", "Disks"));
         _table.SelectionChanged += (_, _) => _disk.IsEnabled = _table.SelectedItem is Row { Entry: not null };
         _table.RowActivated += (_, _) => OpenDisk();
+        _files.Click += (_, _) => OpenFiles();
         _disk.Click += (_, _) => OpenDisk();
         _disk.IsEnabled = false;
         var labels = PageLayout.Button("print", T("Plattenkarte", "Disk labels"));
@@ -46,8 +51,10 @@ public sealed class ArrayPage : UserControl, IRescuePage
         Grid.SetRow(_table, 1);
         var disks = new Grid { RowDefinitions = new RowDefinitions("Auto,*"), Children = { _places, _table } };
         _partsTab = PageLayout.Tab(T("Teile", "Parts"), _parts);
-        var tabs = new TabControl { Items = { PageLayout.Tab(T("Platten", "Disks"), disks, scroll: false), PageLayout.Tab(T("Aufbau", "Build"), _facts), _partsTab } };
-        Content = PageLayout.Form(PageLayout.Header(_title, _subtitle), _message, tabs, new ActionBar { Children = { _disk, labels, back } });
+        _build.Extra.Content = Look.Card(_facts);
+        _buildTab = PageLayout.Tab(T("Aufbau", "Build"), _build);
+        _tabs = new TabControl { Items = { PageLayout.Tab(T("Platten", "Disks"), disks, scroll: false), _buildTab, _partsTab } };
+        Content = PageLayout.Form(PageLayout.Header(_title, _subtitle), _message, _tabs, new ActionBar { Children = { _files, _disk, labels, back } });
         DiskService.Changed += (_, _) => Ui.Post(Refresh);
         Refresh();
     }
@@ -57,6 +64,14 @@ public sealed class ArrayPage : UserControl, IRescuePage
     public DataTable Table => _table;
 
     public MatFacts Facts => _facts;
+
+    internal BuildPanel Build => _build;
+
+    public Button FilesButton => _files;
+
+    public InfoBar Message => _message;
+
+    public void ShowBuild() => _tabs.SelectedItem = _buildTab;
 
     public void Refresh()
     {
@@ -73,6 +88,7 @@ public sealed class ArrayPage : UserControl, IRescuePage
         var entries = DiskService.Entries();
         _table.Items = [.. array.Members.Select(member => new Row(member, entries.FirstOrDefault(entry => entry.Known?.Id == member.DiskId)))];
         _facts.Facts = [.. FactsOf(array)];
+        _build.Show(array);
         _partsTab.IsVisible = array.Parts.Count > 1;
         _parts.Facts = [.. array.Parts.Select(part => new MatFact(part.Name.Length > 0 ? part.Name : Texts.Kind(part.Kind), string.Join(" · ", new[]
         {
@@ -105,11 +121,36 @@ public sealed class ArrayPage : UserControl, IRescuePage
         }
 
         yield return new MatFact(T("Sicherheit", "Certainty"), Texts.Evidence(array));
-        if (array.Key.Length == 0 && array.Level is RaidLevel.Raid5 or RaidLevel.Raid6 or RaidLevel.Unknown)
+        if (LayoutService.NeedsSearch(array))
         {
-            yield return new MatFact(T("Noch offen", "Still open"), T("Reihenfolge, Stripe-Größe und Rotation lassen sich ohne Metadaten noch nicht bestimmen.",
-                "Without metadata, the order, chunk size and rotation cannot be determined yet."));
+            yield return new MatFact(T("Noch offen", "Still open"), T("Reihenfolge, Stripe-Größe und Rotation: Die Suche links findet sie.", "Order, chunk size and rotation: the search on the left finds them."));
         }
+    }
+
+    /// <summary>Shows the files; what was chosen on the tab "Aufbau" is taken over first. Without a known build the search comes first.</summary>
+    private void OpenFiles()
+    {
+        if (ArrayService.Find(_letter) is not { } array)
+        {
+            return;
+        }
+
+        if (_build.Suggestions.SelectedItem is not null && _build.HasChanges)
+        {
+            if (!_build.TryTakeOver())
+            {
+                ShowBuild();
+                return;
+            }
+        }
+        else if (LayoutService.NeedsSearch(array))
+        {
+            ShowBuild();
+            _build.Message.Show(T("Bevor du die Dateien siehst, braucht ThixRescue den Aufbau. Starte die Suche.", "Before you see the files, ThixRescue needs the build. Start the search."), InfoSeverity.Info);
+            return;
+        }
+
+        (Ui.WindowOf(this) as MainWindow)?.ShowRescue(_letter);
     }
 
     private void OpenDisk()

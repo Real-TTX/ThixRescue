@@ -1,0 +1,402 @@
+{
+  "array": "large-btrfs",
+  "kernel": "7.0.0-1024-azure",
+  "partitions": [],
+  "members": [
+    {
+      "file": "0.img.br",
+      "serial": "",
+      "memberships": [
+        {
+          "kind": "LinuxRaid",
+          "format": "md 1.2",
+          "arrayId": "1a017657:b3545b2a:448e0407:0ea886c0",
+          "name": "fixture:fixture",
+          "memberId": "9550089b:4191906f:aaade605:49f3c95f",
+          "level": "Raid5",
+          "layout": 2,
+          "places": 3,
+          "place": 0,
+          "role": "Active",
+          "chunk": 65536,
+          "events": 2,
+          "dataStart": 135266304
+        }
+      ]
+    },
+    {
+      "file": "1.img.br",
+      "serial": "",
+      "memberships": [
+        {
+          "kind": "LinuxRaid",
+          "format": "md 1.2",
+          "arrayId": "1a017657:b3545b2a:448e0407:0ea886c0",
+          "name": "fixture:fixture",
+          "memberId": "eba54717:b5db0aa8:5afa35ae:890fa4ec",
+          "level": "Raid5",
+          "layout": 2,
+          "places": 3,
+          "place": 1,
+          "role": "Active",
+          "chunk": 65536,
+          "events": 2,
+          "dataStart": 135266304
+        }
+      ]
+    },
+    {
+      "file": "2.img.br",
+      "serial": "",
+      "memberships": [
+        {
+          "kind": "LinuxRaid",
+          "format": "md 1.2",
+          "arrayId": "1a017657:b3545b2a:448e0407:0ea886c0",
+          "name": "fixture:fixture",
+          "memberId": "b8c0c77d:a161fc7a:e8e19555:d8a33dde",
+          "level": "Raid5",
+          "layout": 2,
+          "places": 3,
+          "place": 2,
+          "role": "Active",
+          "chunk": 65536,
+          "events": 2,
+          "dataStart": 135266304
+        }
+      ]
+    }
+  ],
+  "files": [
+    {
+      "volume": "volume1",
+      "name": "Ordner mit Leerzeichen/numbers.txt",
+      "size": 938895,
+      "time": 1797639877,
+      "sha256": "771c3995129ed087c7336651f32a510b009e3c9d2190f13bda69d91dd91a257e"
+    },
+    {
+      "volume": "volume1",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 0.txt",
+      "size": 18,
+      "time": 1797639877,
+      "sha256": "2af6267438157e4001fd3adbb13f4cdd4a5c82c5d43e26c7edf1ba33f53f44fc"
+    },
+    {
+      "volume": "volume1",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 1.txt",
+      "size": 18,
+      "time": 1797639877,
+      "sha256": "1803ec82b550cffac42d4c875784866fd41fba5b9ff8f68c6f06fd160eee9dc8"
+    },
+    {
+      "volume": "volume1",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 10.txt",
+      "size": 19,
+      "time": 1797639877,
+      "sha256": "826041436c49a8057f114a9f3905dff7203fe80648f0079ee8de14c00ee61172"
+    },
+    {
+      "volume": "volume1",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 11.txt",
+      "size": 19,
+      "time": 1797639877,
+      "sha256": "87ed8cce531d60914b53c0bada6fc63ab4f0ce1654bc5f0e4e62ccfa6c79cc5d"
+    },
+    {
+      "volume": "volume1",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 12.txt",
+      "size": 19,
+      "time": 1797639877,
+      "sha256": "26f04fcd89dce6274db724f89c28ac1d9c2717d9bd9c943f30fe6fcc547992b7"
+    },
+    {
+      "volume": "volume1",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 13.txt",
+      "size": 19,
+      "time": 1797639877,
+      "sha256": "afbdd1e866db59f2b2cba1a33ec955381618343b4925e6543700e1b6292185e5"
+    },
+    {
+      "volume": "volume1",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 14.txt",
+      "size": 19,
+      "time": 1797639877,
+      "sha256": "85dc724c3f2c8533f518612bdb5b26798f07b753b75306f829b397fd754058f0"
+    },
+    {
+      "volume": "volume1",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 15.txt",
+      "size": 19,
+      "time": 1797639877,
+      "sha256": "2ace501e9642bcd3afe501f9f5675b246e480250a2551dcd036241f2eaa3ebf6"
+    },
+    {
+      "volume": "volume1",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 16.txt",
+      "size": 19,
+      "time": 1797639877,
+      "sha256": "7616af611bc29b6c02356925923c2e4984d683c600b4de8e09dcc89add085347"
+    },
+    {
+      "volume": "volume1",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 17.txt",
+      "size": 19,
+      "time": 1797639877,
+      "sha256": "31992afbfa13168fb0b6e737e1ba3bcccc5041b67083a09ce127bf6a3f69b60c"
+    },
+    {
+      "volume": "volume1",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 18.txt",
+      "size": 19,
+      "time": 1797639877,
+      "sha256": "9b65fe0e2c0c063e4b3ea91169b719ecdd8140cf0637a5385822a57dd5969d5e"
+    },
+    {
+      "volume": "volume1",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 19.txt",
+      "size": 19,
+      "time": 1797639877,
+      "sha256": "aff678d5f205d07d7be6eef733a3f97cbab25744f0433757eefa4bae01c51c51"
+    },
+    {
+      "volume": "volume1",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 2.txt",
+      "size": 18,
+      "time": 1797639877,
+      "sha256": "187e78584feff502d14b99b178274f857dfe17d0c17b14d8b4852ad831f85bcb"
+    },
+    {
+      "volume": "volume1",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 20.txt",
+      "size": 19,
+      "time": 1797639877,
+      "sha256": "c4c15d5064589d293ec9618cae4f31d3e52416a905a88320a1e7fbb14231c5dc"
+    },
+    {
+      "volume": "volume1",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 21.txt",
+      "size": 19,
+      "time": 1797639877,
+      "sha256": "1beb78d8345ef44046d9056a9d723d8773684acd877435761e19d41ce3166a97"
+    },
+    {
+      "volume": "volume1",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 22.txt",
+      "size": 19,
+      "time": 1797639877,
+      "sha256": "8b103f6f4c5a52e4a97847114020a27a37737894c9ea39512605d632710da79a"
+    },
+    {
+      "volume": "volume1",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 23.txt",
+      "size": 19,
+      "time": 1797639877,
+      "sha256": "310084d5ef2502d7616e102b6479965041f8296b289cc94f24aeabeafcdffe52"
+    },
+    {
+      "volume": "volume1",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 24.txt",
+      "size": 19,
+      "time": 1797639877,
+      "sha256": "4881d0bba60578603d02f704a268e2508bb9026044ee80c6a1fe9bd2d1a5d815"
+    },
+    {
+      "volume": "volume1",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 25.txt",
+      "size": 19,
+      "time": 1797639877,
+      "sha256": "127a1543313a5f0eeac20e28e25ed6f61381a8bfd35711892e69301b9bbd0902"
+    },
+    {
+      "volume": "volume1",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 26.txt",
+      "size": 19,
+      "time": 1797639877,
+      "sha256": "0a01a5fd78c7aaf6bd5d6476e7e396164d06382c24edf71244d1d91eb85e5cc6"
+    },
+    {
+      "volume": "volume1",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 27.txt",
+      "size": 19,
+      "time": 1797639877,
+      "sha256": "d81151daad0fed04653679d076f8dcc1912d74db874dd77f3aaa65cea6f6ecf5"
+    },
+    {
+      "volume": "volume1",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 28.txt",
+      "size": 19,
+      "time": 1797639877,
+      "sha256": "4f60729da1803e0fddbaf90ed31129fa1dbd19d6a7094fab9d572088d828ec29"
+    },
+    {
+      "volume": "volume1",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 29.txt",
+      "size": 19,
+      "time": 1797639877,
+      "sha256": "0d5be8a80a753259323c324bfecdb6059e7ccd380f54bee8165f14c65fc6dae5"
+    },
+    {
+      "volume": "volume1",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 3.txt",
+      "size": 18,
+      "time": 1797639877,
+      "sha256": "7a6538ec437bc3d14fa4107dcfbb633b36d3175b2977551079525f9267c1320e"
+    },
+    {
+      "volume": "volume1",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 30.txt",
+      "size": 19,
+      "time": 1797639877,
+      "sha256": "ec1903be42d0f0fa9e2792a3bd5adaf7ce83f2fb042041f9a22e6a015d139bcb"
+    },
+    {
+      "volume": "volume1",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 31.txt",
+      "size": 19,
+      "time": 1797639877,
+      "sha256": "481d0e5a98f8fa6c721c7b6282de9983a0918783bc6387d408eac8114b0ee62b"
+    },
+    {
+      "volume": "volume1",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 32.txt",
+      "size": 19,
+      "time": 1797639877,
+      "sha256": "b4ef3522acdae82fc4b4f2454592ed13b0afa65522711ccf526c88094fcd8121"
+    },
+    {
+      "volume": "volume1",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 33.txt",
+      "size": 19,
+      "time": 1797639877,
+      "sha256": "edb33a54f500c1b8c6644b6cc018e30457bf3b5d24d8780c3a2fb874c2f936e0"
+    },
+    {
+      "volume": "volume1",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 34.txt",
+      "size": 19,
+      "time": 1797639877,
+      "sha256": "62291ce5e99aa828d267d6c3c55cb94e18b0e1363bcf42fbd62553af25f283ed"
+    },
+    {
+      "volume": "volume1",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 35.txt",
+      "size": 19,
+      "time": 1797639877,
+      "sha256": "022f038f649f77b159bddffb1e66900b0830661f2fd2a6931b9b95ace3fbca96"
+    },
+    {
+      "volume": "volume1",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 36.txt",
+      "size": 19,
+      "time": 1797639877,
+      "sha256": "db3b44c7c37045363e152d47f3cfd7c6d3b6b431b267255ba23f6aa93c7f4c8f"
+    },
+    {
+      "volume": "volume1",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 37.txt",
+      "size": 19,
+      "time": 1797639877,
+      "sha256": "3a2286ee4873cb7616e3c062e43664eb85aef3f8c85b4b9c1015dc34dbbdff74"
+    },
+    {
+      "volume": "volume1",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 38.txt",
+      "size": 19,
+      "time": 1797639877,
+      "sha256": "493b758416bd59ed63914457d330bceabac67221603942ac3c775e04d72d1b62"
+    },
+    {
+      "volume": "volume1",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 39.txt",
+      "size": 19,
+      "time": 1797639877,
+      "sha256": "3f5bfadd198bee04fd917ce98a4b9546113af9aa2413385106bdc90acac656cd"
+    },
+    {
+      "volume": "volume1",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 4.txt",
+      "size": 18,
+      "time": 1797639877,
+      "sha256": "c65a49e8b8e6f64667b06eb8876ec30569afc576a7f91482819d7c7f8ce90a20"
+    },
+    {
+      "volume": "volume1",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 5.txt",
+      "size": 18,
+      "time": 1797639877,
+      "sha256": "33db14229cfc1437da74d07d3719ea9ff6be932f7edf0b5db67f44a3ee3729a6"
+    },
+    {
+      "volume": "volume1",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 6.txt",
+      "size": 18,
+      "time": 1797639877,
+      "sha256": "cf31ff1384094fe319f307fe7f6490e9c75305e16d3838ed0cc5a5a053f4a58a"
+    },
+    {
+      "volume": "volume1",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 7.txt",
+      "size": 18,
+      "time": 1797639877,
+      "sha256": "c6769510236511260c550c251f48b03dc944e061121046989b6032886a5682f7"
+    },
+    {
+      "volume": "volume1",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 8.txt",
+      "size": 18,
+      "time": 1797639877,
+      "sha256": "df462844bf8a90419fe5b0c72e3cc09ae31992d9fbe3c3b9da6b6b9273d8f9c9"
+    },
+    {
+      "volume": "volume1",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 9.txt",
+      "size": 18,
+      "time": 1797639877,
+      "sha256": "f5287f9cd74114f21b984b78f8e157c283a943e48865d69e2a5655717a98b986"
+    },
+    {
+      "volume": "volume1",
+      "name": "Ordner mit Leerzeichen/Übung/tief/tiefer/Größe.txt",
+      "size": 8,
+      "time": 1797639877,
+      "sha256": "b1de61b8108f15d9913e0fa2e6371ed737fbe2be84e63a89ca8ae7a370322371"
+    },
+    {
+      "volume": "volume1",
+      "name": "archiv.zip",
+      "size": 2212064,
+      "time": 1797639877,
+      "sha256": "84b4d34a5fac1f91a7a50a8ff5f01d069732a4863c0554d19ca98c0e37f091fc"
+    },
+    {
+      "volume": "volume1",
+      "name": "empty.txt",
+      "size": 0,
+      "time": 1797639877,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "volume": "volume1",
+      "name": "hole.bin",
+      "size": 3145731,
+      "time": 1797639877,
+      "sha256": "224aecff2c0af98c6504162c8e11aff292cdb6d7ded73f3878af8dcfaafb08ef"
+    },
+    {
+      "volume": "volume1",
+      "name": "random.bin",
+      "size": 307200,
+      "time": 1797639877,
+      "sha256": "d920377caf732b9898b7a89fe1d144a50aaa66f1c954e21c43006c97a222035a"
+    }
+  ],
+  "reports": {
+    "mdadm --examine 0": "/dev/loop0:\n          Magic : a92b4efc\n        Version : 1.2\n    Feature Map : 0x0\n     Array UUID : 1a017657:b3545b2a:448e0407:0ea886c0\n           Name : fixture:fixture\n  Creation Time : Sat Dec 19 00:24:36 2026\n     Raid Level : raid5\n   Raid Devices : 3\n\n Avail Dev Size : 7813772976 sectors (3.64 TiB 4.00 TB)\n     Array Size : 7813772928 KiB (7.28 TiB 8.00 TB)\n  Used Dev Size : 7813772928 sectors (3.64 TiB 4.00 TB)\n    Data Offset : 264192 sectors\n   Super Offset : 8 sectors\n   Unused Space : before=263912 sectors, after=48 sectors\n          State : clean\n    Device UUID : 9550089b:4191906f:aaade605:49f3c95f\n\n    Update Time : Sat Dec 19 00:24:38 2026\n  Bad Block Log : 512 entries available at offset 264 sectors\n       Checksum : 5e2c7d - correct\n         Events : 2\n\n         Layout : left-symmetric\n     Chunk Size : 64K\n\n   Device Role : Active device 0\n   Array State : AAA ('A' == active, '.' == missing, 'R' == replacing)\n",
+    "mdadm --examine --export 0": "MD_LEVEL=raid5\nMD_DEVICES=3\nMD_NAME=fixture:fixture\nMD_ARRAY_SIZE=8.00TB\nMD_UUID=1a017657:b3545b2a:448e0407:0ea886c0\nMD_UPDATE_TIME=1797639878\nMD_DEV_UUID=9550089b:4191906f:aaade605:49f3c95f\nMD_EVENTS=2\n",
+    "mdadm --examine 1": "/dev/loop1:\n          Magic : a92b4efc\n        Version : 1.2\n    Feature Map : 0x0\n     Array UUID : 1a017657:b3545b2a:448e0407:0ea886c0\n           Name : fixture:fixture\n  Creation Time : Sat Dec 19 00:24:36 2026\n     Raid Level : raid5\n   Raid Devices : 3\n\n Avail Dev Size : 7813772976 sectors (3.64 TiB 4.00 TB)\n     Array Size : 7813772928 KiB (7.28 TiB 8.00 TB)\n  Used Dev Size : 7813772928 sectors (3.64 TiB 4.00 TB)\n    Data Offset : 264192 sectors\n   Super Offset : 8 sectors\n   Unused Space : before=263912 sectors, after=48 sectors\n          State : clean\n    Device UUID : eba54717:b5db0aa8:5afa35ae:890fa4ec\n\n    Update Time : Sat Dec 19 00:24:38 2026\n  Bad Block Log : 512 entries available at offset 264 sectors\n       Checksum : ea413538 - correct\n         Events : 2\n\n         Layout : left-symmetric\n     Chunk Size : 64K\n\n   Device Role : Active device 1\n   Array State : AAA ('A' == active, '.' == missing, 'R' == replacing)\n",
+    "mdadm --examine --export 1": "MD_LEVEL=raid5\nMD_DEVICES=3\nMD_NAME=fixture:fixture\nMD_ARRAY_SIZE=8.00TB\nMD_UUID=1a017657:b3545b2a:448e0407:0ea886c0\nMD_UPDATE_TIME=1797639878\nMD_DEV_UUID=eba54717:b5db0aa8:5afa35ae:890fa4ec\nMD_EVENTS=2\n",
+    "mdadm --examine 2": "/dev/loop2:\n          Magic : a92b4efc\n        Version : 1.2\n    Feature Map : 0x0\n     Array UUID : 1a017657:b3545b2a:448e0407:0ea886c0\n           Name : fixture:fixture\n  Creation Time : Sat Dec 19 00:24:36 2026\n     Raid Level : raid5\n   Raid Devices : 3\n\n Avail Dev Size : 7813772976 sectors (3.64 TiB 4.00 TB)\n     Array Size : 7813772928 KiB (7.28 TiB 8.00 TB)\n  Used Dev Size : 7813772928 sectors (3.64 TiB 4.00 TB)\n    Data Offset : 264192 sectors\n   Super Offset : 8 sectors\n   Unused Space : before=263912 sectors, after=48 sectors\n          State : clean\n    Device UUID : b8c0c77d:a161fc7a:e8e19555:d8a33dde\n\n    Update Time : Sat Dec 19 00:24:38 2026\n  Bad Block Log : 512 entries available at offset 264 sectors\n       Checksum : bcac51cf - correct\n         Events : 2\n\n         Layout : left-symmetric\n     Chunk Size : 64K\n\n   Device Role : Active device 2\n   Array State : AAA ('A' == active, '.' == missing, 'R' == replacing)\n",
+    "mdadm --examine --export 2": "MD_LEVEL=raid5\nMD_DEVICES=3\nMD_NAME=fixture:fixture\nMD_ARRAY_SIZE=8.00TB\nMD_UUID=1a017657:b3545b2a:448e0407:0ea886c0\nMD_UPDATE_TIME=1797639878\nMD_DEV_UUID=b8c0c77d:a161fc7a:e8e19555:d8a33dde\nMD_EVENTS=2\n"
+  }
+}

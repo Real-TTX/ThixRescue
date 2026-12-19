@@ -21,6 +21,7 @@ public sealed class ArraysPage : UserControl, IRescuePage
     private readonly TextBlock _empty = Look.Muted(T("Noch kein Verbund gefunden. Untersuche zuerst die Platten, die dazugehören könnten.", "No array found yet. First examine the disks that could belong to one."));
     private readonly TextBlock _count = new();
     private readonly Button _details = PageLayout.Primary("layers", T("Details", "Details"));
+    private readonly Button _files = PageLayout.Button("folder-open", T("Dateien ansehen", "Show files"));
     private readonly Button _labels = PageLayout.Button("print", T("Plattenkarte", "Disk labels"));
 
     public ArraysPage()
@@ -30,15 +31,29 @@ public sealed class ArraysPage : UserControl, IRescuePage
         _list.ItemContainerTheme = Ui.Theme("MatCardRow");
         _list.ItemTemplate = new FuncDataTemplate<FoundArray>((array, _) => array is null ? null : Card(array));
         _list.DoubleTapped += (_, _) => Open();
-        _list.SelectionChanged += (_, _) => _details.IsEnabled = _list.SelectedItem is not null;
+        _list.SelectionChanged += (_, _) => _details.IsEnabled = _files.IsEnabled = _list.SelectedItem is not null;
         _toolbar.Changed += (_, _) => Refresh();
         _details.Click += (_, _) => Open();
+        _files.Click += (_, _) =>
+        {
+            if (_list.SelectedItem is FoundArray array && Ui.WindowOf(this) is MainWindow window)
+            {
+                if (LayoutService.NeedsSearch(array))
+                {
+                    window.ShowArray(array.Letter, showBuild: true);
+                }
+                else
+                {
+                    window.ShowRescue(array.Letter);
+                }
+            }
+        };
         _labels.Click += (_, _) => (Ui.WindowOf(this) as MainWindow)?.ShowLabels();
         _empty.HorizontalAlignment = HorizontalAlignment.Left;
         _empty.VerticalAlignment = VerticalAlignment.Top;
         Content = PageLayout.List(T("Verbünde", "Arrays"),
             T("So gehören die Platten zusammen. Stimmt etwas nicht, ordnest du eine Platte in ihren Details von Hand zu.", "This is how the disks belong together. If something is wrong, assign a disk by hand in its details."),
-            _toolbar, new InfoBar(), new Panel { Children = { _list, _empty } }, new ActionBar { Children = { _details, _labels } }, _count);
+            _toolbar, new InfoBar(), new Panel { Children = { _list, _empty } }, new ActionBar { Children = { _details, _files, _labels } }, _count);
         DiskService.Changed += (_, _) => Ui.Post(Refresh);
         Refresh();
     }
@@ -66,7 +81,7 @@ public sealed class ArraysPage : UserControl, IRescuePage
         _list.SelectedItem = list.FirstOrDefault(array => array.Letter == selected) ?? list.FirstOrDefault();
         _count.Text = Texts.Arrays(list.Count);
         _empty.IsVisible = arrays.Count == 0;
-        _details.IsEnabled = _list.SelectedItem is not null;
+        _details.IsEnabled = _files.IsEnabled = _list.SelectedItem is not null;
         _labels.IsEnabled = DiskService.Known.Count > 0;
     }
 

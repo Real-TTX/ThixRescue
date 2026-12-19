@@ -10,7 +10,7 @@ namespace ThixRescue.Core.Recovery;
 public static class ArrayFinder
 {
     /// <summary>An md member may be one event behind the others after a power cut without having missed anything.</summary>
-    private const int EventTolerance = 1;
+    internal const int EventTolerance = 1;
 
     public static IReadOnlyList<FoundArray> Find(IReadOnlyList<KnownDisk> disks)
     {
@@ -61,9 +61,9 @@ public static class ArrayFinder
     }
 
     /// <summary>A volume group or file system inside an array is no membership of the disk: the array is.</summary>
-    private static IEnumerable<Membership> Outer(IReadOnlyList<Membership> memberships) => memberships.Where(membership =>
+    internal static IReadOnlyList<Membership> Outer(IReadOnlyList<Membership> memberships) => [.. memberships.Where(membership =>
         !IsInnerKind(membership.Kind) || !memberships.Any(other => !IsInnerKind(other.Kind)
-            && other.AreaStart <= membership.AreaStart && other.AreaStart + other.AreaLength >= membership.AreaStart + membership.AreaLength));
+            && other.AreaStart <= membership.AreaStart && other.AreaStart + other.AreaLength >= membership.AreaStart + membership.AreaLength))];
 
     /// <summary>
     /// Memberships that say less than another disk knows: a physical volume that lost its volume group is named by the others of the group, and the disks of a

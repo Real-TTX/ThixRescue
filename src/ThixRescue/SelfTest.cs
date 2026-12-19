@@ -13,7 +13,7 @@ namespace ThixRescue;
 /// <summary>
 /// "ThixRescue.exe --self-test &lt;report file&gt;": the published program checks itself – everything trimming or single-file packaging could
 /// break silently: JSON of settings and update manifest, SQLite and the known disks, the examination of image files that are the members of a RAID 5 and
-/// finding the array from their contents, an image of a disk with a defect, a virtual disk (VHDX), the labels as a PDF (Skia), Windows shortcuts (COM), the disks of this computer (only asking) and the windows of
+/// finding the array from their contents, an image of a disk with a defect, a virtual disk (VHDX), an array with NTFS whose build is searched and whose files are saved without one of its disks, the labels as a PDF (Skia), Windows shortcuts (COM), the disks of this computer (only asking) and the windows of
 /// the app. It runs in a fresh temporary data folder (Program sets it), never opens a real disk, writes a report and ends with exit code 0 (all passed)
 /// or 1. CI runs it on every Windows build.
 /// </summary>
@@ -64,7 +64,7 @@ internal static class SelfTest
 
         await Check("examination: three image files are a RAID 5", async () =>
         {
-            var members = WriteRaid5(Path.Combine(AppPaths.DataDirectory, "self-test-disks"));
+            var members = WriteRaid5(Path.Combine(AppPaths.DataDirectory, "self-test-disks"), null);
             foreach (var member in members)
             {
                 DiskService.AddImage(member);
@@ -109,6 +109,41 @@ internal static class SelfTest
             using var source = (IDisposable)ImageSources.Open(virtualPath);
             Ensure(Encoding.ASCII.GetString(((Core.Recovery.IBlockSource)source).Read(1_000_000, 10)) == "ThixRescue", "VHDX not read");
             return Task.FromResult("1 bad sector");
+        });
+
+        await Check("array: the build is searched, opened without a disk, the files are saved", async () =>
+        {
+            foreach (var member in WriteRaid5(Path.Combine(AppPaths.DataDirectory, "self-test-array"), WriteNtfs()))
+            {
+                DiskService.AddImage(member);
+            }
+
+            await ExaminationService.RunAsync(DiskService.Connected);
+            foreach (var disk in DiskService.Known)
+            {
+                DiskService.Assign(disk.Id, "X", null);
+            }
+
+            var found = await LayoutService.SearchAsync("X", null, CancellationToken.None);
+            Ensure(found.Count > 0 && found[0] is { IsReadable: true, Build: { Level: RaidLevel.Raid5, MdLayout: 2, ChunkSize: 65536 } }, found.Count == 0 ? "no build found" : $"found {Texts.Build(found[0].Build)}");
+            LayoutService.Save("X", found[0].Build with { Disks = [null, .. found[0].Build.Disks.Skip(1)] });
+            var opened = await RescueService.OpenAsync(RescueService.Sources().Single(source => source.Key == "X"));
+            var target = Path.Combine(AppPaths.DataDirectory, "self-test-saved");
+            Directory.CreateDirectory(target);
+            var finished = new TaskCompletionSource<CopyOutcome>();
+            RescueService.Finished += (_, outcome) => finished.TrySetResult(outcome);
+            RescueService.Save(opened.Volumes.Single(volume => volume.HasFiles), [], target);
+            var outcome = await finished.Task.WaitAsync(TimeSpan.FromSeconds(60));
+            Ensure(outcome is { Saved: 3, Damaged: 0, Failed: 0, Problem: null } && File.ReadAllText(Path.Combine(target, "Test", "Größe.txt")).StartsWith("Zeile 0\n", StringComparison.Ordinal), $"{outcome.Saved} saved, {outcome.Problem}");
+            var packed = new ZstdSharp.Compressor().Wrap(Encoding.ASCII.GetBytes(new string('x', 5000))).ToArray();
+            Ensure(Core.FileSystems.Compression.Zstd(packed, 5000).All(value => value == 'x'), "zstd not unpacked");
+            RescueService.Close(TimeSpan.Zero);
+            foreach (var entry in DiskService.Entries())
+            {
+                DiskService.Forget(entry);
+            }
+
+            return Texts.Build(found[0].Build);
         });
 
         await Check("known disks (SQLite), arrays and labels (PDF)", () =>
@@ -164,6 +199,14 @@ internal static class SelfTest
             await Settle();
             window.ShowLabels();
             await Settle();
+            window.ShowArray(SampleFiles.OpenArray, showBuild: true);
+            ((Pages.ArrayPage)window.CurrentPage!).Build.ShowSuggestions(SampleFiles.Suggestions());
+            await Settle();
+            RescueService.ShowSample(SampleFiles.Opened());
+            window.ShowRescue();
+            await Settle();
+            Ensure(window.RescuePage.Table.Items.Count == 6, "files not listed");
+            RescueService.ShowSample(null);
             window.ShowImages();
             await Settle();
             Ensure(window.ImagesPage.Table.Items.Count == 2, "images not listed");
@@ -232,8 +275,36 @@ internal static class SelfTest
         }
     }
 
-    /// <summary>Three files of 32 MB: two disks of data and their parity, which wanders every 64 KB.</summary>
-    private static List<string> WriteRaid5(string folder)
+    /// <summary>64 MB with an NTFS that holds a text, an archive and the empty system file every NTFS gets.</summary>
+    private static byte[] WriteNtfs()
+    {
+        var content = new byte[64 * 1024 * 1024];
+        using var stream = new MemoryStream(content);
+        using var files = DiscUtils.Ntfs.NtfsFileSystem.Format(stream, "Test", DiscUtils.Geometry.FromCapacity(content.Length), 0, content.Length / 512);
+        using (var text = files.OpenFile("Größe.txt", FileMode.Create, FileAccess.Write))
+        {
+            text.Write(Encoding.UTF8.GetBytes(string.Concat(Enumerable.Range(0, 60_000).Select(line => $"Zeile {line}\n"))));
+        }
+
+        using (var packed = files.OpenFile("archiv.zip", FileMode.Create, FileAccess.Write))
+        {
+            using var buffer = new MemoryStream();
+            using (var archive = new System.IO.Compression.ZipArchive(buffer, System.IO.Compression.ZipArchiveMode.Create, leaveOpen: true))
+            {
+                using var entry = archive.CreateEntry("inhalt.bin", System.IO.Compression.CompressionLevel.NoCompression).Open();
+                var data = new byte[3_000_000];
+                new Random(6).NextBytes(data);
+                entry.Write(data);
+            }
+
+            packed.Write(buffer.ToArray());
+        }
+
+        return content;
+    }
+
+    /// <summary>Three files of 32 MB: two disks of data (given, or at random) and their parity, which wanders every 64 KB.</summary>
+    private static List<string> WriteRaid5(string folder, byte[]? content)
     {
         const int chunk = 65536;
         const int chunks = 512;
@@ -245,9 +316,19 @@ internal static class SelfTest
             var parity = 2 - stripe % 3;
             for (var disk = 0; disk < 3; disk++)
             {
-                if (disk != parity)
+                var target = disks[disk].AsSpan(stripe * chunk, chunk);
+                if (disk == parity)
                 {
-                    random.NextBytes(disks[disk].AsSpan(stripe * chunk, chunk));
+                    continue;
+                }
+
+                if (content is null)
+                {
+                    random.NextBytes(target);
+                }
+                else
+                {
+                    content.AsSpan((stripe * 2 + (disk - parity + 2) % 3) * chunk, chunk).CopyTo(target);
                 }
             }
 

@@ -5,8 +5,8 @@ Guidance for working in this repository. Keep it in sync with the code: update i
 ## What ThixRescue is
 
 **Which disk belongs to which RAID** – and later a whole data recovery like ReclaiMe Pro – for Windows and macOS. The plan with its seven stages is
-[docs/CONCEPT.md](docs/CONCEPT.md) (German); **built so far: stage 0 (scaffolding), stage 1 (sorting disks into arrays) and stage 2 (images)**. `mockup/` shows the pages of the
-later stages with sample data (Retten, Fälle, the parameter search); a page leaves the mockup when its stage is built.
+[docs/CONCEPT.md](docs/CONCEPT.md) (German); **built so far: stage 0 (scaffolding), stage 1 (sorting disks into arrays), stage 2 (images) and stage 3 (opening arrays, saving
+files)**. `mockup/` shows the pages of the later stages with sample data (Fälle, deleted files); it is the plan as it was approved, the built pages have gone past it.
 
 Stack: **.NET 10**, C#, **Avalonia 11.3** with **MatDesktop** (toolkit of MatDesign, a copy), SQLite. The app follows MatDesign's rules DESK, TRAY and SETUP. The
 scaffolding (setup, updates, autostart, tray, self test, snapshots, CI) comes from ThixFlash. UI in **German and English**, code and comments English. Not connected
@@ -18,6 +18,7 @@ to MatCloud yet (planned app id `rescue`).
   one: writing a partition table (stage 4) gets a helper of its own. What the bytes mean is worked out in the app, without rights.
 - **An image is never overwritten, and never mixed from two disks:** `ImagingService.Validate` refuses an existing file, `EnsureSameDisk` compares the disk with what is in the image before it goes on.
 - **Nothing is ever saved onto a disk that is being rescued:** every file the app writes to a place the person chooses goes through `ArrayService.EnsureNoSource`.
+- **Saving files never overwrites:** `CopyJob` writes to a `.part` file, gives a new name when something else is there, and names every file that is not whole.
 - **Tests and agents never open a real disk, never run diskpart and never change the treatment of new disks:** `DiskService.ListForTests`, `DiskAccess.OpenForTests`,
   `SafeAttachService.ReadForTests` / `ApplyForTests`, `ProcessRunner.ForTests`.
 - Input is damaged or hostile by nature: every length and offset is checked, a detector never throws for bad content, loops are bounded.
@@ -28,11 +29,13 @@ to MatCloud yet (planned app id `rescue`).
 - `dotnet build ThixRescue.slnx` – expected: 0 warnings, 0 errors.
 - `dotnet test tests/ThixRescue.Tests` (about a minute; groups may run side by side with `--no-build --filter`): `MetadataTests` (the detectors: made-up superblocks, mutated
   input, and the images of real arrays in `tests/fixtures/data`), `FixtureTests` (all real arrays in one pile), `RecoveryTests` (fingerprint, relations, levels, Unraid, partition tables, traces, defects), `ImagingTests` (the map, the passes over damaged disks, pausing, a lost disk, a hung dock, another disk, a full drive, images in place of disks,
-  virtual disks), `ServiceTests`
+  virtual disks), `VolumeTests` (every arrangement of Linux md with every combination of missing disks; the files of all real arrays by their checksums), `LayoutTests` (finding the
+  build without metadata), `RescueTests` (opening and saving as a person does it), `DamageTests` (file systems with random damage), `ServiceTests`
   (examining one after the other, recognising disks, letters, assigning by hand, the pipe to the reader, SMART, labels), `UiTests`, `LanguageTests` (English without a German
   word), `PlatformTests`, `UpdateChannelTests`. `THIXRESCUE_SCREENSHOTS=<folder>` keeps the screenshots, `THIXRESCUE_TEST_SYSTEM_CULTURE=en-US` plays an English CI runner.
-- **Fixtures:** `.github/workflows/fixtures.yml` (by hand) runs `tests/fixtures/build-fixtures.sh` on a Linux runner of GitHub (real mdadm, LVM, ZFS, Btrfs on loop devices) and
-  uploads the images; `node tests/fixtures/pack.mjs <folder>` packs them into `tests/fixtures/data`. `FixtureTests` sorts all of them in one pile, with and without metadata. Never run that script on one of our servers: md devices are the host's kernel.
+- **Fixtures:** `.github/workflows/fixtures.yml` (by hand, one set at a time: data, volumes, large, layouts) runs `tests/fixtures/build-fixtures.sh` on a Linux runner of GitHub (real mdadm, LVM,
+  ZFS, file systems on loop devices) and uploads the images; `node tests/fixtures/pack.mjs <folder> <set>` packs them into `tests/fixtures/<set>`. `large` has disks of terabytes of which
+  only the written blocks are kept (`SparseImage`); a search can only be judged on those. `FixtureTests` sorts all of them in one pile, with and without metadata. Never run that script on one of our servers: md devices are the host's kernel.
 - Snapshots: `dotnet run --project src/ThixRescue -- --snapshot docs/images [--language en]` (SampleData, pinned clock). A new page: add it to `Snapshot.cs` and look at it.
 - `ThixRescue.exe --self-test <report>` checks the published, trimmed program; CI runs it.
 - `THIXRESCUE_DATA_DIR=<folder>` runs an instance of its own. Icons: `node tools/render-icon.mjs` (needs ../Matthix.Apps).
@@ -49,14 +52,19 @@ src/ThixRescue.Core     (no UI)
   Recovery/Metadata/    MetadataScanner and one detector per format
   Imaging/              RescueMap (what is in the image; saved as a ddrescue mapfile with who the disk is), ImagingEngine (the passes: Copying, Trimming, Scraping, Retrying), ImageWriter (a thread
                         of its own, sparse, a block is done when it is written, the map is saved after a flush), ImageSources (raw + map, VHDX, VHD, VMDK)
+  Volumes/              ArrayGeometry (which byte lies where, all arrangements of md and Btrfs), ParityMath, VirtualArray (an array as a source: copies and parity for what is missing; a cache per
+                        disk), LogicalVolumes + ThinPool (LVM), VolumeBuilder (metadata → arrays → volume groups → partitions → Volume), LayoutFinder (the build without metadata) with
+                        LandmarkScanner, LandmarkMap, ParityCheck, FileTest; StripePicture
+  FileSystems/          IFileTree: ExtTree + ExtJournal, BtrfsTree + BtrfsSpace, XfsTree (own code), LibraryTree (DiscUtils: NTFS, FAT, exFAT, HFS+, ReFS)
   Reading/              ReaderProtocol (frames), ReaderHost ("--disk-reader <pipe>", elevated, read-only), ReaderClient, DiskAccess (file, in process, or the elevated reader –
                         started once, one UAC question, until the app ends)
   Business/             static classes: DiskService (watcher, known disks, recognising, images, Assign), ExaminationService (16 disks at once), ImagingService (jobs, the checks of the form, going on,
-                        comparing), ArrayService (letters, manual assignment, EnsureNoSource), SafeAttachService, SettingsService, AccessPolicy, SampleData, setup/update/autostart from the scaffolding
-  Infrastructure/       Disks/ (WindowsDisks, WindowsHealth, MacDisks, DeviceSource, SystemDisks), RescueStore (SQLite rescue.db: Disk, DiskImage, ArrayLabel), …
+                        comparing), ArrayService (letters, manual assignment, EnsureNoSource), LayoutService (the build of an array: metadata, search, by hand, saved),
+                        RescueService (the one opened source) + CopyJob (saving files), SafeAttachService, SettingsService, AccessPolicy, SampleData, setup/update/autostart from the scaffolding
+  Infrastructure/       Disks/ (WindowsDisks, WindowsHealth, MacDisks, DeviceSource, SystemDisks), RescueStore (SQLite rescue.db: Disk, DiskImage, ArrayLabel, ArrayBuild), …
   Platform/             KeepAwake (while an image is made), Mac/MacMountGuard (refuses mounts through the disk arbitration)
-src/ThixRescue          pages DisksPage, DiskPage, ArraysPage, ArrayPage, LabelsPage, ImagesPage (+ ImageForm), SettingsPage, AboutPage; Labels/LabelSheet (PDF with Skia); Controls/Look,
-                        ExaminationPanel, ImagingCard, SectorMap;
+src/ThixRescue          pages DisksPage, DiskPage, ArraysPage, ArrayPage, LabelsPage, RescuePage, ImagesPage (+ ImageForm), SettingsPage, AboutPage; Labels/LabelSheet (PDF with Skia); Controls/Look,
+                        ExaminationPanel, BuildPanel, StripeMap, CopyCard, ImagingCard, SectorMap;
                         Texts = the words of every model value
 ```
 
@@ -74,7 +82,7 @@ src/ThixRescue          pages DisksPage, DiskPage, ArraysPage, ArrayPage, Labels
 
 **The places of the samples (`Fingerprint.OffsetsFor`) must never change:** stored fingerprints would be worthless. `RecoveryTests` pins them.
 
-Known gaps: the order of the disks without metadata (stage 3), a RAID 10 without metadata (it shows as its mirrored pairs unless a file system on it leaves traces), members whose data begins at different places and without metadata, two mirrored disks without metadata in a dock
+Known gaps: a RAID 10 without metadata (it shows as its mirrored pairs unless a file system on it leaves traces), members whose data begins at different places and without metadata, two mirrored disks without metadata in a dock
 that reports one serial number, a foreign image of a mirrored disk without metadata (it looks like one more disk), a stale signature of an old controller that hides a newer LVM, ZFS or Btrfs on the same
 disk. Never checked against real data: real controllers (DDF and Intel RST only as mdadm writes them), dynamic disks, Storage Spaces, and the old controllers beyond one RAID 0 sample each.
 
@@ -88,6 +96,20 @@ disk. Never checked against real data: real controllers (DDF and Intel RST only 
   differ. A new fingerprint keeps what an earlier one of the same disk knew.
 - An image is not a disk of its own: `DiskEntry.Source` is the finished image, else the disk, else the unfinished image. `DiskService.Recognize` links an opened image to its disk by the
   stored record, the map's facts, or the same member id in the same array.
+
+## Opening arrays
+
+- **`VolumeBuilder`** works from the memberships of the examination: every array is put together, looked at for what lies on it, and so on (arrays on arrays, then volume groups over all of them).
+  Outdated members are left out; when it does not work without, the one the array lost last is used and the person is told (`OpenedArray.Outdated`).
+- **`VirtualArray`** reads blocks of 256 KiB per disk and all disks at once. A defect costs 4 KiB, not a chunk, because the rest is computed. `SourceLostException` (a disk was pulled out) is
+  never a defect: it ends what is running.
+- **The numbers of the layouts are those of Linux md.** P and Q of every one are checked against the kernel (`tests/fixtures/layouts`): change `ArrayGeometry` only with those tests green.
+- **`LayoutFinder`** does not try all orders. Structures that know their own place (MFT records, XFS inodes, nodes of Btrfs, group descriptors of ext4) are *anchors*: for a level, rotation and
+  chunk size each says which slot its disk has. The XOR of all disks stands for a missing one. With few anchors the orders that satisfy them are told apart by the files (`FileTest`).
+- Pitfalls found on the way: a chunk with empty neighbours looks the same on the parity disk; the checksums of ext descriptors are linear, so parity contains valid-looking ones
+  (`WithNeutral`); several builds show the same files (`Meaning`).
+- **File systems never trust a number from the disk.** Everything ends in an `IOException`, a damaged part never hides the rest of a folder. ext replays its journal in memory, Btrfs checks
+  every checksum and takes the other copy; the log of XFS and of NTFS is not replayed.
 
 ## Conventions
 

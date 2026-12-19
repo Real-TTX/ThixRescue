@@ -1,0 +1,115 @@
+{
+  "array": "many-files",
+  "kernel": "7.0.0-1024-azure",
+  "partitions": [],
+  "members": [
+    {
+      "file": "0.img.br",
+      "serial": "",
+      "memberships": []
+    }
+  ],
+  "files": [
+    {
+      "volume": "ext3",
+      "name": "other.txt",
+      "size": 530,
+      "time": 1797640814,
+      "sha256": "d00c34bcd96be9722d262fe2da1c29ebd273056ba18d6fad936a012c8f2348be"
+    },
+    {
+      "volume": "ext3",
+      "name": "pieces.bin",
+      "size": 4200000,
+      "time": 1797640814,
+      "sha256": "ffde34b001af5d03085b92a26ef2822fcc1c42457e8117a327a98c57e009e5a9"
+    },
+    {
+      "volume": "ext3",
+      "name": "viele/",
+      "size": 400,
+      "sha256": "f1c1cb0da3f38b4e646b36f840422b6b6ede15ad76b72b0b7d237fe2b18f1b04"
+    },
+    {
+      "volume": "ext4",
+      "name": "other.txt",
+      "size": 530,
+      "time": 1797640819,
+      "sha256": "d00c34bcd96be9722d262fe2da1c29ebd273056ba18d6fad936a012c8f2348be"
+    },
+    {
+      "volume": "ext4",
+      "name": "pieces.bin",
+      "size": 4200000,
+      "time": 1797640819,
+      "sha256": "ffde34b001af5d03085b92a26ef2822fcc1c42457e8117a327a98c57e009e5a9"
+    },
+    {
+      "volume": "ext4",
+      "name": "viele/",
+      "size": 400,
+      "sha256": "f1c1cb0da3f38b4e646b36f840422b6b6ede15ad76b72b0b7d237fe2b18f1b04"
+    },
+    {
+      "volume": "xfs",
+      "name": "other.txt",
+      "size": 530,
+      "time": 1797640824,
+      "sha256": "d00c34bcd96be9722d262fe2da1c29ebd273056ba18d6fad936a012c8f2348be"
+    },
+    {
+      "volume": "xfs",
+      "name": "pieces.bin",
+      "size": 4200000,
+      "time": 1797640824,
+      "sha256": "ffde34b001af5d03085b92a26ef2822fcc1c42457e8117a327a98c57e009e5a9"
+    },
+    {
+      "volume": "xfs",
+      "name": "viele/",
+      "size": 400,
+      "sha256": "f1c1cb0da3f38b4e646b36f840422b6b6ede15ad76b72b0b7d237fe2b18f1b04"
+    },
+    {
+      "volume": "xfs4",
+      "name": "other.txt",
+      "size": 530,
+      "time": 1797640829,
+      "sha256": "d00c34bcd96be9722d262fe2da1c29ebd273056ba18d6fad936a012c8f2348be"
+    },
+    {
+      "volume": "xfs4",
+      "name": "pieces.bin",
+      "size": 4200000,
+      "time": 1797640829,
+      "sha256": "ffde34b001af5d03085b92a26ef2822fcc1c42457e8117a327a98c57e009e5a9"
+    },
+    {
+      "volume": "xfs4",
+      "name": "viele/",
+      "size": 400,
+      "sha256": "f1c1cb0da3f38b4e646b36f840422b6b6ede15ad76b72b0b7d237fe2b18f1b04"
+    },
+    {
+      "volume": "ntfs",
+      "name": "other.txt",
+      "size": 530,
+      "time": 1797640834,
+      "sha256": "d00c34bcd96be9722d262fe2da1c29ebd273056ba18d6fad936a012c8f2348be"
+    },
+    {
+      "volume": "ntfs",
+      "name": "pieces.bin",
+      "size": 4200000,
+      "time": 1797640834,
+      "sha256": "ffde34b001af5d03085b92a26ef2822fcc1c42457e8117a327a98c57e009e5a9"
+    },
+    {
+      "volume": "ntfs",
+      "name": "viele/",
+      "size": 400,
+      "sha256": "f1c1cb0da3f38b4e646b36f840422b6b6ede15ad76b72b0b7d237fe2b18f1b04"
+    }
+  ],
+  "reports": {}
+}

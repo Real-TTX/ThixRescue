@@ -39,13 +39,15 @@ internal sealed class TrayIcon : IDisposable
         ExaminationService.ProgressChanged += OnProgress;
         ImagingService.Changed += OnChanged;
         ImagingService.ProgressChanged += OnImaging;
+        RescueService.Changed += OnChanged;
+        RescueService.ProgressChanged += OnSaving;
     }
 
     /// <summary>The model of the menu (MatTray builds the menu from it).</summary>
     public MatTrayMenu Menu => _menu;
 
     /// <summary>The state of the tray: a running examination waits (amber), else ready.</summary>
-    public static MatState State => ExaminationService.IsBusy || ImagingService.IsBusy ? MatState.Waiting : MatState.Running;
+    public static MatState State => ExaminationService.IsBusy || ImagingService.IsBusy || RescueService.IsBusy ? MatState.Waiting : MatState.Running;
 
     /// <summary>The mark the tray icons are drawn from: the logo on Windows, the template image (black on transparent) on macOS.</summary>
     public static Bitmap Mark(bool? template = null) =>
@@ -69,6 +71,8 @@ internal sealed class TrayIcon : IDisposable
         ExaminationService.ProgressChanged -= OnProgress;
         ImagingService.Changed -= OnChanged;
         ImagingService.ProgressChanged -= OnImaging;
+        RescueService.Changed -= OnChanged;
+        RescueService.ProgressChanged -= OnSaving;
         _tray.Dispose();
     }
 
@@ -83,6 +87,8 @@ internal sealed class TrayIcon : IDisposable
     private void OnProgress(object? sender, ExaminationProgress progress) => ShowPercent((int)(progress.Fraction * 100));
 
     private void OnImaging(object? sender, ImagingJob job) => ShowPercent((int)((job.Progress?.Fraction ?? 0) * 100));
+
+    private void OnSaving(object? sender, CopyJob job) => ShowPercent((int)((job.Progress?.Fraction ?? 0) * 100));
 
     /// <summary>The progress changes the tooltip only every whole percent.</summary>
     private void ShowPercent(int percent)
@@ -122,6 +128,7 @@ internal sealed class TrayIcon : IDisposable
         var progress = ExaminationService.LastProgress;
         var connected = DiskService.Connected.Count;
         _menu.TooltipText = progress is not null ? $"{Controls.ExaminationPanel.Describe(progress)}: {progress.Fraction:P0}"
+            : RescueService.Job is { } copy ? F("Dateien speichern: {0:P0}", "Saving files: {0:P0}", copy.Progress?.Fraction ?? 0)
             : ImagingService.Jobs is { Count: > 0 } jobs ? F("{0} Images: {1:P0}", "{0} images: {1:P0}", jobs.Count, jobs.Average(job => job.Progress?.Fraction ?? 0))
             : connected == 0 ? T("Bereit, keine Platte angeschlossen", "Ready, no disk connected") : F("Bereit, {0} angeschlossen", "Ready, {0} connected", Texts.Disks(connected));
         _menu.InstallUpdate = _updateAvailable ? () => _app.ShowMainWindow(window => window.ShowSettings(Pages.SettingsPage.UpdatesTab)) : null;
@@ -134,6 +141,7 @@ internal sealed class TrayIcon : IDisposable
 
         _menu.AddOwn(T("Platten", "Disks"), () => _app.ShowMainWindow(window => window.ShowDisks()));
         _menu.AddOwn(T("Verbünde", "Arrays"), () => _app.ShowMainWindow(window => window.ShowArrays()));
+        _menu.AddOwn(T("Retten", "Rescue"), () => _app.ShowMainWindow(window => window.ShowRescue()));
         _menu.AddOwn(T("Sichern", "Back up"), () => _app.ShowMainWindow(window => window.ShowImages()));
     }
 }

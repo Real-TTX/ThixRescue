@@ -32,6 +32,14 @@
     <PackageReference Include="LTRData.DiscUtils.Vhdx" Version="1.0.93" />
     <PackageReference Include="LTRData.DiscUtils.Vhd" Version="1.0.93" />
     <PackageReference Include="LTRData.DiscUtils.Vmdk" Version="1.0.93" />
+    <!-- File systems that are not read by code of our own (LibraryTree) -->
+    <PackageReference Include="LTRData.DiscUtils.Ntfs" Version="1.0.93" />
+    <PackageReference Include="LTRData.DiscUtils.Fat" Version="1.0.93" />
+    <PackageReference Include="LTRData.DiscUtils.ExFat" Version="1.0.93" />
+    <PackageReference Include="LTRData.DiscUtils.HfsPlus" Version="1.0.93" />
+    <PackageReference Include="LTRData.DiscUtils.ReFS" Version="1.0.93" />
+    <!-- Btrfs packed with zstd -->
+    <PackageReference Include="ZstdSharp.Port" Version="0.9.1" />
   </ItemGroup>
 
 </Project>

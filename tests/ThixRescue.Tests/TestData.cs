@@ -44,7 +44,7 @@ internal static class TestSandbox
 /// </summary>
 internal sealed class TestData : IDisposable
 {
-    private readonly Dictionary<string, (byte[] Data, HealthReport Health)> _contents = [];
+    private readonly Dictionary<string, (IBlockSource Data, HealthReport Health)> _contents = [];
 
     public TestData()
     {
@@ -87,13 +87,16 @@ internal sealed class TestData : IDisposable
     /// <summary>The addresses and files that would have been opened.</summary>
     public List<string> Opened { get; } = [];
 
-    public DiskDevice Connect(string serial, byte[] data, string model = "Testplatte", DiskBus bus = DiskBus.Sata, HealthReport? health = null, string? mountPoint = null)
+    public DiskDevice Connect(string serial, byte[] data, string model = "Testplatte", DiskBus bus = DiskBus.Sata, HealthReport? health = null, string? mountPoint = null) =>
+        Connect(serial, new MemorySource(data), model, bus, health, mountPoint);
+
+    public DiskDevice Connect(string serial, IBlockSource data, string model = "Testplatte", DiskBus bus = DiskBus.Sata, HealthReport? health = null, string? mountPoint = null)
     {
         var number = Enumerable.Range(1, 100).First(candidate => Disks.All(disk => disk.Number != candidate));
         var device = new DiskDevice
         {
             Id = $@"\\.\PhysicalDrive{number}", Number = number, Model = model, Serial = serial, Size = data.Length, Bus = bus,
-            Volumes = mountPoint is null ? [] : [new DiskVolume(mountPoint, "", "NTFS", data.Length)],
+            SectorSize = data.SectorSize, Volumes = mountPoint is null ? [] : [new DiskVolume(mountPoint, "", "NTFS", data.Length)],
         };
         Disks.Add(device);
         _contents[device.Id] = (data, health ?? new HealthReport { PowerOnHours = 100, ReallocatedSectors = 0 }.Judge());
@@ -116,6 +119,7 @@ internal sealed class TestData : IDisposable
         DiskService.Reset();
         DiskAccess.OpenForTests = null;
         ImagingService.ShowSample(null);
+        RescueService.Close(TimeSpan.FromSeconds(10));
         DiskImage.ExistsForTests = null;
         SafeAttachService.ReadForTests = null;
         SafeAttachService.ApplyForTests = null;
@@ -152,7 +156,7 @@ internal sealed class TestData : IDisposable
         public void Dispose() => (_source as IDisposable)?.Dispose();
     }
 
-    private sealed class MemoryDisk(byte[] data, HealthReport health, Action<long> beforeRead) : IOpenDisk
+    private sealed class MemoryDisk(IBlockSource data, HealthReport health, Action<long> beforeRead) : IOpenDisk
     {
         public long Length => data.Length;
 
@@ -161,7 +165,7 @@ internal sealed class TestData : IDisposable
         public byte[] Read(long offset, int count)
         {
             beforeRead(offset);
-            return new MemorySource(data).Read(offset, count);
+            return data.Read(offset, count);
         }
 
         public HealthReport ReadHealth() => health;

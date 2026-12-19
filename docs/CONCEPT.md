@@ -1,6 +1,6 @@
 # ThixRescue – Konzept
 
-Stand 18.12.2026, vom Owner freigegeben („Ja, anfangen“). **Gebaut: Etappe 0, 1 und 2.** Auftrag des Owners: „Neues Projekt wie ThixFlash, nur eine Anwendung wie ReclaiMe Pro: RAID-Finder,
+Stand 18.12.2026, vom Owner freigegeben („Ja, anfangen“). **Gebaut: Etappe 0 bis 3.** Auftrag des Owners: „Neues Projekt wie ThixFlash, nur eine Anwendung wie ReclaiMe Pro: RAID-Finder,
 Rekonstruktion und Datenrettung, gelöschte Partitionen wiederherstellen, komplette Recovery-Struktur. Ich will damit rausfinden, welche Platte zu
 welchem RAID gehört.“
 
@@ -99,7 +99,7 @@ und aus dem Gemerkten lassen sich keine Dateien zurückgewinnen.
 - Bei Unraid mit ungerader Zahl gleich großer Datenplatten ist die Paritätsplatte nicht erkennbar: Ihr Anfang sieht aus wie ein weiteres Dateisystem. Die App
   sagt dann nur „Unraid“.
 - Geklonte Verbünde mit denselben Dateien an denselben Stellen werden nicht vermischt: Stellen, an denen eine Platte einer fremden gleicht, zählen nicht mit.
-- Den Platz im Verbund kennt die App ohne Metadaten noch nicht; das kommt mit Etappe 3.
+- Den Platz im Verbund kennt die App ohne Metadaten erst nach der Suche (Etappe 3). Danach steht er auch auf der Plattenkarte.
 
 **Geprüft an echten Verbünden (18.12.2026):** Auf einem Linux-Rechner von GitHub mit mdadm, LVM, ZFS und Btrfs gebaut, alle Platten auf einem Haufen. Mit
 Metadaten sitzt jede Platte im richtigen Verbund, auch die veraltete und die eines nachgebauten NAS. Ohne Metadaten findet die App RAID 1, 5 und 6 richtig und
@@ -139,6 +139,19 @@ Seriennummer, damit man die echten Platten beschriften kann.
 - Lücken in einem unfertigen Image gelten als unbekannt, nicht als leer. Deshalb stört ein halbes Image die Zuordnung nicht.
 - Ist ein Image fertig, liest die App nur noch daraus und schont die Platte.
 
+**Was beim Bauen von Etappe 3 dazukam:**
+
+- Die Suche probiert nicht alle Reihenfolgen. Sie sammelt Strukturen, die ihre eigene Lage kennen (Einträge der MFT, Inodes von XFS, Knoten von Btrfs, Gruppen von ext4). Für jede
+  Stripe-Größe und Rotation sagen sie, auf welchem Platz ihre Platte steckt. Das klappt auch mit einer fehlenden Platte, weil sich deren Inhalt berechnen lässt.
+- Auf Platten mit 500 GB bis 4 TB dauert das Rechnen rund eine Sekunde, dazu kommt das Lesen von einigen hundert MB je Platte.
+- ext, Btrfs und XFS liest eigener Code. DiscUtils brach schon bei falschen Zählern ab, kannte das Journal und die zweite Kopie von Btrfs nicht und scheiterte bei XFS an Umlauten.
+  NTFS, FAT, exFAT, HFS+ und ReFS liest weiter DiscUtils.
+- Bei Btrfs prüft die App jede Prüfsumme. Eine Platte mit falschem Inhalt fällt also auf, statt stillschweigend kaputte Dateien zu liefern.
+- Der Knopf „Als Image speichern“ aus dem Mockup fehlt noch.
+
+**Geprüft (19.12.2026):** alle 28 Anordnungen von Linux md mit jeder erlaubten Kombination fehlender Platten; die Dateien aus 25 echten Verbünden und Laufwerken per Prüfsumme, darunter
+SHR, LVM mit Thin-Pool und ein ext4 nach einem Stromausfall.
+
 ## 5. Oberfläche
 
 | Seite | Inhalt |
@@ -154,7 +167,7 @@ Seriennummer, damit man die echten Platten beschriften kann.
 
 Das Mockup in [`mockup/`](../mockup) ist kein gezeichnetes Bild, sondern der Stack der anderen Desktop-Apps: .NET 10, Avalonia 11.3 und MatDesktop 0.6.1
 (unveränderte Kopie aus ThixFlash) samt Tabellen, Werkzeugleiste, Formularen und Aktionsleiste von dort. Nur die Akzentfarbe ist eigen. Platten,
-Verbünde, Plattenkarte und Sichern sind inzwischen in der App; die übrigen Seiten ziehen mit ihrer Etappe um.
+Verbünde, Aufbau, Plattenkarte, Retten und Sichern sind inzwischen in der App; die übrigen Seiten ziehen mit ihrer Etappe um.
 
 Es zeigt erfundene Platten, öffnet keine echten und hat nur deutsche Texte (die App wird zweisprachig). Klickbar sind die Seiten, Suche und Filter bei Platten,
 Verbünden und Dateien, die Vorschläge im Aufbau und der Weg von der Platte über den Verbund zu den Dateien. Alles andere ist nur Ansicht: Drucken, Speichern,
@@ -194,7 +207,7 @@ liefert Daten von vielen Platten gleichzeitig.
 
 ## 7. Etappen
 
-Jede Etappe ist für sich benutzbar. Etappe 0 und 1 sind seit 18.12.2026 gebaut, Etappe 2 seit 19.12.2026; an echten Platten müssen sie sich noch bewähren.
+Jede Etappe ist für sich benutzbar. Etappe 0 und 1 sind seit 18.12.2026 gebaut, Etappe 2 und 3 seit 19.12.2026; an echten Platten müssen sie sich noch bewähren.
 
 | | Etappe | Fertig, wenn |
 | --- | --- | --- |

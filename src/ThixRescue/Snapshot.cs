@@ -43,7 +43,7 @@ internal static class Snapshot
     private static readonly string[] ThemedPictures =
     [
         "setup-welcome", "setup-options", "setup-progress", "setup-finish", "setup-update", "setup-uninstall",
-        "main-disks", "main-disk", "main-disk-metadata", "main-disk-assignment", "main-arrays", "main-array", "main-labels", "main-images", "main-image-form", "main-settings", "main-about", "main-folded", "toast",
+        "main-disks", "main-disk", "main-disk-metadata", "main-disk-assignment", "main-arrays", "main-array", "main-labels", "main-array-build", "main-rescue", "main-rescue-saving", "main-images", "main-image-form", "main-settings", "main-about", "main-folded", "toast",
     ];
 
     /// <summary>Every file a snapshot writes (the tray icons are the same in both themes).</summary>
@@ -218,8 +218,30 @@ internal static class Snapshot
                      ("arrays", window.ShowArrays),
                      ("array", () => window.ShowArray("A")),
                      ("labels", () => window.ShowLabels()),
+                     ("array-build", () =>
+                     {
+                         window.ShowArray(SampleFiles.OpenArray, showBuild: true);
+                         ((Pages.ArrayPage)window.CurrentPage!).Build.ShowSuggestions(SampleFiles.Suggestions());
+                     }),
+                     ("rescue", () =>
+                     {
+                         var page = window.RescuePage;
+                         RescueService.ShowSample(SampleFiles.Opened());
+                         window.ShowRescue();
+                         Settle(window);
+                         _ = page.EnterAsync(SampleFiles.Folders);
+                         Settle(window, waitLonger: true);
+                         page.Table.Select([page.Table.Items[3]]);
+                     }),
+                     ("rescue-saving", () =>
+                     {
+                         window.RescuePage.Table.Select([]);
+                         RescueService.ShowSample(RescueService.Current, SampleFiles.Saving(RescueService.Current!));
+                         window.ShowRescue();
+                     }),
                      ("images", () =>
                      {
+                         RescueService.ShowSample(null);
                          ImagingService.ShowSample(SampleData.RunningImage());
                          window.ShowImages();
                      }),

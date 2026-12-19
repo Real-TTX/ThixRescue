@@ -4,51 +4,71 @@ using System.Text;
 namespace ThixRescue.Core.Recovery.Metadata;
 
 /// <summary>A physical volume as the metadata of its volume group names it.</summary>
-internal sealed class LvmPhysicalVolume
+internal sealed record LvmPhysicalVolume(string Name, string Id)
 {
-    public string Id { get; set; } = "";
-
     /// <summary>Where the extents begin (sectors).</summary>
-    public ulong ExtentStart { get; set; }
+    public ulong ExtentStart { get; init; }
 
-    public ulong ExtentCount { get; set; }
+    public ulong ExtentCount { get; init; }
 }
 
+/// <summary>A part of a logical volume: where it lies in it (extents), and how it is made (<see cref="Type"/> and the values beside it).</summary>
+internal sealed record LvmSegment(string Type, ulong Start, ulong Count, LvmSection Values);
+
+internal sealed record LvmLogicalVolume(string Name, bool IsVisible, IReadOnlyList<LvmSegment> Segments);
+
 /// <summary>What the text metadata of LVM2 says about a volume group.</summary>
-internal sealed class LvmVolumeGroup
+internal sealed record LvmVolumeGroup(string Name, string Id)
 {
-    public string Name { get; set; } = "";
-
-    public string Id { get; set; } = "";
-
     /// <summary>Grows with every change of the group.</summary>
-    public ulong Sequence { get; set; }
+    public ulong Sequence { get; init; }
 
     /// <summary>Sectors.</summary>
-    public ulong ExtentSize { get; set; }
+    public ulong ExtentSize { get; init; }
 
     /// <summary>When this version was written (seconds since 1970).</summary>
-    public ulong Created { get; set; }
+    public ulong Created { get; init; }
 
-    public List<LvmPhysicalVolume> PhysicalVolumes { get; } = [];
+    public IReadOnlyList<LvmPhysicalVolume> PhysicalVolumes { get; init; } = [];
+
+    public IReadOnlyList<LvmLogicalVolume> LogicalVolumes { get; init; } = [];
+}
+
+/// <summary>A section of the text (<c>name { key = value … }</c>); a value is a list, mostly of one element.</summary>
+internal sealed class LvmSection(string name)
+{
+    private readonly Dictionary<string, IReadOnlyList<string>> _values = [];
+
+    public string Name { get; } = name;
+
+    public List<LvmSection> Sections { get; } = [];
+
+    public void Set(string key, IReadOnlyList<string> value) => _values[key] = value;
+
+    public IReadOnlyList<string> List(string key) => _values.GetValueOrDefault(key) ?? [];
+
+    public string Text(string key) => List(key) is [var only, ..] ? only : "";
+
+    public ulong Number(string key) => LvmText.Number(Text(key));
+
+    public LvmSection? Section(string name) => Sections.Find(section => section.Name == name);
 }
 
 /// <summary>
-/// Reads the text LVM2 keeps its metadata in (<c>vg1 { id = "…" seqno = 5 physical_volumes { pv0 { id = "…" } } }</c>): one pass over the bytes that picks
-/// what is needed and skips the rest.
+/// Reads the text LVM2 keeps its metadata in (<c>vg1 { id = "…" seqno = 5 physical_volumes { pv0 { id = "…" } } }</c>) into sections. Broken text ends where it
+/// stops making sense; what was read until then counts.
 /// </summary>
 internal sealed class LvmText
 {
     private const int MaximumDepth = 32;
     private const int MaximumWord = 256;
+    private const int MaximumSections = 200_000;
+    private const int MaximumListLength = 4096;
     private const int MaximumPhysicalVolumes = 4096;
 
     private readonly byte[] _text;
     private readonly int _end;
-    private readonly List<string> _path = [];
-    private readonly LvmVolumeGroup _group = new();
     private int _position;
-    private LvmPhysicalVolume? _volume;
 
     private LvmText(byte[] text)
     {
@@ -60,118 +80,79 @@ internal sealed class LvmText
     /// <summary>The volume group, or null when the text does not describe one (whatever its end looks like).</summary>
     public static LvmVolumeGroup? Parse(byte[] text)
     {
-        var parser = new LvmText(text);
-        parser.Run();
-        return parser._group is { Name.Length: > 0, Id.Length: > 0 } group ? group : null;
+        var root = new LvmText(text).Read();
+        if (root.Sections.FirstOrDefault() is not { } group || group.Name.Length == 0 || group.Text("id").Length == 0)
+        {
+            return null;
+        }
+
+        return new LvmVolumeGroup(group.Name, group.Text("id"))
+        {
+            Sequence = group.Number("seqno"),
+            ExtentSize = group.Number("extent_size"),
+            Created = root.Number("creation_time"),
+            PhysicalVolumes = [.. (group.Section("physical_volumes")?.Sections ?? []).Take(MaximumPhysicalVolumes)
+                .Select(volume => new LvmPhysicalVolume(volume.Name, volume.Text("id")) { ExtentStart = volume.Number("pe_start"), ExtentCount = volume.Number("pe_count") })],
+            LogicalVolumes = [.. (group.Section("logical_volumes")?.Sections ?? []).Select(volume => new LvmLogicalVolume(volume.Name, volume.List("status").Contains("VISIBLE"),
+                [.. volume.Sections.Select(segment => new LvmSegment(segment.Text("type"), segment.Number("start_extent"), segment.Number("extent_count"), segment))]))],
+        };
     }
 
-    private void Run()
+    public static ulong Number(string text) => ulong.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var number) ? number : 0;
+
+    private LvmSection Read()
     {
+        var root = new LvmSection("");
+        var path = new Stack<LvmSection>([root]);
         var name = "";
+        var count = 0;
         while (Next() is { } token)
         {
             switch (token)
             {
-                case "{" when _path.Count >= MaximumDepth || _path.Count == 0 && _group.Name.Length > 0:
-                    return; // broken, or the next text begins
+                case "{" when path.Count > MaximumDepth || ++count > MaximumSections || path.Count == 1 && root.Sections.Count > 0:
+                    return root; // broken, or the next text begins
                 case "{":
-                    Enter(name);
+                    var section = new LvmSection(name);
+                    path.Peek().Sections.Add(section);
+                    path.Push(section);
                     break;
-                case "}" when _path.Count == 0:
-                    return;
+                case "}" when path.Count == 1:
+                    return root;
                 case "}":
-                    _path.RemoveAt(_path.Count - 1);
+                    path.Pop();
                     break;
                 case "=":
-                    Set(name, Value());
+                    path.Peek().Set(name, Value());
                     break;
                 default:
                     name = token;
                     break;
             }
         }
+
+        return root;
     }
 
-    private void Enter(string name)
-    {
-        _path.Add(name);
-        if (_path.Count == 1 && _group.Name.Length == 0)
-        {
-            _group.Name = name;
-        }
-
-        _volume = null;
-        if (_path.Count == 3 && _path[1] == "physical_volumes" && _group.PhysicalVolumes.Count < MaximumPhysicalVolumes)
-        {
-            _volume = new LvmPhysicalVolume();
-            _group.PhysicalVolumes.Add(_volume);
-        }
-    }
-
-    private void Set(string key, string value)
-    {
-        switch (_path.Count)
-        {
-            case 0 when key == "creation_time":
-                _group.Created = Number(value);
-                break;
-            case 1 when _path[0] == _group.Name:
-                SetGroup(key, value);
-                break;
-            case 3 when _volume is not null:
-                SetVolume(_volume, key, value);
-                break;
-        }
-    }
-
-    private void SetGroup(string key, string value)
-    {
-        switch (key)
-        {
-            case "id":
-                _group.Id = value;
-                break;
-            case "seqno":
-                _group.Sequence = Number(value);
-                break;
-            case "extent_size":
-                _group.ExtentSize = Number(value);
-                break;
-        }
-    }
-
-    private static void SetVolume(LvmPhysicalVolume volume, string key, string value)
-    {
-        switch (key)
-        {
-            case "id":
-                volume.Id = value;
-                break;
-            case "pe_start":
-                volume.ExtentStart = Number(value);
-                break;
-            case "pe_count":
-                volume.ExtentCount = Number(value);
-                break;
-        }
-    }
-
-    private static ulong Number(string text) => ulong.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var number) ? number : 0;
-
-    /// <summary>The value after "="; a list is read over and counts as empty.</summary>
-    private string Value()
+    /// <summary>The value after "=": one word, or the words of a list.</summary>
+    private IReadOnlyList<string> Value()
     {
         var token = Next() ?? "";
         if (token != "[")
         {
-            return token;
+            return [token];
         }
 
-        while (Next() is not (null or "]"))
+        var list = new List<string>();
+        while (Next() is { } item and not "]")
         {
+            if (item != "," && list.Count < MaximumListLength)
+            {
+                list.Add(item);
+            }
         }
 
-        return "";
+        return list;
     }
 
     /// <summary>The next word, string or sign; null at the end.</summary>

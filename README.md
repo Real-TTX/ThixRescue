@@ -2,7 +2,7 @@
 
 # ThixRescue
 
-Herausfinden, welche Platte zu welchem RAID gehört, und kranke Platten als Image sichern, für Windows und macOS (C#, Avalonia mit MatDesktop). Platten anstecken, auch nacheinander: ThixRescue
+Herausfinden, welche Platte zu welchem RAID gehört, kranke Platten als Image sichern und die Dateien retten, für Windows und macOS (C#, Avalonia mit MatDesktop). Platten anstecken, auch nacheinander: ThixRescue
 merkt sich jede und sortiert sie in ihre Verbünde.
 
 - **Metadaten lesen:** Linux md (Synology, QNAP und viele andere NAS), LVM, DDF (LSI, Dell), Intel RST, ZFS, Btrfs, Windows-Speicherplätze und dynamische
@@ -13,11 +13,14 @@ merkt sich jede und sortiert sie in ihre Verbünde.
 - **Seriennummer und SMART-Zustand** jeder Platte
 - **Plattenkarte:** Etiketten als PDF mit Verbund, Platz und Seriennummer
 - **Sichern:** eine Platte als Image, erst die guten Bereiche, dann die defekten, mit Karte der Sektoren; jederzeit anhalten und fortsetzen
+- **Verbund öffnen:** RAID 0, 1, 10, 5, 6, 50 und 60, auch mit fehlenden Platten, dazu LVM und Synology SHR; nichts wird auf die Platten geschrieben
+- **Aufbau suchen:** ohne Metadaten findet ThixRescue Reihenfolge, Stripe-Größe und Rotation selbst
+- **Dateien retten:** Ordner ansehen, Bilder vorab prüfen und auf ein anderes Laufwerk speichern; NTFS, ext2–4, Btrfs, XFS, FAT, exFAT, HFS+
 - **Mit Images arbeiten wie mit Platten:** rohe Images, auch von ddrescue, und virtuelle Platten (VHDX, VHD, VMDK)
 
 ![Verbünde mit ihren Plätzen, einer veralteten und einer fehlenden Platte](docs/images/main-arrays-light.png)
 
-Als Nächstes folgen RAIDs öffnen, gelöschte Partitionen und Dateien; der Plan steht in [docs/CONCEPT.md](docs/CONCEPT.md).
+Als Nächstes folgen gelöschte Partitionen und Dateien; der Plan steht in [docs/CONCEPT.md](docs/CONCEPT.md).
 
 ## Screenshots
 
@@ -32,6 +35,10 @@ Als Nächstes folgen RAIDs öffnen, gelöschte Partitionen und Dateien; der Plan
 | Sichern | Neues Image |
 |---|---|
 | ![Laufendes Image mit Karte der Sektoren](docs/images/main-images-dark.png) | ![Platte, Datei, defekte Stellen](docs/images/main-image-form-light.png) |
+
+| Aufbau | Retten |
+|---|---|
+| ![Vorschläge, Werte und die Lage der Daten auf den Platten](docs/images/main-array-build-light.png) | ![Laufwerke, Ordner und Vorschau](docs/images/main-rescue-dark.png) |
 
 ## So geht's
 
@@ -56,6 +63,20 @@ Zeigt eine Platte Fehler, sichere sie zuerst: unter **Sichern › Neues Image**,
 - Solange ein Image läuft, geht der Computer nicht in den Ruhezustand.
 
 Ist das Image fertig, liest ThixRescue aus dem Image und schont die Platte.
+
+### Die Dateien eines Verbunds retten
+
+Unter **Verbünde** den Verbund wählen und auf **Dateien ansehen** klicken.
+
+1. **Platten anschließen:** Es müssen so viele da sein, wie der Verbund braucht: bei RAID 5 alle bis auf eine, bei RAID 6 alle bis auf zwei. Fertige Images zählen wie
+   Platten. Was fehlt oder veraltet ist, rechnet ThixRescue aus den anderen.
+2. **Aufbau:** Haben die Platten Metadaten, öffnet sich der Verbund sofort. Sonst auf **Aufbau suchen** klicken. Die Suche liest einige hundert MB von jeder Platte
+   und schlägt den Aufbau vor. Du kannst jeden Wert auch von Hand setzen und prüfen.
+3. **Ansehen:** Unter **Retten** stehen die Laufwerke des Verbunds mit ihren Ordnern. Öffne ein paar Bilder: Stimmen sie, stimmt der Aufbau.
+4. **Speichern nach …:** Markierte Dateien oder alles auf ein anderes Laufwerk kopieren. Vorhandenes wird nie überschrieben. Nach einem Abbruch noch einmal in denselben
+   Ordner speichern, dann geht es dort weiter.
+
+Was sich nicht lesen lässt, füllt ThixRescue mit Nullen und schreibt die betroffenen Dateien in eine Liste neben die geretteten.
 
 ### Wie sicher ist das Ergebnis?
 
@@ -83,6 +104,10 @@ Ist das Image fertig, liest ThixRescue aus dem Image und schont die Platte.
   Metadaten im selben Dock sind so nicht zu unterscheiden.
 - **Images von Spiegelplatten ohne Metadaten**, die nicht von ThixRescue stammen, zählen als eigene Platte: Sie sind von der zweiten Platte nicht zu unterscheiden.
 - **Das laufende System** sichert ThixRescue nicht.
+- **Der Aufbau** lässt sich nur suchen, wenn ein Dateisystem seine Lage verrät: NTFS, ext4, Btrfs oder XFS. Bei exFAT, FAT und HFS+ klappt es mit höchstens fünf Platten,
+  bei verschlüsselten Laufwerken gar nicht.
+- **Noch nicht lesbar:** ZFS, APFS, BitLocker und LUKS, Windows-Speicherplätze, dynamische Datenträger, Verbünde mitten im Umbau.
+- **Verweise** (symbolische Links) und Zugriffsrechte werden nicht mit gespeichert.
 - **SMART** geben viele USB-Docks nicht weiter. macOS meldet nur „gut“ oder „schlecht“.
 - **„Sicher anschließen“ unter Windows** gilt für den ganzen Computer, bis du es ausschaltest. Platten, die inzwischen dran waren, bleiben offline, bis du sie in
   der Datenträgerverwaltung online schaltest.

@@ -68,13 +68,18 @@
     <InternalsVisibleTo Include="ThixRescue.Tests" />
   </ItemGroup>
 
-  <!-- The readers of virtual disks are not marked trimmable: they stay whole. The self test proves it on the published program. -->
+  <!-- The readers of virtual disks and foreign file systems are not marked trimmable: they stay whole. The self test proves it on the published program. -->
   <ItemGroup>
     <TrimmerRootAssembly Include="DiscUtils.Core" />
     <TrimmerRootAssembly Include="DiscUtils.Streams" />
     <TrimmerRootAssembly Include="DiscUtils.Vhdx" />
     <TrimmerRootAssembly Include="DiscUtils.Vhd" />
     <TrimmerRootAssembly Include="DiscUtils.Vmdk" />
+    <TrimmerRootAssembly Include="DiscUtils.Ntfs" />
+    <TrimmerRootAssembly Include="DiscUtils.Fat" />
+    <TrimmerRootAssembly Include="DiscUtils.ExFat" />
+    <TrimmerRootAssembly Include="DiscUtils.HfsPlus" />
+    <TrimmerRootAssembly Include="DiscUtils.ReFs" />
   </ItemGroup>
 
   <ItemGroup>

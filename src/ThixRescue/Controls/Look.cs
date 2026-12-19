@@ -27,6 +27,13 @@ internal static class Look
     public static TextBlock Strong(string text, double size = MatTokens.Type.FsMd) =>
         new() { Text = text, FontWeight = FontWeight.SemiBold, FontSize = size, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
 
+    public static Border Card(Control content, double padding = 16)
+    {
+        var card = new Border { Child = content }.Themed("MatCard");
+        card.Padding = new Thickness(padding);
+        return card;
+    }
+
     public static StackPanel Line(double spacing, params Control[] children)
     {
         var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = spacing };

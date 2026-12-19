@@ -7,7 +7,7 @@
   <!--
     The one window of ThixRescue in MatDesktop's chrome: the title bar (DESK-03: logo and word mark, in the middle the running examination with
     its progress – or the disks connected; a click goes there –, the caption buttons on Windows, the traffic lights on macOS), the menu (DESK-04:
-    Platten, Verbünde, Sichern, Settings below a line, at its foot the version = About and the
+    Platten, Verbünde, Retten, Sichern, Settings below a line, at its foot the version = About and the
     fold to a rail) and the page.
   -->
   <Grid RowDefinitions="Auto,*">

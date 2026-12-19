@@ -80,6 +80,14 @@ public sealed partial class LanguageTests : IDisposable
             LookAtTabs($"Disk {disk.Serial}");
         }
 
+        window.ShowArray(SampleFiles.OpenArray, showBuild: true);
+        ((ArrayPage)window.CurrentPage!).Build.ShowSuggestions(SampleFiles.Suggestions());
+        Look(window, "Build");
+        var opened = SampleFiles.Opened();
+        RescueService.ShowSample(opened, SampleFiles.Saving(opened));
+        window.ShowRescue();
+        Look(window, "Rescue");
+        RescueService.ShowSample(null);
         ImagingService.ShowSample(SampleData.RunningImage());
         window.ShowImages();
         Look(window, "Images");

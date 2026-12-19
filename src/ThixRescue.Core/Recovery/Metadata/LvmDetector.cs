@@ -40,14 +40,23 @@ internal static class LvmDetector
             return [];
         }
 
-        var group = label.Areas.Select(location => ReadGroup(area, location)).OfType<LvmVolumeGroup>().MaxBy(candidate => candidate.Sequence);
+        var group = FindGroup(area, label);
         if (group is null && label.IsInUse == false)
         {
             return []; // taken out of its group on purpose: the old texts in the ring no longer count
         }
 
-        group ??= label.Areas.SelectMany(location => SearchGroups(area, location, label.VolumeId)).MaxBy(candidate => candidate.Sequence);
         return [group is null ? DescribeWithoutGroup(area, label) : Describe(area, label, group)];
+    }
+
+    /// <summary>The volume group as the physical volume in this area describes it, with its logical volumes.</summary>
+    public static LvmVolumeGroup? ReadGroup(MetadataArea area) => ReadLabel(area) is { } label ? FindGroup(area, label) : null;
+
+    private static LvmVolumeGroup? FindGroup(MetadataArea area, Label label)
+    {
+        var group = label.Areas.Select(location => ReadGroup(area, location)).OfType<LvmVolumeGroup>().MaxBy(candidate => candidate.Sequence);
+        return group is not null || label.IsInUse == false ? group
+            : label.Areas.SelectMany(location => SearchGroups(area, location, label.VolumeId)).MaxBy(candidate => candidate.Sequence);
     }
 
     // ---- Label -----------------------------------------------------------------------------------------------------
@@ -206,8 +215,8 @@ internal static class LvmDetector
 
     private static Membership Describe(MetadataArea area, Label label, LvmVolumeGroup group)
     {
-        var place = group.PhysicalVolumes.FindIndex(volume => volume.Id == label.VolumeId);
-        var own = place < 0 ? new LvmPhysicalVolume() : group.PhysicalVolumes[place];
+        var place = group.PhysicalVolumes.Select(volume => volume.Id).ToList().IndexOf(label.VolumeId);
+        var own = place < 0 ? new LvmPhysicalVolume("", "") : group.PhysicalVolumes[place];
         var extentSize = Units.Bytes(group.ExtentSize);
         return new Membership
         {
