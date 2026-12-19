@@ -6,8 +6,8 @@ Guidance for working in this repository. Keep it in sync with the code: update i
 
 **Which disk belongs to which RAID** – and later a whole data recovery like ReclaiMe Pro – for Windows and macOS. The plan with its seven stages is
 [docs/CONCEPT.md](docs/CONCEPT.md) (German); **built so far: stage 0 (scaffolding), stage 1 (sorting disks into arrays), stage 2 (images), stage 3 (opening arrays, saving
-files), stage 4 (lost partitions, deleted files, writing the partition table) and stage 5 (the deep search, ZFS, APFS)**. `mockup/` shows the pages of the later stages with sample data (Fälle); it is the plan as it was approved, the built pages have gone
-past it.
+files), stage 4 (lost partitions, deleted files, writing the partition table), stage 5 (the deep search, ZFS, APFS) and stage 6 (BitLocker and LUKS, a volume as a drive of the system, the report)**. `mockup/` is the plan
+as it was approved, the built pages have gone past it; its page "Fälle" was never built.
 
 Stack: **.NET 10**, C#, **Avalonia 11.3** with **MatDesktop** (toolkit of MatDesign, a copy), SQLite. The app follows MatDesign's rules DESK, TRAY and SETUP. The
 scaffolding (setup, updates, autostart, tray, self test, snapshots, CI) comes from ThixFlash. UI in **German and English**, code and comments English. Not connected
@@ -24,11 +24,14 @@ to MatCloud yet (planned app id `rescue`).
 - **An image is never overwritten, and never mixed from two disks:** `ImagingService.Validate` refuses an existing file, `EnsureSameDisk` compares the disk with what is in the image before it goes on.
 - **Nothing is ever saved onto a disk that is being rescued:** every file the app writes to a place the person chooses goes through `ArrayService.EnsureNoSource`.
 - **Saving files never overwrites:** `CopyJob` writes to a `.part` file, gives a new name when something else is there, and names every file that is not whole.
+- **A key of the person is used once and kept nowhere:** not in the store, not in a log, not in a message. A key is tried, never guessed: no loop over passwords, ever.
+- **A mounted volume is read-only and for this computer alone:** `SmbServer` refuses every address but the loopback, has one user with a password made anew every time, signs every answer, and has no code that
+  writes (`SmbConnection` answers "write protected"). The elevated reader stays where it is: the server reads through it like everything else.
 - **Tests and agents never open a real disk, never run diskpart and never change the treatment of new disks:** `DiskService.ListForTests`, `DiskAccess.OpenForTests`,
   `SafeAttachService.ReadForTests` / `ApplyForTests`, `ProcessRunner.ForTests`, `TableService.ConnectForTests`. The one exception, `VirtualDiskTests`, only does something on a runner of GitHub with the virtual disk of
-  `table-check.yml`.
+  `table-check.yml`. No test connects a drive letter or mounts anything on a computer of ours either: `MountTests.The_system_itself_reads_the_files` only does something in `mount-check.yml`.
 - Input is damaged or hostile by nature: every length and offset is checked, a detector never throws for bad content, loops are bounded.
-- mdadm, util-linux and ddrescue are GPL/LGPL: take knowledge of the formats, never code.
+- mdadm, util-linux, ddrescue, cryptsetup and dislocker are GPL/LGPL: take knowledge of the formats, never code.
 
 ## Build / run / test
 
@@ -37,14 +40,20 @@ to MatCloud yet (planned app id `rescue`).
   input, and the images of real arrays in `tests/fixtures/data`), `FixtureTests` (all real arrays in one pile), `RecoveryTests` (fingerprint, relations, levels, Unraid, partition tables, traces, defects), `ImagingTests` (the map, the passes over damaged disks, pausing, a lost disk, a hung dock, another disk, a full drive, images in place of disks,
   virtual disks), `VolumeTests` (every arrangement of Linux md with every combination of missing disks; the files of all real arrays by their checksums), `LayoutTests` (finding the
   build without metadata), `RescueTests` (opening and saving as a person does it), `PartitionTests` (lost partitions), `DeletedTests` (deleted files, as Linux and as Windows leave them), `TableTests` (the sectors of a partition table, the writer with
-  everything that can go wrong, the way of a person), `PoolTests` (ZFS and APFS as Linux and macOS write them), `SearchTests` (the deep search: every kind of file, formatted disks, going on), `DamageTests` (file systems with random damage, the same in every run), `ServiceTests`
+  everything that can go wrong, the way of a person), `PoolTests` (ZFS and APFS as Linux and macOS write them), `SearchTests` (the deep search: every kind of file, formatted disks, going on), `CryptTests` (LUKS and BitLocker as Linux and Windows
+  write them, lost and damaged ones, the diffuser of Windows 7), `MountTests` (the server with a small client of its own, scrambled messages, the way of a person), `DamageTests` (file systems with random damage, the same in every run), `ServiceTests`
   (examining one after the other, recognising disks, letters, assigning by hand, the pipe to the reader, SMART, labels), `UiTests`, `LanguageTests` (English without a German
   word), `PlatformTests`, `UpdateChannelTests`. `THIXRESCUE_SCREENSHOTS=<folder>` keeps the screenshots, `THIXRESCUE_TEST_SYSTEM_CULTURE=en-US` plays an English CI runner.
-- **Fixtures:** `.github/workflows/fixtures.yml` (by hand, one set at a time: data, volumes, large, layouts, deleted, zfs, search, windows, formatted, apfs) runs `tests/fixtures/build-fixtures.sh` on a Linux runner of GitHub (real mdadm, LVM,
-  ZFS, file systems on loop devices) – `build-windows.ps1` on a Windows runner for the sets windows and formatted, `build-mac.sh` on a Mac of GitHub for apfs; `build-types.sh` writes one file of every kind – and uploads the images; `node tests/fixtures/pack.mjs <folder> <set>` packs them into `tests/fixtures/<set>`. `large` has disks of terabytes of which
+- **Fixtures:** `.github/workflows/fixtures.yml` (by hand, one set at a time: data, volumes, large, layouts, deleted, zfs, search, windows, formatted, apfs, crypt, bitlocker) runs `tests/fixtures/build-fixtures.sh` on a Linux runner of GitHub (real mdadm, LVM,
+  ZFS, file systems on loop devices) – `build-windows.ps1` on a Windows runner for the sets windows, formatted and bitlocker (the last one on
+  `windows-11-arm`: a server has no BitLocker without a restart), `build-mac.sh` on a Mac of GitHub for apfs; `build-types.sh` writes one file of every kind – and uploads the images; `node tests/fixtures/pack.mjs <folder> <set>` packs them into `tests/fixtures/<set>`. `large` has disks of terabytes of which
   only the written blocks are kept (`SparseImage`); a search can only be judged on those. `FixtureTests` sorts all of them in one pile, with and without metadata. Never run that script on one of our servers: md devices are the host's kernel.
 - **After a change of `TableBuilder`, `TableWriter` or `TableDisk`: run `.github/workflows/table-check.yml`** (by hand, or push to the branch `table-check`). The real writer works on virtual disks of throw-away computers;
   Windows and macOS themselves must show the partitions and read their files.
+- Encrypted content cannot be packed: `CryptTests.Fixtures_are_made_small` (`THIXRESCUE_TRIM_FIXTURES=<folder>`) empties the free space of downloaded disks before `pack.mjs`.
+- **After a change in `Sharing/` or `MountService`: run `mount-check.yml`** (or push to the branch `mount-check`): Windows 11, Windows Server 2025 and macOS connect themselves and read every file. Reading is slow on the Mac of GitHub
+  only (40 ms per file): the system throttles its processes (`throttle_lowpri_io`), it is not the server.
+- **After a change in `Encryption/`: run `crypt-check.yml`** (or push to the branch `crypt-check`): disks too large to keep, and the images cryptsetup tests its own reader with, by their checksums.
 - Snapshots: `dotnet run --project src/ThixRescue -- --snapshot docs/images [--language en]` (SampleData, pinned clock). A new page: add it to `Snapshot.cs` and look at it.
 - `ThixRescue.exe --self-test <report>` checks the published, trimmed program; CI runs it.
 - `THIXRESCUE_DATA_DIR=<folder>` runs an instance of its own. Icons: `node tools/render-icon.mjs` (needs ../Matthix.Apps).
@@ -69,15 +78,19 @@ src/ThixRescue.Core     (no UI)
                         NtfsDeleted, FatDeleted, ExFatDeleted, ExtDeleted + ExtHistory, ApfsDeleted, RecycleBin → DeletedFile → CombinedTree (they stand among the others, with a FileCondition); FileSignature
   Search/               DeepSearch (one pass over everything), SearchSpace (the free space as if it were one piece), SearchContent (reading ahead), FreeSpace; FileKinds → Pictures, Films, Sounds, Documents, Archives (files by their
                         content); NtfsRemains, FatRemains, ExFatRemains, ApfsRemains + GeometryFinder (old names and folders); FoundTree
+  Encryption/           VolumeLock (what an encrypted volume tells, Open with a key → a source like any other), LuksVolume, BitLockerVolume, SectorCipher (XTS, CBC, DecryptedSource), DiffusedCipher, Argon2 + Blake2b (own code)
+  Sharing/              SmbServer + SmbConnection (SMB 2.1, read-only), Ntlm (NTLMv2 with Md4 and Rc4), SharedFolder (a file tree with names every system takes)
   Reading/              ReaderProtocol (frames), ReaderHost ("--disk-reader <pipe>", elevated, read-only), ReaderClient, DiskAccess (file, in process, or the elevated reader –
                         started once, one UAC question, until the app ends); TableWriterHost ("--table-writer <pipe>", elevated, one change, then gone)
   Business/             static classes: DiskService (watcher, known disks, recognising, images, Assign), ExaminationService (16 disks at once), ImagingService (jobs, the checks of the form, going on,
                         comparing), ArrayService (letters, manual assignment, EnsureNoSource), LayoutService (the build of an array: metadata, search, by hand, saved),
-                        RescueService (the one opened source) + CopyJob (saving files), SearchService (lost partitions, deleted files, the deep search; one search at a time), TableService (plan, write, undo), SafeAttachService, SettingsService, AccessPolicy, SampleData, setup/update/autostart from the scaffolding
-  Infrastructure/       Disks/ (WindowsDisks, WindowsHealth, MacDisks, DeviceSource, TableDisk, SystemDisks), RescueStore (SQLite rescue.db: Disk, DiskImage, ArrayLabel, ArrayBuild), DeepSearchStore (searches/: how far a deep search came), …
+                        RescueService (the one opened source) + CopyJob (saving files), SearchService (lost partitions, deleted files, the deep search; one search at a time), TableService (plan, write, undo), MountService (a volume as a drive: net use /
+                        mount_smbfs; CleanUp after a crash), ReportService, SafeAttachService, SettingsService, AccessPolicy, SampleData, setup/update/autostart from the scaffolding
+  Infrastructure/       Disks/ (WindowsDisks, WindowsHealth, MacDisks, DeviceSource, TableDisk, SystemDisks), RescueStore (SQLite rescue.db: Disk, DiskImage, ArrayLabel, ArrayBuild, RescueRun = what was saved, without names of files), DeepSearchStore (searches/: how far a deep search came), …
   Platform/             KeepAwake (while an image is made), Mac/MacMountGuard (refuses mounts through the disk arbitration)
-src/ThixRescue          pages DisksPage, DiskPage, ArraysPage, ArrayPage, LabelsPage, RescuePage, ImagesPage (+ ImageForm), SettingsPage, AboutPage; Labels/LabelSheet (PDF with Skia); Controls/Look,
-                        ExaminationPanel, BuildPanel, StripeMap, CopyCard, SearchCard, ImagingCard, SectorMap;
+src/ThixRescue          pages DisksPage, DiskPage, ArraysPage, ArrayPage, LabelsPage, RescuePage, ImagesPage (+ ImageForm), ReportPage, SettingsPage, AboutPage; Labels/LabelSheet (PDF with Skia);
+                        Reports/PaperPages (A4 pages for PDF and preview alike) + ReportSheet (the words of the report); Controls/Look,
+                        ExaminationPanel, BuildPanel, StripeMap, CopyCard, SearchCard, ImagingCard, SectorMap, UnlockCard;
                         Texts = the words of every model value
 ```
 
@@ -154,6 +167,24 @@ disk. Never checked against real data: real controllers (DDF and Intel RST only 
 - **APFS:** a container has several volumes, each a `Volume` with an `Opener`. Not known: FileVault, the sealed system volume, reading a Fusion Drive. A lost container goes back into the table as one partition.
 - **Snapshots** are folders with `FileEntry.IsAside`: left out when everything is saved.
 
+## Encrypted volumes
+
+- **`VolumeBuilder`** gives an encrypted volume `Problem = Encrypted` and its `Lock` (`Damaged` when the description is gone). `RescueService.UnlockAsync` → `OpenedSource.AddUnlocked`: everything opened with a key so far is put together
+  anew (`VolumeBuilder.BuildInside`), because a Btrfs or a volume group may lie on several encrypted disks; volumes that stay the same keep their objects. The same key is tried on up to eight others.
+- **BitLocker:** password, recovery key (`WrongGroup` finds a typing error: every group is a multiple of 11), .BEK file; a suspended one has its key open on the disk (`OpenWithoutKey`). The first sectors lie elsewhere and the three
+  descriptions read as zeros (`Parts`). While Windows was still encrypting only `_encryptedSize` bytes are encrypted. Not known: TPM, smart cards, "encrypt on write" volumes.
+- **LUKS:** every slot is tried; Argon2 takes as long and as much memory as its header says (bounded). Version 2 is read from its second description when the first one is gone.
+- **Lost ones** (`PartitionFinder.TryLocked`): LUKS does not say how long it is (`Volume.IsSizeGuessed`), so it cannot be entered into the table. A BitLocker whose beginning is overwritten is found by one of its
+  descriptions (`BitLockerVolume.Beginning`), which takes the thorough search.
+
+## A volume as a drive of the system
+
+- Windows connects to another port than 445 only since 11 24H2 (build 26100), and only to `127.0.0.1` and `localhost`, not to other addresses of the loopback. It allows one user for each name of a computer: that is why both are tried.
+- The password stands in the arguments of `net use` and `mount_smbfs` for a moment. It belongs to this one server, which only reads, and is worthless when it ends.
+- Nothing changes on a volume that is open, so leases are given and never taken back; a client keeps files open for long, `CloseOldest` closes their contents meanwhile.
+- The drive shows `Volume.Present`: deleted files would stand among the others without saying so. While one is mounted no other source opens (`RescueService.OpenAsync`).
+- macOS answers with attributes of its own ("AAPL", streams "AFP_AfpInfo"): the server does not know them, and says so.
+
 ## Conventions
 
 - Microsoft C# conventions, file-scoped namespaces, `_camelCase` fields, readable names, early returns.
@@ -171,5 +202,5 @@ disk. Never checked against real data: real controllers (DDF and Intel RST only 
 
 ## Never verified here
 
-A Fusion Drive (macOS makes none any more: the detector follows Apple's description), raw pictures and RAR, PST, MIDI and AAC files of real programs (the tests build them by hand). Real disks behind a controller or a dock (the raw device of macOS is checked with an attached image file on the Mac mini, 19.12.2026); the UAC start of the reader; "Sicher anschließen" (the diskpart script) on a real Windows; the password dialog and the serial numbers
+BitLocker of a real computer with its TPM (only volumes with passwords, recovery keys and key files on virtual disks), a mounted volume on a computer in daily use. A Fusion Drive (macOS makes none any more: the detector follows Apple's description), raw pictures and RAR, PST, MIDI and AAC files of real programs (the tests build them by hand). Real disks behind a controller or a dock (the raw device of macOS is checked with an attached image file on the Mac mini, 19.12.2026); the UAC start of the reader; "Sicher anschließen" (the diskpart script) on a real Windows; the password dialog and the serial numbers
 of ioreg on a real Mac; writing a partition table to a real disk (virtual ones on Windows and macOS: 19.12.2026), and the UAC start of the writer.

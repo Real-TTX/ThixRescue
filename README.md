@@ -20,6 +20,9 @@ merkt sich jede und sortiert sie in ihre Verbünde.
 - **Gelöschte Dateien:** mit Namen und Ordner zurückholen, aus NTFS, FAT, exFAT, ext3, ext4 und APFS
 - **Tiefensuche:** findet Dateien nach einer Formatierung oder ganz ohne Dateisystem, mit alten Namen und Ordnern, wo sie noch da sind, sonst am Inhalt (über 60 Arten von Dateien)
 - **ZFS-Pools (TrueNAS):** Mirror und RAID-Z1 bis Z3, auch mit fehlenden Platten, samt Schnappschüssen und den Platten virtueller Maschinen
+- **BitLocker und LUKS:** öffnen mit Passwort, Wiederherstellungsschlüssel oder Schlüsseldatei, auch auf Verbünden und in verlorenen Partitionen
+- **Als Laufwerk einhängen:** ein geöffnetes Laufwerk erscheint im Explorer oder Finder, nur lesbar, für jedes Programm
+- **Bericht:** Platten, Verbünde und alles Gerettete als PDF, mit eigenem Titel und Notizen
 - **Mit Images arbeiten wie mit Platten:** rohe Images, auch von ddrescue, und virtuelle Platten (VHDX, VHD, VMDK)
 
 ![Verbünde mit ihren Plätzen, einer veralteten und einer fehlenden Platte](docs/images/main-arrays-light.png)
@@ -51,6 +54,10 @@ Der Plan mit allen Etappen steht in [docs/CONCEPT.md](docs/CONCEPT.md).
 | Tiefensuche | Wo und wie lange |
 |---|---|
 | ![Fotos, die am Inhalt erkannt wurden, mit Jahr und Kamera](docs/images/main-rescue-deep-light.png) | ![Ort, freier Platz und das Fortsetzen einer früheren Suche](docs/images/deep-search-light.png) |
+
+| Verschlüsseltes Laufwerk | Bericht |
+|---|---|
+| ![Feld für den Schlüssel, mit der Schlüssel-ID von BitLocker](docs/images/main-rescue-encrypted-light.png) | ![Titel, Notizen und die Seiten des Berichts](docs/images/main-report-light.png) |
 
 ## So geht's
 
@@ -89,6 +96,35 @@ Unter **Verbünde** den Verbund wählen und auf **Dateien ansehen** klicken.
    Ordner speichern, dann geht es dort weiter.
 
 Was sich nicht lesen lässt, füllt ThixRescue mit Nullen und schreibt die betroffenen Dateien in eine Liste neben die geretteten.
+
+Statt einzelner Dateien geht auch das ganze Laufwerk: **Als Image speichern …** legt es als rohe Datei ab, fertig zusammengesetzt und, wenn es verschlüsselt war, entschlüsselt. Andere Programme
+können sie öffnen, ThixRescue auch.
+
+### Ein verschlüsseltes Laufwerk aufschließen
+
+Laufwerke mit BitLocker oder LUKS stehen unter **Retten** wie alle anderen. Beim Auswählen erscheint ein Feld für den Schlüssel.
+
+- **BitLocker:** der Wiederherstellungsschlüssel (48 Ziffern) oder das Passwort des Laufwerks, dazu eine Schlüsseldatei (`.BEK`), wenn es eine gibt. ThixRescue zeigt die Schlüssel-ID, zu der der
+  Wiederherstellungsschlüssel gehören muss. Er steht oft im Microsoft-Konto unter „Geräte“ oder auf einem Ausdruck. Hatte Windows BitLocker angehalten, öffnet sich das Laufwerk ohne Schlüssel.
+- **LUKS** (Linux und viele NAS): die Passphrase oder die Schlüsseldatei.
+- Passt ein Schlüssel auch zu anderen Laufwerken derselben Platten, öffnen sie sich gleich mit.
+
+Den Schlüssel benutzt ThixRescue nur zum Öffnen. Er wird nirgends gespeichert. Ohne Schlüssel kommt niemand an die Dateien, auch ThixRescue nicht.
+
+### Ein Laufwerk im System zeigen
+
+**Als Laufwerk einhängen** zeigt ein geöffnetes Laufwerk als Laufwerksbuchstaben im Explorer oder als Volume im Finder. So lassen sich Dateien mit jedem Programm ansehen, durchsuchen und kopieren, auch
+von Dateisystemen, die Windows oder macOS nicht kennt.
+
+- Es ist nur lesbar. Ändern und löschen geht nicht.
+- ThixRescue spielt dafür Netzlaufwerk, aber nur für diesen Computer: erreichbar ist es nur von ihm selbst und nur mit einem Passwort, das jedes Mal neu entsteht. Ein Treiber ist nicht nötig.
+- Es bleibt, bis du auf **… trennen** klickst oder ThixRescue beendest.
+- Unter Windows braucht es Windows 11 ab Version 24H2.
+
+### Einen Bericht schreiben
+
+Unter **Bericht** steht, welche Platten es waren, wie sie zusammengehören, welche Images es gibt, was wohin gerettet wurde und ob an einer Platte etwas geändert wurde. Titel und Notizen schreibst du selbst
+dazu. Das Ergebnis lässt sich drucken oder als PDF speichern. Namen einzelner Dateien stehen nicht darin.
 
 ### Eine verlorene Partition wiederfinden
 
@@ -152,8 +188,9 @@ und schreibt nichts auf die Platte.
   der Platte beschreiben kann. Vorher liegen die alten Sektoren in einer Datei. Bei Platten aus einem Verbund, der Systemplatte und Images ist es gesperrt.
 - Alles Auswerten läuft ohne Administratorrechte.
 - Gemerkt werden Metadaten und Prüfwerte von einigen Tausend Stichproben (etwa 140 KB je Platte). Dateien lassen sich daraus nicht zurückgewinnen. Von einer
-  Tiefensuche merkt sich ThixRescue, wo etwas liegt, dazu Titel und Aufnahmezeiten, aber keine Inhalte. Mit „Platte vergessen“ ist alles weg. Alles bleibt auf deinem Computer.
-- Die Plattenkarte speichert ThixRescue nicht auf eine Platte, die zu einem gefundenen Verbund gehört.
+  Tiefensuche merkt sich ThixRescue, wo etwas liegt, dazu Titel und Aufnahmezeiten, aber keine Inhalte; vom Speichern nur Datum, Ziel und Zahl der Dateien. Mit „Platte vergessen“ ist alles weg. Alles bleibt auf deinem Computer.
+- Schlüssel und Passwörter von verschlüsselten Laufwerken speichert ThixRescue nie.
+- Die Plattenkarte und den Bericht speichert ThixRescue nicht auf eine Platte, die zu einem gefundenen Verbund gehört.
 
 ## Grenzen
 
@@ -175,7 +212,12 @@ und schreibt nichts auf die Platte.
 - **ZFS:** dRAID, verschlüsselte Datasets und Pools, aus denen eine Platte entfernt wurde, gehen noch nicht. Prüfsummen der Art Edon-R prüft ThixRescue nicht.
 - **APFS:** Mit FileVault verschlüsselte Laufwerke und das versiegelte Systemlaufwerk von macOS gehen noch nicht. Die beiden Platten eines Fusion Drive ordnet ThixRescue einander zu, öffnen kann es sie
   nicht.
-- **Noch nicht lesbar:** BitLocker und LUKS, Windows-Speicherplätze, dynamische Datenträger, Verbünde mitten im Umbau.
+- **BitLocker:** Der Chip des alten Computers (TPM), seine PIN und Smartcards helfen nicht weiter, dann braucht es den Wiederherstellungsschlüssel. Laufwerke, die Windows im Modus „Encrypt on Write“
+  verschlüsselt hat, gehen nicht.
+- **LUKS:** Die Passphrase lässt sich nicht erraten. Ohne heile Kopfdaten hilft auch die richtige nicht; LUKS 2 hat eine zweite Kopie davon, LUKS 1 nicht. Verlorene Partitionen mit LUKS lassen sich
+  öffnen, aber nicht in die Tabelle eintragen, weil ihre Länge nirgends steht.
+- **Einhängen** geht unter Windows 10 und Windows 11 vor Version 24H2 nicht. Zugriffsrechte, Verweise und gelöschte Dateien zeigt das Laufwerk nicht; gelöschte speicherst du in ThixRescue.
+- **Noch nicht lesbar:** Windows-Speicherplätze, dynamische Datenträger, Verbünde mitten im Umbau.
 - **Verweise** (symbolische Links) und Zugriffsrechte werden nicht mit gespeichert.
 - **SMART** geben viele USB-Docks nicht weiter. macOS meldet nur „gut“ oder „schlecht“.
 - **„Sicher anschließen“ unter Windows** gilt für den ganzen Computer, bis du es ausschaltest. Platten, die inzwischen dran waren, bleiben offline, bis du sie in

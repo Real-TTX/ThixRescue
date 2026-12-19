@@ -1,6 +1,6 @@
 # ThixRescue – Konzept
 
-Stand 18.12.2026, vom Owner freigegeben („Ja, anfangen“). **Gebaut: Etappe 0 bis 5.** Auftrag des Owners: „Neues Projekt wie ThixFlash, nur eine Anwendung wie ReclaiMe Pro: RAID-Finder,
+Stand 18.12.2026, vom Owner freigegeben („Ja, anfangen“). **Gebaut: Etappe 0 bis 6.** Auftrag des Owners: „Neues Projekt wie ThixFlash, nur eine Anwendung wie ReclaiMe Pro: RAID-Finder,
 Rekonstruktion und Datenrettung, gelöschte Partitionen wiederherstellen, komplette Recovery-Struktur. Ich will damit rausfinden, welche Platte zu
 welchem RAID gehört.“
 
@@ -186,15 +186,32 @@ den alten Zustand her. Mit einer echten Platte wurde noch nichts davon probiert.
 gewöhnlich schreiben, und sieben formatierte oder geleerte Laufwerke von Linux, Windows und macOS, jede Datei per Prüfsumme; dazu zufällige Beschädigungen ohne Absturz oder Hänger. Mit einer echten Platte wurde
 noch nichts davon probiert.
 
+**Was beim Bauen von Etappe 6 dazukam:**
+
+- BitLocker und LUKS sind selbst geschrieben. .NET bringt AES, SHA und PBKDF2 mit; AES-XTS, Argon2, BLAKE2b, der Diffusor von Windows 7 und das Auspacken der Schlüssel fehlen dort.
+- Ein verschlüsseltes Laufwerk ist danach eine Quelle wie jede andere. Darin liegende Dateisysteme, LVM, Partitionen, gelöschte Dateien und die Tiefensuche gehen also ohne eigenen Code. Liegt ein Btrfs über
+  zwei verschlüsselten Platten, setzt ThixRescue es zusammen, sobald beide offen sind.
+- BitLocker legt seine Beschreibung dreimal ab, LUKS 2 zweimal. Deshalb findet sich eine verlorene Partition auch dann, wenn ihr Anfang überschrieben ist.
+- Eingehängt wird ohne Treiber: ThixRescue spielt Netzlaufwerk (SMB 2.1, nur lesend, nur auf der Loopback-Adresse), und Windows oder macOS verbinden sich damit. Ein Treiber wie Dokan oder macFUSE müsste
+  installiert und auf dem Mac freigegeben werden. Windows kann das erst ab 11 24H2, vorher spricht es nur den Port 445 an, und der gehört Windows selbst.
+- „Als Image speichern“ stand im Mockup und kam dazu: ein Laufwerk, zusammengesetzt und entschlüsselt, als eine Datei.
+- Der Bericht wird auf Seiten gezeichnet, die in der App genauso aussehen wie im PDF. Er nennt Platten, Verbünde, Images, Gerettetes und Änderungen an Platten, aber keine Dateinamen.
+- **Nicht gebaut:** die Seite „Fälle“ aus dem Mockup. Der Bericht deckt Titel und Notizen ab; mehrere Vorgänge nebeneinander gibt es nicht.
+
+**Geprüft (19.12.2026):** LUKS 1 und 2 von Linux in sieben Aufbauten, BitLocker von Windows mit allen vier Verfahren, dazu ganz verschlüsselt und mittendrin angehalten; 19 Images, mit denen cryptsetup seinen
+eigenen Leser prüft, darunter die von Windows 7, stimmen bis aufs letzte Byte. Eingehängte Laufwerke haben Windows 11, Windows Server 2025 und macOS selbst gelesen, jede Datei per Prüfsumme. Mit einer echten
+Platte wurde noch nichts davon probiert.
+
 ## 5. Oberfläche
 
 | Seite | Inhalt |
 | --- | --- |
 | **Platten** (Start) | alle angeschlossenen und gemerkten Platten und Images, Zustand, erkannter Inhalt, „Untersuchen“ |
 | **Verbünde** | die Karten aus 3.4, „Öffnen“, „Parameter suchen“, Plattenkarte drucken |
-| **Retten** | Partitionen, auch verlorene, Ordner, Vorschau, gelöschte Dateien, „Speichern nach …“, „In Tabelle eintragen …“ |
+| **Retten** | Partitionen, auch verlorene und verschlüsselte, Ordner, Vorschau, gelöschte Dateien, „Speichern nach …“, „Als Laufwerk einhängen“, „Als Image speichern …“, „In Tabelle eintragen …“ |
 | **Sichern** | Images anlegen, fortsetzen, Karte der defekten Sektoren |
-| **Fälle** | ein Vorgang mit Platten, Ergebnissen und Notizen; lässt sich schließen und später fortsetzen |
+| **Bericht** | Platten, Verbünde, Images und Gerettetes als PDF, mit Titel und Notizen |
+| **Fälle** (nicht gebaut) | ein Vorgang mit Platten, Ergebnissen und Notizen; lässt sich schließen und später fortsetzen |
 | **Einstellungen**, **Über** | wie in ThixFlash |
 
 ### Mockup
@@ -241,7 +258,7 @@ liefert Daten von vielen Platten gleichzeitig.
 
 ## 7. Etappen
 
-Jede Etappe ist für sich benutzbar. Etappe 0 und 1 sind seit 18.12.2026 gebaut, Etappe 2 bis 5 seit 19.12.2026; an echten Platten müssen sie sich noch bewähren.
+Jede Etappe ist für sich benutzbar. Etappe 0 und 1 sind seit 18.12.2026 gebaut, Etappe 2 bis 6 seit 19.12.2026; an echten Platten müssen sie sich noch bewähren.
 
 | | Etappe | Fertig, wenn |
 | --- | --- | --- |
@@ -260,7 +277,8 @@ Sichern steht vor dem Öffnen, weil sterbende Platten nicht warten.
 - **Nie eine echte Platte:** Platten sind in allen Tests Image-Dateien, wie bei ThixFlash.
 - **Echte Formate:** Ein eigener Workflow auf einem Linux-Runner von GitHub baut kleine Verbünde mit den echten Werkzeugen (mdadm auch für DDF und Intel, LVM,
   Btrfs, ZFS) und legt sie als Testdaten ab. Das läuft bewusst nicht auf den eigenen Servern, weil md-Geräte dort den Kernel des Hosts betreffen.
-- **Echte Systeme:** Ein zweiter Workflow lässt den Schreibteil auf virtuellen Platten unter Windows und macOS laufen; das System muss die Partitionen danach selbst erkennen.
+- **Echte Systeme:** Ein zweiter Workflow lässt den Schreibteil auf virtuellen Platten unter Windows und macOS laufen; das System muss die Partitionen danach selbst erkennen. Ein dritter hängt Laufwerke
+  unter Windows und macOS ein und liest jede Datei; ein vierter verschlüsselt Platten mit BitLocker und prüft die Images von cryptsetup.
 - **Härtefälle:** Platten mischen, weglassen, altern lassen, Metadaten löschen, Sektoren unlesbar machen.
 - **Nur am echten Gerät prüfbar:** Controller-Platten, USB-Docks (manche verändern Sektorgröße oder Plattenende), SMART über USB, alles auf dem Mac.
 
