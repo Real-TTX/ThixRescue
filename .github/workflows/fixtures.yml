@@ -8,9 +8,9 @@ on:
   workflow_dispatch:
     inputs:
       set:
-        description: data (metadata), volumes (opened with their files) or layouts (every arrangement of Linux md)
+        description: data (metadata), volumes (opened with their files), large (disks of terabytes) or layouts (every arrangement of Linux md)
         type: choice
-        options: [data, volumes, layouts]
+        options: [data, volumes, large, layouts]
         default: data
 
 permissions:

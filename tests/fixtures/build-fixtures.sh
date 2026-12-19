@@ -8,17 +8,18 @@
 # Needs root, loop devices and the md, dm and btrfs modules: meant for a throw-away machine (ubuntu-latest of GitHub), never for a computer with arrays of
 # its own. An array that cannot be made (no zfs module, say) is reported and left out.
 #
-# Three sets: "data" (the metadata of every kind of array), "volumes" (arrays with volume groups, partitions and file systems on them, opened by the tests) and
-# "layouts" (every arrangement Linux md knows, filled with numbers instead of files: which sector lies where, and what P and Q are).
+# Four sets: "data" (the metadata of every kind of array), "volumes" (arrays with volume groups, partitions and file systems on them, opened by the tests) and
+# "large" (disks of terabytes, of which only what is written is kept), "layouts" (every arrangement Linux md knows, filled with numbers instead of files: which sector lies where, and what P and Q are).
 #
 #   sudo apt-get install -y mdadm lvm2 thin-provisioning-tools btrfs-progs xfsprogs ntfs-3g dosfstools exfatprogs zfsutils-linux jq
-#   sudo tests/fixtures/build-fixtures.sh <out> [data | volumes | layouts | <name of one array>]
+#   sudo tests/fixtures/build-fixtures.sh <out> [data | volumes | large | layouts | <name of one array>]
 #
 set -euo pipefail
 shopt -s inherit_errexit
 
 readonly self=$(readlink -f "$0")
 readonly volumes=(shr lvm-thin lvm-raid md-raid0-ntfs md-raid5-parts md-raid6-xfs)
+readonly large=(large-ext4 large-xfs large-btrfs large-ntfs large-ntfs-raid0 ext4-crash)
 readonly layouts=(
   layout-0-original layout-0-alternate layout-4
   layout-5-left-asymmetric layout-5-right-asymmetric layout-5-left-symmetric layout-5-right-symmetric layout-5-parity-first layout-5-parity-last
@@ -43,6 +44,7 @@ build_all() {
     data) sections=("${data[@]}") ;;
     volumes) sections=("${volumes[@]}") ;;
     layouts) sections=("${layouts[@]}") ;;
+    large) sections=("${large[@]}") ;;
     *) sections=("$set") ;;
   esac
 
@@ -309,7 +311,11 @@ save() {
   sync
   detach
   for index in "${!images[@]}"; do
-    gzip -9 --no-name --stdout "${images[index]}" >"$pack/$index.img.gz"
+    if [[ $(stat -c %s "${images[index]}") -gt 1000000000 ]]; then
+      pack_sparse "${images[index]}" | gzip -9 --no-name --stdout >"$pack/$index.img.gz"
+    else
+      gzip -9 --no-name --stdout "${images[index]}" >"$pack/$index.img.gz"
+    fi
   done
 
   touch "$work/reports.jsonl"
@@ -320,6 +326,30 @@ save() {
   mv "$pack" "$out/$name"
   chmod 755 "$out/$name"
   du -sh "$out/$name"
+}
+
+# pack_sparse <image> : "SPARSE", the length, then every block of 4 KiB that holds something behind its offset (8 bytes each, little endian).
+pack_sparse() {
+  python3 - "$1" <<'PYTHON'
+import os, struct, sys
+image = os.open(sys.argv[1], os.O_RDONLY)
+size = os.lseek(image, 0, os.SEEK_END)
+out = sys.stdout.buffer
+out.write(b"SPARSE\0\0" + struct.pack("<Q", size))
+position = 0
+while position < size:
+    try:
+        start = os.lseek(image, position, os.SEEK_DATA)
+    except OSError:
+        break
+    end = os.lseek(image, start, os.SEEK_HOLE)
+    start -= start % 4096
+    for offset in range(start, end, 4096):
+        block = os.pread(image, 4096, offset)
+        if block.count(0) != len(block):
+            out.write(struct.pack("<Q", offset) + block.ljust(4096, b"\0"))
+    position = end
+PYTHON
 }
 
 # ---- Linux md ------------------------------------------------------------------------------------------------------------------------------------------------
@@ -629,7 +659,6 @@ build_lvm_raid() {
   umount "$work/mnt"
   lvm_ vgcfgbackup --file "$work/group.txt" vg1
   report "vgcfgbackup" cat "$work/group.txt" >/dev/null
-  timeout 60 lvm_ lvchange --syncaction check vg1/five || true
   lvm_ vgchange --activate n vg1
   hold_udev
   local index
@@ -683,6 +712,100 @@ build_md_raid6_xfs() {
   umount "$work/mnt"
   stop_md
   save_md
+}
+
+# ---- Disks as large as real ones -------------------------------------------------------------------------------------------------------------------------------------------
+
+# build_large <count> <size of a disk> <level> <options…> : leaves the array in arrays[0]
+build_large() {
+  local count=$1 size=$2 level=$3 index
+  shift 3
+  for ((index = 0; index < count; index++)); do
+    images+=("$work/$index.img")
+    truncate --size "$size" "$work/$index.img"
+  done
+  attach
+  create_md fixture 1.2 "$level" --bitmap=none "$@" -- "${disks[@]}"
+}
+
+build_large_ext4() {
+  build_large 4 500107862016 5 --chunk=64
+  mkfs.ext4 -q -F -L data "${arrays[0]}"
+  fill_small "${arrays[0]}" data
+  umount "$work/mnt"
+  stop_md
+  save_md
+}
+
+build_large_xfs() {
+  build_large 5 4000787030016 6 --chunk=64
+  mkfs.xfs -q -f -L data "${arrays[0]}"
+  fill_small "${arrays[0]}" data
+  umount "$work/mnt"
+  stop_md
+  save_md
+}
+
+# Like a Synology: a volume group on the RAID 5
+build_large_btrfs() {
+  build_large 3 4000787030016 5 --chunk=64
+  lvm_ pvcreate --yes "${arrays[0]}"
+  lvm_ vgcreate vg1 "${arrays[0]}"
+  lvm_ lvcreate --yes --name volume_1 --extents 100%FREE vg1
+  udevadm settle || true
+  mkfs.btrfs --quiet --force --label volume1 /dev/vg1/volume_1
+  fill_small /dev/vg1/volume_1 volume1
+  umount "$work/mnt"
+  lvm_ vgchange --activate n vg1
+  stop_md
+  save_md
+}
+
+# Like the volume of a controller: a partition table and NTFS
+build_large_ntfs() {
+  build_large 4 2000398934016 5 --chunk=256 --layout=left-asymmetric
+  large_ntfs
+}
+
+build_large_ntfs_raid0() {
+  build_large 2 1000204886016 0 --chunk=128
+  large_ntfs
+}
+
+large_ntfs() {
+  printf 'label: gpt\nsize=128MiB, type=E3C9E316-0B5C-4DB8-817D-F92DF00215AE, name=reserved\nname=data\n' | sfdisk --quiet "${arrays[0]}"
+  partprobe "${arrays[0]}" || true
+  udevadm settle || true
+  local array
+  array=$(readlink -f "${arrays[0]}")
+  mkfs.ntfs --fast --force --label data "${array}p2"
+  fill_small "${array}p2" data
+  umount "$work/mnt"
+  stop_md
+  save_md
+}
+
+# The power fails while the file system is in use: the last files are only in the journal, which nobody has replayed yet.
+build_ext4_crash() {
+  make_images 1 64
+  attach
+  mkfs.ext4 -q -F -L crash "${disks[0]}"
+  fill_small "${disks[0]}" crash
+  mkdir "$work/mnt/neu"
+  cp "$work/mnt/random.bin" "$work/mnt/neu/kopie.bin"
+  rm "$work/mnt/Ordner mit Leerzeichen/numbers.txt"
+  echo "last words" >"$work/mnt/neu/last.txt"
+  : >"$work/files.jsonl"
+  list_files "$work/mnt" crash >>"$work/files.jsonl"
+  python3 -c 'import os, sys; handle = os.open(sys.argv[1], os.O_RDONLY); os.fsync(handle)' "$work/mnt/neu/last.txt"
+  sync "$work/mnt/neu"
+  cp --sparse=always "${disks[0]}" "$work/crashed.img" # as the disk is now
+  umount "$work/mnt"
+  detach
+  images=("$work/crashed.img")
+  report "dumpe2fs" dumpe2fs -h "$work/crashed.img" >/dev/null
+  member 0 ""
+  save '[]'
 }
 
 # Every sector of the array begins with its own number (twice, the second time plus one), the rest is empty: 16 rows of chunks on every member.
@@ -792,6 +915,12 @@ build_section() {
     md-raid0-ntfs) build_md_raid0_ntfs ;;
     md-raid5-parts) build_md_raid5_parts ;;
     md-raid6-xfs) build_md_raid6_xfs ;;
+    large-ext4) build_large_ext4 ;;
+    large-xfs) build_large_xfs ;;
+    large-btrfs) build_large_btrfs ;;
+    large-ntfs) build_large_ntfs ;;
+    large-ntfs-raid0) build_large_ntfs_raid0 ;;
+    ext4-crash) build_ext4_crash ;;
     layout-*) IFS=- read -r _ level layout <<<"$name" && build_layout "$level" "$layout" ;;
     *) echo "unknown array: $name" >&2 && return 1 ;;
   esac
