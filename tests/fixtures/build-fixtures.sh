@@ -183,6 +183,12 @@ fill_small() {
     echo "File $index on $2" >"$folder/Ordner mit Leerzeichen/Übung/tief/file $index.txt"
   done
   echo "Grüße" >"$folder/Ordner mit Leerzeichen/Übung/tief/tiefer/Größe.txt"
+  python3 - "$folder/archiv.zip" <<'PYTHON'
+import sys, zipfile
+with zipfile.ZipFile(sys.argv[1], "w") as archive:  # stored, so it is large and still packs well
+    for number in range(8):
+        archive.writestr(zipfile.ZipInfo(f"{number}.csv"), "".join(f"{number};{line};{line * number}\\n" for line in range(20000)))
+PYTHON
   : >"$folder/empty.txt"
   truncate --size 3M "$folder/hole.bin"
   printf 'end' >>"$folder/hole.bin"
