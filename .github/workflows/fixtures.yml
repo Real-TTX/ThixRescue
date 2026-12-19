@@ -8,9 +8,9 @@ on:
   workflow_dispatch:
     inputs:
       set:
-        description: data (metadata), volumes (opened with their files), large (disks of terabytes), layouts (every arrangement of Linux md) deleted (deleted files), zfs (pools with their files), search (formatted over, and every kind of file), windows and formatted (what Windows leaves of deleted files, and of formatted disks) or apfs (macOS)
+        description: data (metadata), volumes (opened with their files), large (disks of terabytes), layouts (every arrangement of Linux md) deleted (deleted files), zfs (pools with their files), search (formatted over, and every kind of file), windows and formatted (what Windows leaves of deleted files, and of formatted disks) bitlocker or apfs (macOS); crypt and bitlocker are encrypted disks
         type: choice
-        options: [data, volumes, large, layouts, deleted, zfs, search, windows, formatted, apfs]
+        options: [data, volumes, large, layouts, deleted, zfs, search, crypt, windows, formatted, bitlocker, apfs]
         default: data
 
 permissions:
@@ -18,8 +18,8 @@ permissions:
 
 jobs:
   windows:
-    if: inputs.set == 'windows' || inputs.set == 'formatted'
-    runs-on: windows-latest
+    if: inputs.set == 'windows' || inputs.set == 'formatted' || inputs.set == 'bitlocker'
+    runs-on: ${{ inputs.set == 'bitlocker' && 'windows-11-arm' || 'windows-latest' }} # a server has no BitLocker before it was started anew
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -54,7 +54,7 @@ jobs:
           retention-days: 14
 
   build:
-    if: "!contains(fromJSON('[\"windows\", \"formatted\", \"apfs\"]'), inputs.set)"
+    if: "!contains(fromJSON('[\"windows\", \"formatted\", \"bitlocker\", \"apfs\"]'), inputs.set)"
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -62,7 +62,7 @@ jobs:
 
       - name: Tools
         env:
-          TOOLS: mdadm lvm2 thin-provisioning-tools btrfs-progs xfsprogs ntfs-3g dosfstools exfatprogs attr parted gdisk jq zfsutils-linux
+          TOOLS: mdadm lvm2 cryptsetup-bin thin-provisioning-tools btrfs-progs xfsprogs ntfs-3g dosfstools exfatprogs attr parted gdisk jq zfsutils-linux
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq $TOOLS "linux-modules-extra-$(uname -r)" || sudo apt-get install -y -qq $TOOLS

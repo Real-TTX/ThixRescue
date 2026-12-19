@@ -8,11 +8,11 @@
 # Needs root, loop devices and the md, dm and btrfs modules: meant for a throw-away machine (ubuntu-latest of GitHub), never for a computer with arrays of
 # its own. An array that cannot be made (no zfs module, say) is reported and left out.
 #
-# Seven sets: "data" (the metadata of every kind of array), "volumes" (arrays with volume groups, partitions and file systems on them, opened by the tests) and
-# "deleted" (file systems from which files were deleted, with their checksums from before), "zfs" (pools with their files), "search" (disks that were formatted over, and one file of every kind), "large" (disks of terabytes, of which only what is written is kept), "layouts" (every arrangement Linux md knows, filled with numbers instead of files: which sector lies where, and what P and Q are).
+# Eight sets: "data" (the metadata of every kind of array), "volumes" (arrays with volume groups, partitions and file systems on them, opened by the tests) and
+# "deleted" (file systems from which files were deleted, with their checksums from before), "zfs" (pools with their files), "search" (disks that were formatted over, and one file of every kind), "crypt" (LUKS, with the passphrases), "large" (disks of terabytes, of which only what is written is kept), "layouts" (every arrangement Linux md knows, filled with numbers instead of files: which sector lies where, and what P and Q are).
 #
 #   sudo apt-get install -y mdadm lvm2 thin-provisioning-tools btrfs-progs xfsprogs ntfs-3g dosfstools exfatprogs zfsutils-linux jq
-#   sudo tests/fixtures/build-fixtures.sh <out> [data | volumes | large | layouts | deleted | zfs | search | <name of one array>]
+#   sudo tests/fixtures/build-fixtures.sh <out> [data | volumes | large | layouts | deleted | zfs | search | crypt | <name of one array>]
 #
 set -euo pipefail
 shopt -s inherit_errexit
@@ -22,6 +22,7 @@ readonly set_volumes=(shr lvm-thin lvm-raid md-raid0-ntfs md-raid5-parts md-raid
 readonly set_large=(large-ext4 large-xfs large-btrfs large-ntfs large-ntfs-raid0 ext4-crash)
 readonly set_deleted=(del-ntfs del-ntfs3 del-fat32 del-fat16 del-exfat del-ext4 del-ext3 del-ext2)
 readonly set_zfs=(zfs-everything zfs-mirrors zfs-raidz3 zfs-outdated zfs-expanded)
+readonly set_crypt=(luks1-xts luks1-cbc luks2 luks2-4k luks-lvm luks-raid luks-btrfs)
 readonly set_search=(formatted-ntfs formatted-fat32 formatted-exfat types)
 readonly set_layouts=(
   layout-0-original layout-0-alternate layout-4
@@ -51,6 +52,7 @@ build_all() {
     deleted) sections=("${set_deleted[@]}") ;;
     zfs) sections=("${set_zfs[@]}") ;;
     search) sections=("${set_search[@]}") ;;
+    crypt) sections=("${set_crypt[@]}") ;;
     *) sections=("$set") ;;
   esac
 
@@ -87,6 +89,7 @@ work=
 disks=()    # the loop devices
 images=()   # the files behind them
 arrays=()   # md devices, the outermost last
+mappers=()  # opened encrypted volumes
 
 # LVM waits for udev, so its volumes go while udev still works.
 cleanup() {
@@ -100,6 +103,7 @@ cleanup() {
     fi
   done
   zpool list "$pool" && zpool export -f "$pool"
+  close_mappers
   hold_udev
   stop_arrays
   detach
@@ -1219,6 +1223,115 @@ build_types() {
   save '[]'
 }
 
+# ---- Encrypted disks --------------------------------------------------------------------------------------------------------------------------------------------
+
+# The passphrases stand in expected.json: these disks hold nothing but what is written here.
+readonly passphrase='Ein Passwort mit Ümlaut 7'
+
+# luks_format <device> <options…> : LUKS with the passphrase above. Little memory and few rounds, so that the tests do not take minutes.
+luks_format() {
+  local device=$1
+  shift
+  printf '%s' "$passphrase" | cryptsetup luksFormat --batch-mode --key-file - "$@" "$device"
+}
+
+luks_open() { printf '%s' "$passphrase" | cryptsetup open --key-file - "$1" "$2"; mappers+=("$2"); }
+
+close_mappers() {
+  local index
+  udevadm settle || true
+  for ((index = ${#mappers[@]} - 1; index >= 0; index--)); do cryptsetup close "${mappers[index]}" || true; done
+  mappers=()
+}
+
+# save_crypt : the passphrase and the key file belong to the reports
+save_crypt() {
+  local index
+  printf '%s' "$passphrase" >"$work/pass.txt"
+  report passphrase cat "$work/pass.txt" >/dev/null
+  if [[ -f $work/key.bin ]]; then report keyfile base64 -w 0 "$work/key.bin" >/dev/null; fi
+  report cryptsetup cryptsetup --version >/dev/null
+  for index in "${!images[@]}"; do member "$index" ""; done
+  save '[]'
+}
+
+# build_luks <1 | 2> <MiB> <options…> : one disk with LUKS and ext4 in it, opened by the passphrase or by a key file in another slot
+build_luks() {
+  local version=$1 size=$2
+  shift 2
+  make_images 1 "$size"
+  attach
+  luks_format "${disks[0]}" --type "luks$version" "$@"
+  head -c 4096 /dev/urandom >"$work/key.bin"
+  if [[ $version == 2 ]]; then
+    printf '%s' "$passphrase" | cryptsetup luksAddKey --batch-mode --key-file - --pbkdf argon2i --pbkdf-memory 32768 --pbkdf-parallel 2 --pbkdf-force-iterations 4 "${disks[0]}" "$work/key.bin"
+  else
+    printf '%s' "$passphrase" | cryptsetup luksAddKey --batch-mode --key-file - --iter-time 100 "${disks[0]}" "$work/key.bin"
+  fi
+  luks_open "${disks[0]}" fixture_crypt
+  mkfs.ext4 -q -F -L geheim /dev/mapper/fixture_crypt
+  fill_small /dev/mapper/fixture_crypt geheim
+  umount "$work/mnt"
+  close_mappers
+  report luksDump cryptsetup luksDump "${disks[0]}" >/dev/null
+  save_crypt
+}
+
+# As an installed Linux has it: a partition, LUKS in it, a volume group in that.
+build_luks_lvm() {
+  make_images 1 160
+  printf 'label: gpt\nsize=20MiB, name=boot\nname=crypt\n' | sfdisk --quiet "${images[0]}"
+  attach
+  mkfs.ext4 -q -F -L boot "${disks[0]}p1"
+  luks_format "${disks[0]}p2" --type luks2 --pbkdf argon2id --pbkdf-memory 65536 --pbkdf-parallel 4 --pbkdf-force-iterations 4
+  luks_open "${disks[0]}p2" fixture_crypt
+  lvm_ pvcreate --yes /dev/mapper/fixture_crypt
+  lvm_ vgcreate vg1 /dev/mapper/fixture_crypt
+  lvm_ lvcreate --yes --size 40M --name root vg1
+  lvm_ lvcreate --yes --extents 100%FREE --name home vg1
+  udevadm settle || true
+  mkfs.ext4 -q -F -L root /dev/vg1/root
+  fill_small /dev/vg1/root root
+  umount "$work/mnt"
+  mkfs.btrfs --quiet --force --mixed --label home /dev/vg1/home
+  fill_small /dev/vg1/home home
+  umount "$work/mnt"
+  lvm_ vgchange --activate n vg1
+  close_mappers
+  save_crypt
+}
+
+# As a NAS has it: LUKS on a RAID 5.
+build_luks_raid() {
+  make_images 3 64
+  attach
+  create_md fixture 1.2 5 --chunk=64 -- "${disks[@]}"
+  luks_format "${arrays[0]}" --type luks1 --iter-time 100
+  luks_open "${arrays[0]}" fixture_crypt
+  mkfs.ext4 -q -F -L geheim /dev/mapper/fixture_crypt
+  fill_small /dev/mapper/fixture_crypt geheim
+  umount "$work/mnt"
+  close_mappers
+  stop_md
+  save_crypt
+}
+
+# Two disks, each encrypted by itself, with one Btrfs over both.
+build_luks_btrfs() {
+  make_images 2 160
+  attach
+  luks_format "${disks[0]}" --type luks2 --pbkdf pbkdf2 --pbkdf-force-iterations 1000
+  luks_format "${disks[1]}" --type luks2 --pbkdf pbkdf2 --pbkdf-force-iterations 1000
+  luks_open "${disks[0]}" fixture_crypt
+  luks_open "${disks[1]}" fixture_crypt2
+  mkfs.btrfs --quiet --force --label beide --data raid1 --metadata raid1 /dev/mapper/fixture_crypt /dev/mapper/fixture_crypt2
+  btrfs device scan /dev/mapper/fixture_crypt /dev/mapper/fixture_crypt2
+  fill_small /dev/mapper/fixture_crypt beide
+  umount "$work/mnt"
+  close_mappers
+  save_crypt
+}
+
 # ---- ZFS and Btrfs -------------------------------------------------------------------------------------------------------------------------------------------------
 
 build_zfs() {
@@ -1285,6 +1398,11 @@ build_section() {
     zfs-*) "build_zfs_${name#zfs-}" ;;
     formatted-*) build_formatted "${name#formatted-}" ;;
     types) build_types ;;
+    luks1-xts) build_luks 1 40 --cipher aes-xts-plain64 --key-size 512 --hash sha256 --iter-time 100 ;;
+    luks1-cbc) build_luks 1 40 --cipher aes-cbc-essiv:sha256 --key-size 256 --hash sha1 --iter-time 100 ;;
+    luks2) build_luks 2 64 --pbkdf argon2id --pbkdf-memory 65536 --pbkdf-parallel 4 --pbkdf-force-iterations 4 ;;
+    luks2-4k) build_luks 2 64 --sector-size 4096 --cipher aes-xts-plain64 --key-size 256 --hash sha512 --pbkdf pbkdf2 --pbkdf-force-iterations 1000 ;;
+    luks-*) "build_luks_${name#luks-}" ;;
     btrfs-raid1) build_btrfs ;;
     shr) build_shr ;;
     lvm-thin) build_lvm_thin ;;

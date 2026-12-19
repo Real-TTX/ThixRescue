@@ -1,5 +1,5 @@
 // Packs the downloaded images tighter before they are committed: gzip -> brotli (a third of the size), the names in expected.json follow.
-//   node tests/fixtures/pack.mjs <folder of the artifact> <data | volumes | large | layouts | deleted | zfs | search | windows | formatted | apfs>      writes tests/fixtures/<set>
+//   node tests/fixtures/pack.mjs <folder of the artifact> <data | volumes | large | layouts | deleted | zfs | search | crypt | windows | formatted | bitlocker | apfs>      writes tests/fixtures/<set>
 // The members of a layout go into one file, one behind the other, and all layouts share one index.json.
 import fs from 'node:fs';
 import path from 'node:path';
