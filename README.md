@@ -225,6 +225,9 @@ und schreibt nichts auf die Platte.
 
 ## Installation
 
+Am einfachsten über den [MatLauncher](https://github.com/Real-TTX/MatLauncher/releases/latest), er hält ThixRescue auch aktuell. Einzeln liegen die Pakete unter
+[Releases](https://github.com/Real-TTX/ThixRescue/releases/latest):
+
 - **Windows:** `ThixRescueSetup.exe` installiert ThixRescue ohne Administratorrechte für dein Benutzerkonto nach `%LocalAppData%\Programs\ThixRescue`. Die Exe
   ist zugleich ihr eigenes Setup.
 - **macOS:** `ThixRescue-macOS-arm64.dmg` (Apple Silicon) oder `ThixRescue-macOS-x64.dmg` (Intel) öffnen und ThixRescue in „Programme“ ziehen.
