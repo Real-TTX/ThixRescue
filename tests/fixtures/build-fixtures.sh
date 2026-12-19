@@ -805,7 +805,7 @@ build_ext4_crash() {
   list_files "$work/mnt" crash >>"$work/files.jsonl"
   python3 -c 'import os, sys; handle = os.open(sys.argv[1], os.O_RDONLY); os.fsync(handle)' "$work/mnt/neu/last.txt"
   sync "$work/mnt/neu"
-  cp --sparse=always "${disks[0]}" "$work/crashed.img" # as the disk is now
+  cp --sparse=always "${images[0]}" "$work/crashed.img" # as the disk is now; the loop device would show what its cache has
   umount "$work/mnt"
   detach
   images=("$work/crashed.img")
