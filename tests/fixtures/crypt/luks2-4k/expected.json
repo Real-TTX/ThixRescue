@@ -1,0 +1,48 @@
+{
+  "array": "luks2-4k",
+  "kernel": "7.0.0-1024-azure",
+  "partitions": [],
+  "members": [
+    {
+      "file": "0.img.br",
+      "serial": "",
+      "memberships": []
+    }
+  ],
+  "files": [
+    {
+      "volume": "geheim",
+      "name": "Dokumente/Größe/Übung.txt",
+      "size": 19,
+      "time": 1797691246,
+      "sha256": "582a73ee553c8f4beec42f68fbd3231ecb673540a9ea3c2d5cb2e9d79e615d7e"
+    },
+    {
+      "volume": "geheim",
+      "name": "Dokumente/numbers.txt",
+      "size": 108894,
+      "time": 1797691246,
+      "sha256": "f6351f5ead9a700e34275480b3856ea738122a7c57bdeb744a631251c069587a"
+    },
+    {
+      "volume": "geheim",
+      "name": "empty.txt",
+      "size": 0,
+      "time": 1797691246,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "volume": "geheim",
+      "name": "random.bin",
+      "size": 61440,
+      "time": 1797691246,
+      "sha256": "dac71e029ef2c59605716cfb5fbc9e495f3d1690514a2c79db6fa7c92b324a3d"
+    }
+  ],
+  "reports": {
+    "luksDump": "LUKS header information\nVersion:       \t2\nEpoch:         \t4\nMetadata area: \t16384 [bytes]\nKeyslots area: \t1048576 [bytes]\nUUID:          \tdf505209-70df-4ff8-8784-32787fa1803a\nLabel:         \t(no label)\nSubsystem:     \t(no subsystem)\nFlags:       \t(no flags)\n\nData segments:\n  0: crypt\n\toffset: 2097152 [bytes]\n\tlength: (whole device)\n\tcipher: aes-xts-plain64\n\tsector: 4096 [bytes]\n\nKeyslots:\n  0: luks2\n\tKey:        256 bits\n\tPriority:   normal\n\tCipher:     aes-xts-plain64\n\tCipher key: 256 bits\n\tPBKDF:      pbkdf2\n\tHash:       sha512\n\tIterations: 1000\n\tSalt:       b7 a5 e9 50 09 3e cb cd c8 8b 3d 10 12 72 e2 42 \n\t            f7 ff 7e 5f c6 75 da e8 55 7e 16 a0 78 79 84 78 \n\tAF stripes: 4000\n\tAF hash:    sha512\n\tArea offset:32768 [bytes]\n\tArea length:131072 [bytes]\n\tDigest ID:  0\n  1: luks2\n\tKey:        256 bits\n\tPriority:   normal\n\tCipher:     aes-xts-plain64\n\tCipher key: 256 bits\n\tPBKDF:      argon2i\n\tTime cost:  4\n\tMemory:     32768\n\tThreads:    2\n\tSalt:       ea de 9d dd 5b fb 31 79 da 71 42 36 11 80 e3 75 \n\t            87 0b 47 e9 79 85 7b 9e 83 9e 96 56 38 8b 3c 67 \n\tAF stripes: 4000\n\tAF hash:    sha256\n\tArea offset:163840 [bytes]\n\tArea length:131072 [bytes]\n\tDigest ID:  0\nTokens:\nDigests:\n  0: pbkdf2\n\tHash:       sha512\n\tIterations: 1000\n\tSalt:       f0 ea f5 87 b1 fc 47 36 b2 6b 4a e1 d8 3d 8d 89 \n\t            84 88 61 6a 37 8c 27 89 4f 62 1a 37 68 18 f2 e2 \n\tDigest:     ee 7d 30 80 e9 a3 cb d6 61 f9 9b a3 2f 67 02 91 \n\t            e5 5c 32 a5 c7 59 79 4f 17 fc fc d2 a2 a0 9a 2d \n\t            ac 60 d5 8f da 6e e1 66 41 60 27 d2 bd 77 ca e3 \n\t            4d cd 2b 14 60 3c 9c bc 8f 2c d7 47 f1 fb 94 ca \n",
+    "passphrase": "Ein Passwort mit Ümlaut 7",
+    "keyfile": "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",
+    "cryptsetup": "cryptsetup 2.8.4 flags: UDEV BLKID KEYRING FIPS KERNEL_CAPI HW_OPAL \n"
+  }
+}

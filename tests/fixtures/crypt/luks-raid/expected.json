@@ -1,0 +1,56 @@
+{
+  "array": "luks-raid",
+  "kernel": "7.0.0-1024-azure",
+  "partitions": [],
+  "members": [
+    {
+      "file": "0.img.br",
+      "serial": "",
+      "memberships": []
+    },
+    {
+      "file": "1.img.br",
+      "serial": "",
+      "memberships": []
+    },
+    {
+      "file": "2.img.br",
+      "serial": "",
+      "memberships": []
+    }
+  ],
+  "files": [
+    {
+      "volume": "geheim",
+      "name": "Dokumente/Größe/Übung.txt",
+      "size": 19,
+      "time": 1797691251,
+      "sha256": "582a73ee553c8f4beec42f68fbd3231ecb673540a9ea3c2d5cb2e9d79e615d7e"
+    },
+    {
+      "volume": "geheim",
+      "name": "Dokumente/numbers.txt",
+      "size": 108894,
+      "time": 1797691251,
+      "sha256": "f6351f5ead9a700e34275480b3856ea738122a7c57bdeb744a631251c069587a"
+    },
+    {
+      "volume": "geheim",
+      "name": "empty.txt",
+      "size": 0,
+      "time": 1797691251,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "volume": "geheim",
+      "name": "random.bin",
+      "size": 61440,
+      "time": 1797691251,
+      "sha256": "fbc975e3f29ef3963f0e162c94b2aeed7a7bc067342617ce2be5ed7d6691a0bf"
+    }
+  ],
+  "reports": {
+    "passphrase": "Ein Passwort mit Ümlaut 7",
+    "cryptsetup": "cryptsetup 2.8.4 flags: UDEV BLKID KEYRING FIPS KERNEL_CAPI HW_OPAL \n"
+  }
+}

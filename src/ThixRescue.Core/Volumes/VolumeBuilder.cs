@@ -1,3 +1,4 @@
+using ThixRescue.Core.Encryption;
 using ThixRescue.Core.Models;
 using ThixRescue.Core.Recovery;
 using ThixRescue.Core.Recovery.Metadata;
@@ -55,13 +56,37 @@ internal sealed class VolumeBuilder
             builder.AddBuild(disks, build);
         }
 
-        for (var level = 0; level < MaximumLevels && builder._open.Count > 0; level++)
+        return builder.Finish();
+    }
+
+    /// <summary>What lies in encrypted volumes that were opened with a key. They are put together at once: a file system or volume group may lie on several of them.</summary>
+    /// <param name="opened">The readable contents, and the volumes they were.</param>
+    public static Result BuildInside(IReadOnlyList<(IBlockSource Source, Volume Outer)> opened)
+    {
+        var builder = new VolumeBuilder(isQuick: false);
+        foreach (var (source, outer) in opened)
         {
-            builder.AssembleOpen();
+            builder.AddInside(source, outer.Location, outer.Name, outer.Partition);
         }
 
-        builder.AddVolumeGroups();
-        return new Result(builder._arrays, [.. builder._volumes.OrderByDescending(volume => volume.HasFiles).ThenByDescending(volume => volume.Problem == OpenProblem.None).ThenByDescending(volume => volume.Size)], builder._sources, builder._containers);
+        var result = builder.Finish();
+        foreach (var volume in result.Volumes)
+        {
+            (volume.IsDecrypted, volume.IsFromKey) = (true, true);
+        }
+
+        return result;
+    }
+
+    private Result Finish()
+    {
+        for (var level = 0; level < MaximumLevels && _open.Count > 0; level++)
+        {
+            AssembleOpen();
+        }
+
+        AddVolumeGroups();
+        return new Result(_arrays, [.. _volumes.OrderByDescending(volume => volume.HasFiles).ThenByDescending(volume => volume.Problem == OpenProblem.None).ThenByDescending(volume => volume.Size)], _sources, _containers);
     }
 
     // ---- What lies on a disk or array --------------------------------------------------------------------------------------
@@ -104,12 +129,26 @@ internal sealed class VolumeBuilder
     private void AddVolume(IBlockSource source, string location, string name, int partition, long size, bool isShownAlways, bool isComputed = false)
     {
         var content = ContentReader.Read(source, 0);
-        if (content is null && !isShownAlways || content is { Kind: ContentKind.Swap })
+        // LUKS keeps its description twice: the second one may be all that is left
+        var closed = _isQuick ? null : VolumeLock.Read(content?.Kind ?? ContentKind.Luks, source);
+        if (content is null && closed is null && !isShownAlways || content is { Kind: ContentKind.Swap })
         {
             return;
         }
 
-        var kind = content?.Kind ?? ContentKind.Unknown;
+        var kind = content?.Kind ?? closed?.Kind ?? ContentKind.Unknown;
+        if (kind is ContentKind.BitLocker or ContentKind.Luks)
+        {
+            if (TryOpenWithoutKey(closed) is { } open)
+            {
+                AddInside(open, location, name, partition);
+                return;
+            }
+
+            _volumes.Add(new Volume { Name = name, Location = location, Partition = partition, Kind = kind, Size = size, Devices = [source], IsComputed = isComputed, Lock = closed, Problem = closed is null ? OpenProblem.Damaged : OpenProblem.Encrypted });
+            return;
+        }
+
         if (kind == ContentKind.Apfs)
         {
             _volumes.AddRange(ContainerVolumes(source, location, partition, size, isComputed));
@@ -121,6 +160,38 @@ internal sealed class VolumeBuilder
             Name = name, Location = location, Partition = partition, Kind = kind, Label = content?.Label ?? "", Size = size, Devices = [source], IsComputed = isComputed,
             Problem = FileSystems.FileTrees.CanOpen(kind) ? OpenProblem.None : OpenProblem.NoFiles,
         });
+    }
+
+    private static IBlockSource? TryOpenWithoutKey(VolumeLock? closed)
+    {
+        try
+        {
+            return closed?.OpenWithoutKey();
+        }
+        catch (IOException exception) when (exception is not SourceLostException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>The content of an encrypted volume: mostly a file system, which keeps the name of the volume, else a volume group, a part of an array or partitions.</summary>
+    private void AddInside(IBlockSource source, string location, string name, int partition)
+    {
+        var table = PartitionReader.Read(source);
+        var memberships = ArrayFinder.Outer(MetadataScanner.Scan(source, [.. table.Partitions.Where(part => part.Start < source.Length).Select(part => (part.Start, Math.Min(part.Length, source.Length - part.Start)))]));
+        if (memberships.Count > 0 || table.Partitions.Count > 0 && ContentReader.Read(source, 0) is null)
+        {
+            Add(new Device(name.Length > 0 ? name : location, source, memberships, table, null, IsDisk: false));
+            return;
+        }
+
+        var before = _volumes.Count;
+        AddVolume(source, location, name, partition, source.Length, isShownAlways: true);
+        _containers.Add(new PartitionContainer(name.Length > 0 ? name : location, source, table, [], null));
+        for (var index = before; index < _volumes.Count; index++)
+        {
+            _volumes[index].IsDecrypted = true;
+        }
     }
 
     /// <summary>The volumes that share a container of APFS. Each can become as large as the container.</summary>

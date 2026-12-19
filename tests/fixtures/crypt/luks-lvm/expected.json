@@ -1,0 +1,74 @@
+{
+  "array": "luks-lvm",
+  "kernel": "7.0.0-1024-azure",
+  "partitions": [],
+  "members": [
+    {
+      "file": "0.img.br",
+      "serial": "",
+      "memberships": []
+    }
+  ],
+  "files": [
+    {
+      "volume": "root",
+      "name": "Dokumente/Größe/Übung.txt",
+      "size": 17,
+      "time": 1797691247,
+      "sha256": "9523fc6ec5b5f5fc8d5ef2f059944a55d56d921f574da37472295324ee21a1c3"
+    },
+    {
+      "volume": "root",
+      "name": "Dokumente/numbers.txt",
+      "size": 108894,
+      "time": 1797691247,
+      "sha256": "f6351f5ead9a700e34275480b3856ea738122a7c57bdeb744a631251c069587a"
+    },
+    {
+      "volume": "root",
+      "name": "empty.txt",
+      "size": 0,
+      "time": 1797691247,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "volume": "root",
+      "name": "random.bin",
+      "size": 61440,
+      "time": 1797691247,
+      "sha256": "bd73deb5b00c985e8702a7ceb5e3b0dfb36262848a7aba16c7865eec7ee7cfd9"
+    },
+    {
+      "volume": "home",
+      "name": "Dokumente/Größe/Übung.txt",
+      "size": 17,
+      "time": 1797691248,
+      "sha256": "f6adbbba1d19412619d5ea381bbbe38cecc1dd11fb771592fd77fffa522448fa"
+    },
+    {
+      "volume": "home",
+      "name": "Dokumente/numbers.txt",
+      "size": 108894,
+      "time": 1797691248,
+      "sha256": "f6351f5ead9a700e34275480b3856ea738122a7c57bdeb744a631251c069587a"
+    },
+    {
+      "volume": "home",
+      "name": "empty.txt",
+      "size": 0,
+      "time": 1797691248,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "volume": "home",
+      "name": "random.bin",
+      "size": 61440,
+      "time": 1797691248,
+      "sha256": "011df2439729604d6429db96bb0100268b4c136691129d4fe2e78fd83dacdd32"
+    }
+  ],
+  "reports": {
+    "passphrase": "Ein Passwort mit Ümlaut 7",
+    "cryptsetup": "cryptsetup 2.8.4 flags: UDEV BLKID KEYRING FIPS KERNEL_CAPI HW_OPAL \n"
+  }
+}

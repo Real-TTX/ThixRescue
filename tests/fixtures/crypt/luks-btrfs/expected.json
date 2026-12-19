@@ -1,0 +1,51 @@
+{
+  "array": "luks-btrfs",
+  "kernel": "7.0.0-1024-azure",
+  "partitions": [],
+  "members": [
+    {
+      "file": "0.img.br",
+      "serial": "",
+      "memberships": []
+    },
+    {
+      "file": "1.img.br",
+      "serial": "",
+      "memberships": []
+    }
+  ],
+  "files": [
+    {
+      "volume": "beide",
+      "name": "Dokumente/Größe/Übung.txt",
+      "size": 18,
+      "time": 1797691252,
+      "sha256": "746191091f4908b5244425acea447c2612bcadf21888e41e6313e1c8efdb225a"
+    },
+    {
+      "volume": "beide",
+      "name": "Dokumente/numbers.txt",
+      "size": 108894,
+      "time": 1797691252,
+      "sha256": "f6351f5ead9a700e34275480b3856ea738122a7c57bdeb744a631251c069587a"
+    },
+    {
+      "volume": "beide",
+      "name": "empty.txt",
+      "size": 0,
+      "time": 1797691252,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "volume": "beide",
+      "name": "random.bin",
+      "size": 61440,
+      "time": 1797691252,
+      "sha256": "7db78a636b5a95a5815feaf2516b1e2c372918d31d9211a11ae9b2a0aac5c37b"
+    }
+  ],
+  "reports": {
+    "passphrase": "Ein Passwort mit Ümlaut 7",
+    "cryptsetup": "cryptsetup 2.8.4 flags: UDEV BLKID KEYRING FIPS KERNEL_CAPI HW_OPAL \n"
+  }
+}

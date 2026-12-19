@@ -1,3 +1,4 @@
+using ThixRescue.Core.Encryption;
 using ThixRescue.Core.FileSystems;
 using ThixRescue.Core.Models;
 using ThixRescue.Core.Recovery;
@@ -68,6 +69,21 @@ public sealed class Volume
 
     /// <summary>Where it is read from: one source, or the devices of a Btrfs.</summary>
     internal IReadOnlyList<IBlockSource> Devices { get; init; } = [];
+
+    /// <summary>It was encrypted, and reads as if it had never been.</summary>
+    public bool IsDecrypted { get; internal set; }
+
+    /// <summary>It was opened with a key of the person (not one that lay open on the disk).</summary>
+    internal bool IsFromKey { get; set; }
+
+    /// <summary>The encryption that keeps it closed; null when there is none, or its description is damaged.</summary>
+    internal VolumeLock? Lock { get; init; }
+
+    /// <summary>What opens it; empty when it is not encrypted.</summary>
+    public IReadOnlyList<LockKey> Keys => Lock?.Keys ?? [];
+
+    /// <summary>"AES-XTS 256", empty when it is not encrypted.</summary>
+    public string Cipher => Lock?.Cipher ?? "";
 
     /// <summary>Opens the files where a single source is not enough (a pool, one volume of several in a container); null: by <see cref="Kind"/>.</summary>
     internal Func<IFileTree>? Opener { get; init; }

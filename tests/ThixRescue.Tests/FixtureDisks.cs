@@ -28,7 +28,7 @@ internal sealed class SparseImage : IBlockSource
 
     public static SparseImage Unpack(string file)
     {
-        using var packed = new BrotliStream(File.OpenRead(file), CompressionMode.Decompress);
+        using Stream packed = file.EndsWith(".gz", StringComparison.Ordinal) ? new GZipStream(File.OpenRead(file), CompressionMode.Decompress) : new BrotliStream(File.OpenRead(file), CompressionMode.Decompress);
         var image = new SparseImage();
         var block = new byte[BlockSize];
         var head = new byte[16];
@@ -141,6 +141,11 @@ internal sealed class FixtureArray
         using var expected = JsonDocument.Parse(File.ReadAllText(Path.Combine(folder, "expected.json")));
         Files = [.. expected.RootElement.GetProperty("files").EnumerateArray().Select(file => new ExpectedFile(
             file.TryGetProperty("volume", out var volume) ? volume.GetString()! : "", file.GetProperty("name").GetString()!, file.GetProperty("size").GetInt64(), file.GetProperty("sha256").GetString()!))];
+        if (expected.RootElement.TryGetProperty("reports", out var reports) && reports.ValueKind == JsonValueKind.Object)
+        {
+            Reports = reports.EnumerateObject().Where(report => report.Value.ValueKind == JsonValueKind.String).ToDictionary(report => report.Name, report => report.Value.GetString()!);
+        }
+
         Disks = [.. expected.RootElement.GetProperty("members").EnumerateArray().Select((member, index) =>
         {
             var serial = member.GetProperty("serial").GetString()!;
@@ -150,8 +155,14 @@ internal sealed class FixtureArray
 
     public IReadOnlyList<ExpectedFile> Files { get; }
 
+    /// <summary>What the tools said, and the keys of the encrypted disks.</summary>
+    public IReadOnlyDictionary<string, string> Reports { get; } = new Dictionary<string, string>();
+
     /// <summary>The disks with their images as sources; take copies of an image before changing it.</summary>
     public IReadOnlyList<VolumeDisk> Disks { get; }
+
+    /// <summary>A folder with disks that are too large to keep: only there while .github/workflows/crypt-check.yml runs.</summary>
+    public static string? Large => Environment.GetEnvironmentVariable("THIXRESCUE_LARGE_FIXTURES") is { Length: > 0 } folder ? folder : null;
 
     public static FixtureArray Load(string name)
     {
@@ -160,7 +171,7 @@ internal sealed class FixtureArray
             if (!Loaded.TryGetValue(name, out var array))
             {
                 var root = Path.Combine(Repository.Root, "tests", "fixtures");
-                Loaded[name] = array = new FixtureArray(new[] { "volumes", "large", "data", "deleted", "windows", "zfs", "search", "formatted", "apfs" }.Select(set => Path.Combine(root, set, name)).First(Directory.Exists));
+                Loaded[name] = array = new FixtureArray(new[] { "volumes", "large", "data", "deleted", "windows", "zfs", "search", "formatted", "apfs", "crypt", "bitlocker" }.Select(set => Path.Combine(root, set, name)).Append(Path.Combine(Large ?? root, name)).First(Directory.Exists));
             }
 
             return array;

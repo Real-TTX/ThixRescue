@@ -410,7 +410,7 @@ public sealed class CopyJob
         return ReservedNames.Contains(text.Split('.')[0]) ? "_" + text : text;
     }
 
-    private static string Unique(string name, Func<string, bool> isTaken)
+    internal static string Unique(string name, Func<string, bool> isTaken)
     {
         var candidate = name;
         for (var number = 2; isTaken(candidate); number++)

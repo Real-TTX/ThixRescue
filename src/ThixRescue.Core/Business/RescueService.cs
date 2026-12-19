@@ -1,8 +1,10 @@
+using ThixRescue.Core.Encryption;
 using ThixRescue.Core.FileSystems;
 using ThixRescue.Core.Infrastructure;
 using ThixRescue.Core.Models;
 using ThixRescue.Core.Platform;
 using ThixRescue.Core.Reading;
+using ThixRescue.Core.Recovery;
 using ThixRescue.Core.Search;
 using ThixRescue.Core.Volumes;
 
@@ -19,28 +21,31 @@ public sealed record RescueSource(FoundArray? Array, DiskEntry? Disk)
 public sealed class OpenedSource
 {
     private readonly OpenedDisks? _disks;
-    private readonly IReadOnlyList<VirtualArray> _sources;
+    private readonly List<VirtualArray> _sources;
+    private readonly IReadOnlyList<OpenedArray> _arrays;
+    private readonly IReadOnlyList<PartitionContainer> _containers;
+    private readonly List<(IBlockSource Source, Volume Outer)> _unlocked = [];
 
     internal OpenedSource(RescueSource source, OpenedDisks? disks, VolumeBuilder.Result result)
     {
         Source = source;
         _disks = disks;
-        _sources = result.Sources;
-        Arrays = result.Arrays;
+        _sources = [.. result.Sources];
+        Arrays = _arrays = result.Arrays;
         Volumes = result.Volumes;
         // an array is searched as a whole, and those of its disks that have lost their table: more of its parts may be there
-        Containers = source.Array is null ? result.Containers : [.. result.Containers.Where(container => container.DiskId is null || container.Table.Partitions.Count == 0)];
+        Containers = _containers = source.Array is null ? result.Containers : [.. result.Containers.Where(container => container.DiskId is null || container.Table.Partitions.Count == 0)];
     }
 
     public RescueSource Source { get; }
 
-    public IReadOnlyList<OpenedArray> Arrays { get; }
+    public IReadOnlyList<OpenedArray> Arrays { get; private set; }
 
     /// <summary>What was found by the table and the metadata, then the partitions the search has found.</summary>
     public IReadOnlyList<Volume> Volumes { get; private set; }
 
     /// <summary>The disks and arrays in which partitions can have been lost.</summary>
-    internal IReadOnlyList<PartitionContainer> Containers { get; }
+    internal IReadOnlyList<PartitionContainer> Containers { get; private set; }
 
     /// <summary>The bytes a thorough search reads.</summary>
     public long SearchSize => Containers.Sum(container => container.Source.Length);
@@ -66,6 +71,36 @@ public sealed class OpenedSource
                 },
             ]).ToList();
         Volumes = added.Count == 0 ? Volumes : [.. Volumes.Where(volume => !volume.IsLost), .. Volumes.Where(volume => volume.IsLost).Concat(added).OrderBy(volume => volume.Start)];
+    }
+
+    /// <summary>
+    /// An encrypted volume was opened: what is in it takes its place. Everything opened so far is put together anew, because a file system may lie on several encrypted disks; volumes that stay
+    /// the same stay as they are, with what was found in them.
+    /// </summary>
+    /// <returns>The volumes that are new.</returns>
+    internal IReadOnlyList<Volume> AddUnlocked(Volume outer, IBlockSource source)
+    {
+        _unlocked.Add((source, outer));
+        var result = VolumeBuilder.BuildInside(_unlocked);
+        var before = Volumes.Where(volume => volume.IsFromKey).ToList();
+        List<Volume> inside = [.. result.Volumes.Select(volume => before.Find(old => IsSame(old, volume)) ?? volume)];
+        var volumes = Volumes.ToList();
+        // one that is in no table stays: it can still be entered
+        var place = volumes.IndexOf(outer) + (outer.IsLost ? 1 : 0);
+        volumes.RemoveAll(volume => volume == outer && !outer.IsLost || before.Contains(volume));
+        volumes.InsertRange(Math.Clamp(place, 0, volumes.Count), inside);
+        foreach (var volume in before.Except(inside))
+        {
+            volume.Close();
+        }
+
+        Volumes = volumes;
+        Arrays = [.. _arrays, .. result.Arrays];
+        Containers = [.. _containers, .. result.Containers];
+        _sources.AddRange(result.Sources);
+        return [.. inside.Except(before)];
+
+        static bool IsSame(Volume old, Volume volume) => (old.Name, old.Location, old.Partition, old.Kind, old.Size, old.Devices.Count, old.Problem) == (volume.Name, volume.Location, volume.Partition, volume.Kind, volume.Size, volume.Devices.Count, volume.Problem);
     }
 
     /// <summary>What a deep search has found, as a volume of its own behind the one it was found in; an earlier one of the same place goes.</summary>
@@ -116,6 +151,9 @@ internal sealed class OpenedDisks(IReadOnlyList<VolumeDisk> disks, IReadOnlyList
 /// </summary>
 public static class RescueService
 {
+    /// <summary>Other encrypted volumes the same key is tried on: each try takes seconds.</summary>
+    private const int MaximumOthers = 8;
+
     private static readonly object Gate = new();
     private static readonly SemaphoreSlim Opening = new(1, 1);
     private static volatile OpenedSource? _current;
@@ -167,6 +205,11 @@ public static class RescueService
                 throw new BusinessException(T("Es wird gerade noch gesucht. Warte, bis das fertig ist, oder brich es ab.", "A search is still running. Wait until it is finished, or cancel it."));
             }
 
+            if (MountService.Mounted.Count > 0)
+            {
+                throw new BusinessException(T("Ein Laufwerk dieser Quelle ist noch im System eingehängt. Bitte zuerst trennen.", "A volume of this source is still mounted in the system. Please unmount it first."));
+            }
+
             // metadata is put together anew, with all its parts; a saved build or one of the contents is used as it is
             ArrayBuild? build = null;
             if (source.Array is { } array && (array.Key.Length == 0 || LayoutService.IsSaved(array)))
@@ -212,6 +255,85 @@ public static class RescueService
 
         var pool = array.Key.Split(':').ElementAtOrDefault(1);
         return ids.Concat(ArrayService.List().Where(other => other.Kind == MetadataKind.Zfs && other.Key.Split(':').ElementAtOrDefault(1) == pool).SelectMany(other => other.Members).Select(member => member.DiskId)).Distinct();
+    }
+
+    /// <summary>Opens an encrypted volume; what is in it takes its place among the volumes. The key is only used for that and kept nowhere.</summary>
+    /// <param name="key">The password, the passphrase or the digits of a recovery key.</param>
+    /// <param name="file">The content of a key file in place of a key.</param>
+    /// <returns>The volumes that were in it – also those of other encrypted volumes of the same source, when the same key opens them.</returns>
+    public static async Task<IReadOnlyList<Volume>> UnlockAsync(Volume volume, string key, byte[]? file = null)
+    {
+        AccessPolicy.EnsureReadingAllowed();
+        var opened = _current is { } current && current.Volumes.Contains(volume) ? current : throw new BusinessException(T("Dieses Laufwerk ist nicht mehr geöffnet.", "This volume is no longer open."));
+        if (IsBusy || SearchService.IsBusy)
+        {
+            throw new BusinessException(T("Es wird gerade schon gelesen. Warte, bis das fertig ist, oder brich es ab.", "Something is being read already. Wait until that is finished, or cancel it."));
+        }
+
+        var closed = volume.Lock ?? throw new BusinessException(T("Die Beschreibung der Verschlüsselung ist beschädigt. Ohne sie hilft auch der richtige Schlüssel nicht.", "The description of the encryption is damaged. Without it even the right key does not help."));
+        EnsureKey(closed, key, file);
+        await Opening.WaitAsync();
+        try
+        {
+            return await Task.Run(() =>
+            {
+                var source = (file is null ? closed.Open(key) : closed.Open(file)) ?? throw new BusinessException(file is null ? T("Dieser Schlüssel passt nicht.", "This key does not fit.") : T("Diese Schlüsseldatei passt nicht.", "This key file does not fit."), "Key");
+                var found = opened.AddUnlocked(volume, source);
+                foreach (var other in opened.Volumes.Where(other => other != volume && other.Lock is not null && other.Lock.Kind == closed.Kind).Take(MaximumOthers).ToList())
+                {
+                    if ((file is null ? other.Lock!.Open(key) : other.Lock!.Open(file)) is { } more)
+                    {
+                        found = [.. found.Where(opened.Volumes.Contains), .. opened.AddUnlocked(other, more)];
+                    }
+                }
+
+                return (IReadOnlyList<Volume>)[.. found.Where(opened.Volumes.Contains).Distinct()];
+            });
+        }
+        catch (UnknownEncryptionException exception)
+        {
+            throw new BusinessException(F("Diese Art der Verschlüsselung kann ThixRescue nicht lesen: {0}", "ThixRescue cannot read this kind of encryption: {0}", exception.Message));
+        }
+        catch (IOException exception)
+        {
+            throw new BusinessException(ReasonOf(exception));
+        }
+        finally
+        {
+            Opening.Release();
+            Changed?.Invoke(null, EventArgs.Empty);
+        }
+    }
+
+    /// <summary>What can be said of a key before it is tried.</summary>
+    private static void EnsureKey(VolumeLock closed, string key, byte[]? file)
+    {
+        if (file is null && key.Length == 0)
+        {
+            throw new BusinessException(T("Bitte einen Schlüssel eingeben.", "Please enter a key."), "Key");
+        }
+
+        if (closed.Kind != ContentKind.BitLocker)
+        {
+            return;
+        }
+
+        bool Takes(LockKeyKind kind) => closed.Keys.Any(own => own.Kind == kind);
+        if (file is null && BitLockerVolume.IsRecoveryKey(key))
+        {
+            if (BitLockerVolume.WrongGroup(key) is > 0 and var group)
+            {
+                throw new BusinessException(F("In der {0}. Zifferngruppe ist ein Tippfehler.", "There is a typing error in group {0} of the digits.", group), "Key");
+            }
+        }
+        else if (file is null && !Takes(LockKeyKind.Password))
+        {
+            throw new BusinessException(T("Dieses Laufwerk hat kein Passwort. Es öffnet sich mit dem Wiederherstellungsschlüssel: 48 Ziffern in acht Gruppen.", "This volume has no password. It opens with the recovery key: 48 digits in eight groups."), "Key");
+        }
+        else if (file is not null && !Takes(LockKeyKind.KeyFile))
+        {
+            throw new BusinessException(T("Dieses Laufwerk nimmt keine Schlüsseldatei.", "This volume takes no key file."), "Key");
+        }
     }
 
     /// <summary>The content of a folder; without one that of the root.</summary>
@@ -389,6 +511,7 @@ public static class RescueService
 
     private static void CloseCurrent()
     {
+        MountService.UnmountAll();
         _current?.Close();
         _current = null;
     }

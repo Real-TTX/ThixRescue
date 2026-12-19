@@ -1,0 +1,50 @@
+name: crypt-check
+
+# Encrypted disks that are too large to keep: BitLocker over a whole disk and one that was stopped in the middle, made and read on a throw-away Windows; and the images with which cryptsetup
+# tests its own reader of BitLocker, among them those of Windows 7 ("elephant"), which no Windows writes any more. They stay on the runner. Run it after a change in ThixRescue.Core/Encryption:
+# by hand, or by pushing to the branch crypt-check.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [crypt-check]
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-11-arm
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet build tests/ThixRescue.Tests -v q
+      - name: Encrypt the disks
+        shell: pwsh
+        run: ./tests/fixtures/build-windows.ps1 large bitlocker-large
+      - name: Read them
+        shell: pwsh
+        run: |
+          $env:THIXRESCUE_LARGE_FIXTURES = "$PWD\large"
+          dotnet test tests/ThixRescue.Tests --no-build --nologo --filter "FullyQualifiedName~Large_encrypted_disks" --logger "console;verbosity=detailed"
+
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet build tests/ThixRescue.Tests -v q
+      - name: The images of cryptsetup
+        run: |
+          git clone --quiet --depth 1 https://gitlab.com/cryptsetup/cryptsetup.git "$RUNNER_TEMP/cryptsetup"
+          mkdir "$RUNNER_TEMP/bitlk"
+          tar -xJf "$RUNNER_TEMP/cryptsetup/tests/bitlk-images.tar.xz" -C "$RUNNER_TEMP/bitlk"
+          find "$RUNNER_TEMP/bitlk" -type f | xargs ls -l
+      - name: Read them
+        run: THIXRESCUE_BITLK_IMAGES="$RUNNER_TEMP/bitlk" dotnet test tests/ThixRescue.Tests --no-build --nologo --filter "FullyQualifiedName~Images_of_cryptsetup" --logger "console;verbosity=detailed"

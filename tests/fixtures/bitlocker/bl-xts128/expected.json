@@ -1,0 +1,50 @@
+{
+  "array": "bl-xts128",
+  "kernel": "Microsoft Windows NT 10.0.26200.0",
+  "partitions": [],
+  "members": [
+    {
+      "file": "0.img.br",
+      "serial": "",
+      "memberships": []
+    }
+  ],
+  "files": [
+    {
+      "volume": "geheim",
+      "name": "danach.txt",
+      "size": 1426,
+      "time": 1797691009,
+      "sha256": "7019f7f1ca4f72f5b359529c77409d26572943521e83686ebc80362b71c6dbac"
+    },
+    {
+      "volume": "geheim",
+      "name": "Dokumente/brief.txt",
+      "size": 27635,
+      "time": 1797691004,
+      "sha256": "4ae2c2703bc25f727517d008c4e47443c0cff1b8ce27ad296f035aff69cc8e44"
+    },
+    {
+      "volume": "geheim",
+      "name": "Fotos/bild1.bin",
+      "size": 60000,
+      "time": 1797691004,
+      "sha256": "cd99224f638808b2a50608c96a4759d3fd466b81fa2e134289efc49ad7b3cf66"
+    },
+    {
+      "volume": "geheim",
+      "name": "Größe/Übung.txt",
+      "size": 80,
+      "time": 1797691004,
+      "sha256": "6a5f58f336d84346ef791859e48250bcaa1fadc38fbe66321d6440747c98419a"
+    }
+  ],
+  "reports": {
+    "startupKey": "lAAAAAEAAAAwAAAAlAAAADU/gataIsBDh7Kil3KQndwBAAAAAAAAAHCeAGHGj90BZAAGAAkAAQA1P4GrWiLAQ4eyopdykJ3cwPD+YMaP3QEYABkAFwABACSoysC4O2xIsw/G5wHE/YwsAAAAAQABAAIgAAAeoghTLj2IJmlDNyQHB2XX7mn4qjY1Uv4pOxPbAKJh4g==",
+    "status": "FullyEncrypted 100 XtsAes128",
+    "password": "Ein Passwort mit Ümlaut 7",
+    "system": "Microsoft Windows 11 Enterprise",
+    "recoveryId": "{73828B5B-3952-4365-BD65-89C9C8870EBC}",
+    "recovery": "572088-487179-436667-380094-390038-517462-665500-537174"
+  }
+}

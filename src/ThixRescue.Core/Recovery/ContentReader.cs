@@ -38,6 +38,12 @@ public static class ContentReader
                 return new ContentInfo(ContentKind.ReFs, 0, I64(head, 24) * U32(head, 32), "", $"{BinaryPrimitives.ReadUInt64LittleEndian(head.AsSpan(56)):x16}");
         }
 
+        // a stick with BitLocker To Go begins like a FAT, with a mark further behind
+        if (head.AsSpan(424, 16).SequenceEqual((ReadOnlySpan<byte>)[0x3B, 0xD6, 0x67, 0x49, 0x29, 0x2E, 0xD8, 0x4A, 0x83, 0x99, 0xF6, 0xA3, 0x39, 0xE3, 0xD0, 0x01]))
+        {
+            return new ContentInfo(ContentKind.BitLocker, 0, 0);
+        }
+
         if (head[510] != 0x55 || head[511] != 0xAA || bytesPerSector is not (512 or 1024 or 2048 or 4096))
         {
             return null;

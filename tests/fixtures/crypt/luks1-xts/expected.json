@@ -1,0 +1,48 @@
+{
+  "array": "luks1-xts",
+  "kernel": "7.0.0-1024-azure",
+  "partitions": [],
+  "members": [
+    {
+      "file": "0.img.br",
+      "serial": "",
+      "memberships": []
+    }
+  ],
+  "files": [
+    {
+      "volume": "geheim",
+      "name": "Dokumente/Größe/Übung.txt",
+      "size": 19,
+      "time": 1797691238,
+      "sha256": "582a73ee553c8f4beec42f68fbd3231ecb673540a9ea3c2d5cb2e9d79e615d7e"
+    },
+    {
+      "volume": "geheim",
+      "name": "Dokumente/numbers.txt",
+      "size": 108894,
+      "time": 1797691238,
+      "sha256": "f6351f5ead9a700e34275480b3856ea738122a7c57bdeb744a631251c069587a"
+    },
+    {
+      "volume": "geheim",
+      "name": "empty.txt",
+      "size": 0,
+      "time": 1797691238,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "volume": "geheim",
+      "name": "random.bin",
+      "size": 61440,
+      "time": 1797691238,
+      "sha256": "822b7c758a541c53b322a2705bc923177ea51977ad50d612d643bd59d97a8f43"
+    }
+  ],
+  "reports": {
+    "luksDump": "LUKS header information for /dev/loop0\n\nVersion:       \t1\nCipher name:   \taes\nCipher mode:   \txts-plain64\nHash spec:     \tsha256\nPayload offset:\t4096\nMK bits:       \t512\nMK digest:     \tf3 63 8c 83 2e 34 6a d2 56 99 6c 25 ed 9f 7b 88 2a b1 a4 b1 \nMK salt:       \tfb 26 0d 00 63 9f 9e 7e 8b a7 d9 cf 44 f7 cf 1d \n               \t10 cb 91 0c 9c e9 54 36 33 0b fd d1 c0 02 35 de \nMK iterations: \t393018\nUUID:          \t24ee6a13-13cc-4152-aef4-c2cafa9ff6ac\n\nKey Slot 0: ENABLED\n\tIterations:         \t313475\n\tSalt:               \t4b 95 69 b0 f8 b9 fb 48 ef db 65 47 66 06 7f 9f \n\t                      \t98 4a b7 da 27 1d 14 56 3e d4 73 49 44 52 a7 36 \n\tKey material offset:\t8\n\tAF stripes:            \t4000\nKey Slot 1: ENABLED\n\tIterations:         \t270949\n\tSalt:               \te5 13 39 dd f4 c9 81 21 be f5 74 18 1d 40 36 e7 \n\t                      \t16 f2 91 51 98 30 3f 9a 13 13 89 c9 65 e7 dc 85 \n\tKey material offset:\t512\n\tAF stripes:            \t4000\nKey Slot 2: DISABLED\nKey Slot 3: DISABLED\nKey Slot 4: DISABLED\nKey Slot 5: DISABLED\nKey Slot 6: DISABLED\nKey Slot 7: DISABLED\n",
+    "passphrase": "Ein Passwort mit Ümlaut 7",
+    "keyfile": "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",
+    "cryptsetup": "cryptsetup 2.8.4 flags: UDEV BLKID KEYRING FIPS KERNEL_CAPI HW_OPAL \n"
+  }
+}
