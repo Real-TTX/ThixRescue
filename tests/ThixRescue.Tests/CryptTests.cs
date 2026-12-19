@@ -302,7 +302,9 @@ public sealed class CryptTests(Xunit.Abstractions.ITestOutputHelper output)
         var random = new Random(6);
         var watch = System.Diagnostics.Stopwatch.StartNew();
         var (opened, refused) = (0, 0);
-        for (var round = 0; round < 400 && watch.Elapsed < TimeSpan.FromSeconds(10); round++)
+
+        // ten seconds, but on a slow computer as long as it takes to have seen both: the first rounds only damage a little
+        for (var round = 0; round < 400 && (watch.Elapsed < TimeSpan.FromSeconds(10) || opened <= 3 || refused <= 3); round++)
         {
             var image = disk.Copy();
             for (var change = 0; change < 1 + round / 60; change++)
