@@ -415,9 +415,14 @@ public sealed class CryptTests(Xunit.Abstractions.ITestOutputHelper output)
                     }
                     else
                     {
-                        var tree = FileTrees.Open(ContentReader.Read(opened, 0)!.Kind, opened);
-                        var files = ReadAll(tree, tree.Root);
-                        results.Add($"{key} {files} files, right");
+                        if (ContentReader.Read(opened, 0) is not { } content)
+                        {
+                            results.Add($"{key} nothing in it");
+                            continue;
+                        }
+
+                        using var tree = FileTrees.Open(content.Kind, opened);
+                        results.Add($"{key} {ReadAll(tree, tree.Root)} files, right");
                     }
                 }
                 catch (IOException exception)

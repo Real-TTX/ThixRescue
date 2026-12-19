@@ -247,7 +247,7 @@ public sealed class MountTests(Xunit.Abstractions.ITestOutputHelper output)
             output.WriteLine($"{bytes >> 20} MB in {read:0.0} s");
             Assert.ThrowsAny<Exception>(() => File.WriteAllText(Path.Combine(mounted.Path, "neu.txt"), "x"));
             await MountService.UnmountAsync(mounted);
-            Assert.False(OperatingSystem.IsWindows() ? Directory.Exists(mounted.Path) : Directory.EnumerateFileSystemEntries(mounted.Path).Any());
+            Assert.False(Directory.Exists(mounted.Path));
         }
     }
 
