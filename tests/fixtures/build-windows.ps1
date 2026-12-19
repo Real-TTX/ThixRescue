@@ -1,7 +1,7 @@
 # Makes disks with deleted files as Windows itself leaves them: NTFS with packed files, links and the recycle bin, FAT32 with more than 65,536 clusters, exFAT beside a partition
 # that was deleted. Works on virtual disks (diskpart), so only on a throw-away Windows runner of GitHub (.github/workflows/fixtures.yml, set "windows") – never on a PC somebody uses.
-# The set "formatted": disks with files that Windows then formatted (the quick way). The set "bitlocker": encrypted ones, with their keys; it needs a Windows that has BitLocker.
-#   pwsh tests/fixtures/build-windows.ps1 <folder> [windows | formatted | bitlocker]
+# The set "formatted": disks with files that Windows then formatted (the quick way). The set "bitlocker": encrypted ones, with their keys; it needs a Windows that has BitLocker (no server). "bitlocker-large" has disks that are encrypted as a whole, or just being encrypted: too large to keep, .github/workflows/crypt-check.yml reads them at once.
+#   pwsh tests/fixtures/build-windows.ps1 <folder> [windows | formatted | bitlocker | bitlocker-large]
 param([Parameter(Mandatory)][string]$Target, [string]$Set = 'windows')
 
 $ErrorActionPreference = 'Stop'
@@ -161,7 +161,7 @@ if ($Set -eq 'formatted') {
 
 # ---- BitLocker -----------------------------------------------------------------------------------------------------------------------------
 
-if ($Set -eq 'bitlocker') {
+if ($Set -like 'bitlocker*') {
     $password = 'Ein Passwort mit Ümlaut 7'
     $secret = ConvertTo-SecureString $password -AsPlainText -Force
     $system = (Get-CimInstance Win32_OperatingSystem).Caption
@@ -175,8 +175,9 @@ if ($Set -eq 'bitlocker') {
         Invoke-Diskpart "create vdisk file=$work\$Name.vhd maximum=$Size type=fixed", 'attach vdisk', 'convert gpt', 'create partition primary', "format fs=$FileSystem label=geheim quick", 'assign letter=R'
         Write-Text "$drive\Dokumente\brief.txt" 900
         Write-Text "$drive\Größe\Übung.txt" 3
-        Write-Random "$drive\Fotos\bild1.bin" 300000
-        Write-Text "$drive\gross.txt" 60000
+        Write-Random "$drive\Fotos\bild1.bin" 60000
+        if (-not $UsedOnly) { Write-Text "$drive\gross.txt" 60000 }
+        if ($FileSystem -eq 'ntfs') { chkdsk $drive /L:2048 | Select-Object -Last 3 | Write-Host }
         Write-VolumeCache R
         Enable-BitLocker -MountPoint $drive -EncryptionMethod $Method -UsedSpaceOnly:$UsedOnly -RecoveryPasswordProtector -WarningAction SilentlyContinue | Out-Null
         Add-BitLockerKeyProtector -MountPoint $drive -PasswordProtector -Password $secret | Out-Null
@@ -200,29 +201,38 @@ if ($Set -eq 'bitlocker') {
         Save-Disk $Name $files $reports
     }
 
-    New-Locked 'bl-xts128' ntfs 120 XtsAes128 -UsedOnly
+    if ($Set -eq 'bitlocker-large') {
+        New-Locked 'bl-whole' ntfs 200 XtsAes256
+        Wait-Encryption
+        Save-Locked 'bl-whole'
+
+        # stopped in the middle: the rest is not encrypted yet
+        New-Locked 'bl-paused' ntfs 4000 XtsAes128
+        Start-Sleep -Milliseconds 1500
+        manage-bde -pause $drive | Write-Host
+        Get-BitLockerVolume -MountPoint $drive | Format-List VolumeStatus, EncryptionPercentage | Out-String | Write-Host
+        Save-Locked 'bl-paused'
+        Get-ChildItem -Recurse -File $Target | Format-Table FullName, Length | Out-String | Write-Host
+        return
+    }
+
+    New-Locked 'bl-xts128' ntfs 70 XtsAes128 -UsedOnly
     Wait-Encryption
     Write-Text "$drive\danach.txt" 50
     Save-Locked 'bl-xts128'
 
-    New-Locked 'bl-xts256' exfat 120 XtsAes256
+    New-Locked 'bl-xts256' exfat 70 XtsAes256 -UsedOnly
     Wait-Encryption
     Save-Locked 'bl-xts256'
 
-    New-Locked 'bl-cbc256' fat32 120 Aes256
+    New-Locked 'bl-cbc256' fat32 70 Aes256 -UsedOnly
     Wait-Encryption
     Save-Locked 'bl-cbc256'
 
-    New-Locked 'bl-cbc128' ntfs 120 Aes128
+    New-Locked 'bl-cbc128' exfat 70 Aes128 -UsedOnly
     Wait-Encryption
     manage-bde -protectors -disable $drive | Write-Host # the key lies open on the disk now
     Save-Locked 'bl-cbc128'
-
-    # stopped in the middle: the rest is not encrypted yet
-    New-Locked 'bl-paused' ntfs 900 XtsAes128
-    manage-bde -pause $drive | Write-Host
-    Get-BitLockerVolume -MountPoint $drive | Format-List VolumeStatus, EncryptionPercentage | Out-String | Write-Host
-    Save-Locked 'bl-paused'
     Get-ChildItem -Recurse -File $Target | Format-Table FullName, Length | Out-String | Write-Host
     return
 }

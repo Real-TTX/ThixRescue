@@ -1255,6 +1255,20 @@ save_crypt() {
   save '[]'
 }
 
+# fill_tiny <device> <volume> : little, because nothing that is encrypted can be packed
+fill_tiny() {
+  local folder=$work/mnt
+  mkdir -p "$folder"
+  mount -o noatime "$1" "$folder"
+  mkdir -p "$folder/Dokumente/Größe"
+  head -c 60K /dev/urandom >"$folder/random.bin"
+  seq 1 20000 >"$folder/Dokumente/numbers.txt"
+  echo "Grüße aus $2" >"$folder/Dokumente/Größe/Übung.txt"
+  : >"$folder/empty.txt"
+  sync
+  list_files "$folder" "$2" | jq -c 'select(.name | startswith("lost+found") | not)' >>"$work/files.jsonl"
+}
+
 # build_luks <1 | 2> <MiB> <options…> : one disk with LUKS and ext4 in it, opened by the passphrase or by a key file in another slot
 build_luks() {
   local version=$1 size=$2
@@ -1269,8 +1283,8 @@ build_luks() {
     printf '%s' "$passphrase" | cryptsetup luksAddKey --batch-mode --key-file - --iter-time 100 "${disks[0]}" "$work/key.bin"
   fi
   luks_open "${disks[0]}" fixture_crypt
-  mkfs.ext4 -q -F -L geheim /dev/mapper/fixture_crypt
-  fill_small /dev/mapper/fixture_crypt geheim
+  mkfs.ext4 -q -F -O ^has_journal -N 128 -L geheim /dev/mapper/fixture_crypt
+  fill_tiny /dev/mapper/fixture_crypt geheim
   umount "$work/mnt"
   close_mappers
   report luksDump cryptsetup luksDump "${disks[0]}" >/dev/null
@@ -1290,11 +1304,11 @@ build_luks_lvm() {
   lvm_ lvcreate --yes --size 40M --name root vg1
   lvm_ lvcreate --yes --extents 100%FREE --name home vg1
   udevadm settle || true
-  mkfs.ext4 -q -F -L root /dev/vg1/root
-  fill_small /dev/vg1/root root
+  mkfs.ext4 -q -F -O ^has_journal -N 128 -L root /dev/vg1/root
+  fill_tiny /dev/vg1/root root
   umount "$work/mnt"
   mkfs.btrfs --quiet --force --mixed --label home /dev/vg1/home
-  fill_small /dev/vg1/home home
+  fill_tiny /dev/vg1/home home
   umount "$work/mnt"
   lvm_ vgchange --activate n vg1
   close_mappers
@@ -1308,8 +1322,8 @@ build_luks_raid() {
   create_md fixture 1.2 5 --chunk=64 -- "${disks[@]}"
   luks_format "${arrays[0]}" --type luks1 --iter-time 100
   luks_open "${arrays[0]}" fixture_crypt
-  mkfs.ext4 -q -F -L geheim /dev/mapper/fixture_crypt
-  fill_small /dev/mapper/fixture_crypt geheim
+  mkfs.ext4 -q -F -O ^has_journal -N 128 -L geheim /dev/mapper/fixture_crypt
+  fill_tiny /dev/mapper/fixture_crypt geheim
   umount "$work/mnt"
   close_mappers
   stop_md
@@ -1326,7 +1340,7 @@ build_luks_btrfs() {
   luks_open "${disks[1]}" fixture_crypt2
   mkfs.btrfs --quiet --force --label beide --data raid1 --metadata raid1 /dev/mapper/fixture_crypt /dev/mapper/fixture_crypt2
   btrfs device scan /dev/mapper/fixture_crypt /dev/mapper/fixture_crypt2
-  fill_small /dev/mapper/fixture_crypt beide
+  fill_tiny /dev/mapper/fixture_crypt beide
   umount "$work/mnt"
   close_mappers
   save_crypt
