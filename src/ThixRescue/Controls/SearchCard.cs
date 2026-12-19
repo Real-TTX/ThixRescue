@@ -47,11 +47,17 @@ internal sealed class SearchCard : Border
         {
             SearchKind.Partitions => T("Verlorene Partitionen an den üblichen Stellen suchen", "Searching for lost partitions at the usual places"),
             SearchKind.AllPartitions => T("Die ganze Platte nach verlorenen Partitionen absuchen", "Searching the whole disk for lost partitions"),
+            SearchKind.Deep => T("Tiefensuche: jeder Sektor wird gelesen", "Deep search: every sector is read"),
             _ => T("Gelöschte Dateien suchen", "Searching for deleted files"),
         };
+        if (_stop.Content is IconLabel label)
+        {
+            label.Text = progress.Kind == SearchKind.Deep ? T("Anhalten", "Stop") : T("Abbrechen", "Cancel"); // what a deep search has read is kept
+        }
+
         _stop.IsEnabled = !progress.IsStopping;
         _progress.Value = progress.Fraction;
         _numbers.Text = progress.IsStopping ? T("Wird abgebrochen …", "Canceling …")
-            : string.Join(" · ", new[] { progress.Fraction.ToString("P0", Culture), progress.Remaining is { } left ? F("noch {0}", "{0} left", Ui.FormatDuration(left)) : "" }.Where(part => part.Length > 0));
+            : string.Join(" · ", new[] { progress.Fraction.ToString("P0", Culture), progress.Found > 0 ? F("{0} gefunden", "{0} found", Texts.Count(progress.Found, T("Datei", "file"), T("Dateien", "files"))) : "", progress.Remaining is { } left ? F("noch {0}", "{0} left", Ui.FormatDuration(left)) : "" }.Where(part => part.Length > 0));
     }
 }

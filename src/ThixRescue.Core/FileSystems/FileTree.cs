@@ -36,6 +36,9 @@ public sealed class FileEntry
     /// <summary>The target of a link.</summary>
     public string Target { get; init; } = "";
 
+    /// <summary>An older state beside the files (snapshots): left out when everything is saved, because it is mostly the same again.</summary>
+    public bool IsAside { get; init; }
+
     /// <summary>What the file system knows it by.</summary>
     internal object? Handle { get; init; }
 
@@ -65,7 +68,7 @@ internal static class FileTrees
 {
     /// <summary>The kinds of content whose files can be shown.</summary>
     public static bool CanOpen(ContentKind kind) =>
-        kind is ContentKind.Ext or ContentKind.Btrfs or ContentKind.Ntfs or ContentKind.Fat or ContentKind.ExFat or ContentKind.Xfs or ContentKind.HfsPlus or ContentKind.ReFs;
+        kind is ContentKind.Ext or ContentKind.Btrfs or ContentKind.Ntfs or ContentKind.Fat or ContentKind.ExFat or ContentKind.Xfs or ContentKind.HfsPlus or ContentKind.ReFs or ContentKind.Zfs or ContentKind.Apfs;
 
     /// <exception cref="IOException">The file system cannot be read.</exception>
     public static IFileTree Open(ContentKind kind, IBlockSource source) => kind switch
@@ -76,7 +79,8 @@ internal static class FileTrees
         ContentKind.Fat => FatTree.Open(source),
         ContentKind.Ntfs => NtfsTree.Open(source),
         ContentKind.ExFat => ExFatTree.Open(source),
-        _ when CanOpen(kind) => LibraryTree.Open(kind, source),
+        ContentKind.Apfs => ApfsTree.Open(source),
+        _ when kind != ContentKind.Zfs && CanOpen(kind) => LibraryTree.Open(kind, source),
         _ => throw new IOException($"{kind} has no files to show."),
     };
 

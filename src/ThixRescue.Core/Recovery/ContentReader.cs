@@ -18,7 +18,7 @@ public static class ContentReader
         }
 
         return (Boot(head) ?? Xfs(head) ?? Luks(head) ?? Apfs(head) ?? Swap(head) ?? Ext(head) ?? Hfs(head) ?? Btrfs(Try(area, 0x10000, 4096))) is { } found
-            ? found with { Start = start, Size = found.Size is > 0 and < MaximumSize ? found.Size : 0, Label = found.Kind switch { ContentKind.Ntfs => NtfsLabel(area, head), ContentKind.ExFat => ExFatLabel(area, head), _ => found.Label } }
+            ? found with { Start = start, Size = found.Size is > 0 and < MaximumSize ? found.Size : 0, Label = found.Kind switch { ContentKind.Ntfs => NtfsLabel(area, head), ContentKind.ExFat => ExFatLabel(area, head), ContentKind.Fat => FatLabel(area, head) is { Length: > 0 } name ? name : found.Label, _ => found.Label } }
             : null;
     }
 
@@ -87,6 +87,25 @@ public static class ContentReader
             }
 
             position += (int)length;
+        }
+
+        return "";
+    }
+
+    /// <summary>The name of a FAT: an entry at the start of its root folder. Windows leaves the one in the boot sector at "NO NAME".</summary>
+    private static string FatLabel(IBlockSource area, byte[] head)
+    {
+        long sector = U16(head, 11);
+        var tables = U16(head, 22) is var small and > 0 ? small : U32(head, 36);
+        var root = U16(head, 14) + head[16] * (long)tables;
+        root += U16(head, 22) == 0 ? (Math.Max(2, U32(head, 44)) - 2L) * head[13] : 0;
+        var folder = new Metadata.Fields(Try(area, root * sector, 512));
+        for (var position = 0; position + 32 <= folder.Length && folder.UInt8(position) != 0; position += 32)
+        {
+            if ((folder.UInt8(position + 11) & 0x3F) is 0x08 or 0x28 && folder.UInt8(position) != 0xE5)
+            {
+                return Printable(Encoding.Latin1.GetString(folder.Slice(position, 11)));
+            }
         }
 
         return "";

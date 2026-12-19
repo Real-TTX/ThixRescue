@@ -43,7 +43,7 @@ internal static class Snapshot
     private static readonly string[] ThemedPictures =
     [
         "setup-welcome", "setup-options", "setup-progress", "setup-finish", "setup-update", "setup-uninstall",
-        "main-disks", "main-disk", "main-disk-metadata", "main-disk-assignment", "main-arrays", "main-array", "main-labels", "main-array-build", "main-rescue", "main-rescue-saving", "main-rescue-deleted", "main-rescue-search", "main-images", "main-image-form", "main-settings", "main-about", "main-folded", "toast",
+        "main-disks", "main-disk", "main-disk-metadata", "main-disk-assignment", "main-arrays", "main-array", "main-labels", "main-array-build", "main-rescue", "main-rescue-saving", "main-rescue-deleted", "main-rescue-deep", "main-rescue-search", "main-images", "main-image-form", "main-settings", "main-about", "main-folded", "deep-search", "toast",
     ];
 
     /// <summary>Every file a snapshot writes (the tray icons are the same in both themes).</summary>
@@ -132,6 +132,7 @@ internal static class Snapshot
                 Application.Current.RequestedThemeVariant = theme == "dark" ? ThemeVariant.Dark : ThemeVariant.Light;
                 RenderSetup(folder, theme, report);
                 RenderMainWindow(folder, theme, report);
+                RenderDeepSearch(folder, theme, report);
                 RenderToast(folder, theme, report);
             }
 
@@ -247,6 +248,20 @@ internal static class Snapshot
                          window.RescuePage.Toolbar.FilterIndex = 3;
                          window.RescuePage.Table.Select([window.RescuePage.Table.Items[1]]);
                      }),
+                     ("rescue-deep", () =>
+                     {
+                         var (opened, found) = SampleFiles.Searched();
+                         RescueService.ShowSample(opened);
+                         window.ShowRescue();
+                         Settle(window);
+                         var page = window.RescuePage;
+                         page.Toolbar.FilterIndex = 0;
+                         page.Volumes.SelectedItem = found;
+                         Settle(window);
+                         _ = page.EnterAsync(SampleFiles.FoundFolders);
+                         Settle(window, waitLonger: true);
+                         page.Table.Select([page.Table.Items[0]]);
+                     }),
                      ("rescue-search", () =>
                      {
                          window.RescuePage.Table.Select([]);
@@ -294,6 +309,20 @@ internal static class Snapshot
 
         window.IsExiting = true;
         window.Close();
+    }
+
+    /// <summary>The question where to search, with an earlier search that can go on.</summary>
+    private static void RenderDeepSearch(string folder, string theme, SnapshotReport report)
+    {
+        var dialog = Dialogs.DeepSearchDialog.Create(SampleFiles.OpenedDisk(), null);
+        dialog.ShowEarlier(new EarlierSearch(AppClock.UtcNow.AddHours(-14), 0.38, 8_214));
+        dialog.Show();
+        Settle(dialog, waitLonger: true);
+        dialog.ShowEarlier(new EarlierSearch(AppClock.UtcNow.AddHours(-14), 0.38, 8_214));
+        Settle(dialog);
+        Save(dialog, folder, $"deep-search-{theme}.png", report);
+        dialog.Close();
+        Settle(dialog);
     }
 
     private static void RenderToast(string folder, string theme, SnapshotReport report)

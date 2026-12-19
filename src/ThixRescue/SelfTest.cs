@@ -189,6 +189,38 @@ internal static class SelfTest
             return $"{table.Style}, {saved} areas";
         });
 
+        await Check("a deep search gives names and contents back, and is kept", async () =>
+        {
+            // nothing opens this file system any more: its beginning and the copy of it are gone
+            var files = WriteNtfs();
+            files.AsSpan(0, 8192).Clear();
+            files.AsSpan(files.Length - 8192).Clear();
+            var path = Path.Combine(AppPaths.DataDirectory, "self-test-formatted.img");
+            await File.WriteAllBytesAsync(path, files);
+            DiskService.AddImage(path);
+            await ExaminationService.RunAsync(DiskService.Connected);
+            var opened = await RescueService.OpenAsync(RescueService.Sources().Single());
+            var place = SearchService.DeepPlaces(opened)[^1];
+            var outcome = await SearchService.SearchDeepAsync(place, isOnlyFree: false, isGoingOn: false);
+            var found = outcome.Volume?.DeletedFiles ?? [];
+            var archive = found.SingleOrDefault(file => file.Name == "archiv.zip");
+            Ensure(archive is { Size: > 3_000_000, Condition: Core.FileSystems.FileCondition.Deleted } && found.Any(file => file.Name == "Größe.txt"), $"{outcome.Found} files found, {outcome.Named} with names");
+            await using (var content = outcome.Volume!.Files.Open(archive!))
+            {
+                using var zip = new System.IO.Compression.ZipArchive(content);
+                Ensure(zip.Entries.Single().Length == 3_000_000, "the archive is not whole");
+            }
+
+            Ensure(SearchService.Earlier(opened, place, isOnlyFree: false) is { Fraction: 1 }, "the search was not kept");
+            RescueService.Close(TimeSpan.Zero);
+            foreach (var entry in DiskService.Entries())
+            {
+                DiskService.Forget(entry);
+            }
+
+            return $"{outcome.Found} files, {outcome.Named} with names";
+        });
+
         await Check("known disks (SQLite), arrays and labels (PDF)", () =>
         {
             SampleData.Create();

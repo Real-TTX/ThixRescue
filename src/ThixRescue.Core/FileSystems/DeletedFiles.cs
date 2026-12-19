@@ -27,6 +27,12 @@ public enum FileCondition
 
     /// <summary>Only the name is left: the file system has forgotten where the content was.</summary>
     NameOnly = 6,
+
+    /// <summary>Found by its content, without a name; its structure is whole.</summary>
+    ByContent = 7,
+
+    /// <summary>Found by its content, and its structure breaks off.</summary>
+    Cut = 8,
 }
 
 /// <summary>A deleted file or folder that was found.</summary>
@@ -35,6 +41,9 @@ public enum FileCondition
 internal sealed record DeletedFile(string Name, string? Folder, long Size, DateTimeOffset? Modified, FileCondition Condition, Func<Stream>? Open)
 {
     public bool IsFolder { get; init; }
+
+    /// <summary>Where its content begins on the source, -1 when that says nothing (a small one inside of a record).</summary>
+    public long Start { get; init; } = -1;
 
     /// <summary>A folder of the recycle bin: what is in it is still listed by the file system.</summary>
     public FileEntry? Present { get; init; }
@@ -46,7 +55,7 @@ internal static class DeletedFiles
     public const int Maximum = 2_000_000;
 
     /// <summary>The kinds whose deleted files can be found.</summary>
-    public static bool CanFind(ContentKind kind) => kind is ContentKind.Ntfs or ContentKind.Fat or ContentKind.ExFat or ContentKind.Ext;
+    public static bool CanFind(ContentKind kind) => kind is ContentKind.Ntfs or ContentKind.Fat or ContentKind.ExFat or ContentKind.Ext or ContentKind.Apfs;
 
     /// <summary>A name for a file that has lost its own: its number, and the ending its first bytes tell.</summary>
     public static string NameFor(long number, Func<Stream> open)
@@ -76,6 +85,7 @@ internal static class DeletedFiles
             ContentKind.Fat => new FatDeleted(source, cancellationToken).Find(report),
             ContentKind.ExFat => new ExFatDeleted(source, cancellationToken).Find(report),
             ContentKind.Ext => ExtDeleted.Find(source, report, cancellationToken),
+            ContentKind.Apfs => new ApfsDeleted((ApfsTree)tree, cancellationToken).Find(report),
             _ => [],
         };
         return kind is ContentKind.Ntfs or ContentKind.ExFat or ContentKind.Fat ? [.. RecycleBin.Find(tree, cancellationToken), .. found] : found;

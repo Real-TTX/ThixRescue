@@ -155,6 +155,7 @@ public static class DiskService
             if (entry.Known is { } known)
             {
                 RescueStore.DeleteDisk(known.Id);
+                DeepSearchStore.Delete(known.Id);
                 KnownList().RemoveAll(disk => disk.Id == known.Id);
                 foreach (var key in Examined.Where(pair => pair.Value == known.Id).Select(pair => pair.Key).ToList())
                 {

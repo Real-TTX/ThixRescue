@@ -134,7 +134,10 @@ internal sealed class NtfsDeleted(IBlockSource source, CancellationToken cancell
 
         // some systems take the name out of the record: the content is still there
         var name = file.Name.Length > 0 ? file.Name : DeletedFiles.NameFor(file.Number, () => _volume.OpenContent(file));
-        return new DeletedFile(name, folder, data.Size, file.Modified, ConditionOf(file, data), () => _volume.OpenContent(file));
+        return new DeletedFile(name, folder, data.Size, file.Modified, ConditionOf(file, data), () => _volume.OpenContent(file))
+        {
+            Start = data.Resident is null && data.Parts.SelectMany(part => part.Runs).FirstOrDefault(run => run.Cluster >= 0, (Cluster: -1, Count: 0)).Cluster is >= 0 and var first ? first * _volume.Cluster : -1,
+        };
     }
 
     private FileCondition ConditionOf(NtfsFile file, NtfsStream data)
@@ -167,6 +170,49 @@ internal sealed class BitMap(Stream content)
     {
         var position = number / 8;
         return number >= 0 && position < content.Length && (Page(position / PageSize)[position % PageSize] >> (int)(number % 8) & 1) != 0;
+    }
+
+    /// <summary>The clusters that are not in use, in runs.</summary>
+    public IEnumerable<(long First, long Count)> FreeRuns(long total)
+    {
+        long first = -1;
+        for (long number = 0; number < total;)
+        {
+            var value = number / 8 < content.Length ? Page(number / 8 / PageSize)[number / 8 % PageSize] : (byte)0;
+            if (value is 0 or 0xFF && number % 8 == 0)
+            {
+                // whole bytes at once: the bitmap of a large disk has billions of bits
+                if (value == 0)
+                {
+                    first = first < 0 ? number : first;
+                }
+                else if (first >= 0)
+                {
+                    yield return (first, number - first);
+                    first = -1;
+                }
+
+                number += 8;
+                continue;
+            }
+
+            if ((value >> (int)(number % 8) & 1) == 0)
+            {
+                first = first < 0 ? number : first;
+            }
+            else if (first >= 0)
+            {
+                yield return (first, number - first);
+                first = -1;
+            }
+
+            number++;
+        }
+
+        if (first >= 0)
+        {
+            yield return (first, total - first);
+        }
     }
 
     public long CountUsed(long first, long count)

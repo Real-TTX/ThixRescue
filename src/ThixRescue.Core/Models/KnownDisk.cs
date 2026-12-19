@@ -53,6 +53,9 @@ public enum ContentKind
     BitLocker = 10,
     Luks = 11,
     Swap = 12,
+
+    /// <summary>A pool; its disks are members, so it never begins a disk by itself.</summary>
+    Zfs = 13,
 }
 
 /// <summary>A file system (or an encrypted container) that begins at <see cref="Start"/>; <see cref="Size"/> is what it says of itself.</summary>

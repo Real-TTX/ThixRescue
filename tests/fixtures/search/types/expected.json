@@ -1,0 +1,442 @@
+{
+  "array": "types",
+  "kernel": "7.0.0-1024-azure",
+  "partitions": [],
+  "members": [
+    {
+      "file": "0.img.br",
+      "serial": "",
+      "memberships": []
+    }
+  ],
+  "files": [
+    {
+      "volume": "types",
+      "name": "abschnitte.jpg",
+      "size": 44323,
+      "time": 1797686342,
+      "sha256": "880472c218c821b677caa7a16925a71fb55abf7a685128546c8f0f65cacd18f0"
+    },
+    {
+      "volume": "types",
+      "name": "archiv.7z",
+      "size": 2899,
+      "time": 1797686342,
+      "sha256": "aeef5c5049ec4683986075048733a579c752192ef7a040ef633390e2d0d1d469"
+    },
+    {
+      "volume": "types",
+      "name": "archiv.tar",
+      "size": 40960,
+      "time": 1797686342,
+      "sha256": "2a017117384ab00715d3e4d60edbf26036302b87e9b889ed0675e3aa2e69f9f7"
+    },
+    {
+      "volume": "types",
+      "name": "archiv.tar.gz",
+      "size": 5253,
+      "time": 1797686342,
+      "sha256": "f38ef283645ba99e89b0ac234dba41afcbc3eac7afbbdeadd8b0d6240b58c2ee"
+    },
+    {
+      "volume": "types",
+      "name": "archiv.zip",
+      "size": 5020,
+      "time": 1797686342,
+      "sha256": "a49fd2997afba7a98489ac8c7ed91a5177982bf5f88885962ed60042db38a6fb"
+    },
+    {
+      "volume": "types",
+      "name": "bewegt.gif",
+      "size": 30735,
+      "time": 1797686342,
+      "sha256": "21f79aa9d1ddae5868667b17052cbf763bb4f4c4ae8dd2fb02ec9391b45c3f6e"
+    },
+    {
+      "volume": "types",
+      "name": "bild.avif",
+      "size": 7342,
+      "time": 1797686342,
+      "sha256": "a5bf93032b3aa0ccdeb6c37d443c5b7591b24149dd77973fedfec985a22e2ccc"
+    },
+    {
+      "volume": "types",
+      "name": "bild.bmp",
+      "size": 90054,
+      "time": 1797686342,
+      "sha256": "637e81213d15a4ec20805d0fbbffbb59b0675f1db0af8dfbf106f5eb397ebb5f"
+    },
+    {
+      "volume": "types",
+      "name": "bild.heic",
+      "size": 60686,
+      "time": 1797686342,
+      "sha256": "701c7c5249e05036e5ac720c4dfa33814208de26a774046de0444bfb219797b5"
+    },
+    {
+      "volume": "types",
+      "name": "bild.jp2",
+      "size": 154824,
+      "time": 1797686342,
+      "sha256": "5624dae4654242a3799404430d39753f747ea5139bbce86afb6d449c20790619"
+    },
+    {
+      "volume": "types",
+      "name": "bild.pdf",
+      "size": 97054,
+      "time": 1797686342,
+      "sha256": "33f12c70ff12c8ccc03f0b44a9c33c64cc6456a0befba15c44837cd911818c1e"
+    },
+    {
+      "volume": "types",
+      "name": "bild.png",
+      "size": 417007,
+      "time": 1797686342,
+      "sha256": "12aa005a6363f8e8ac46218196022ba690ed7efcbf87c2752e83109aed57591c"
+    },
+    {
+      "volume": "types",
+      "name": "bild.psd",
+      "size": 366246,
+      "time": 1797686342,
+      "sha256": "0ea20ccedd10e6aaaea06b4e089a0b69494e9d1e69351c030a7a2bb8c85f945a"
+    },
+    {
+      "volume": "types",
+      "name": "bild.tif",
+      "size": 454042,
+      "time": 1797686342,
+      "sha256": "26a2a81b8606c97a9d4d4b3e79577e7867fa3a719bc9065856d28bcf2922d8a4"
+    },
+    {
+      "volume": "types",
+      "name": "bild.webp",
+      "size": 6964,
+      "time": 1797686342,
+      "sha256": "a883acd52a51d5d5260910567146bdc755c5837ad60d69fe3fad613d0e9c8e5c"
+    },
+    {
+      "volume": "types",
+      "name": "brief.doc",
+      "size": 70656,
+      "time": 1797686342,
+      "sha256": "13d92625fe3059a50cff1ceafc8fd879f5dbc078ee69dee3bb86ee9199e9ae40"
+    },
+    {
+      "volume": "types",
+      "name": "brief.docx",
+      "size": 6405,
+      "time": 1797686342,
+      "sha256": "7bc3cadab1df81d765d28cca53af2cc50ff92bbe4ec17f0bcadc1c289cb32a2a"
+    },
+    {
+      "volume": "types",
+      "name": "brief.odt",
+      "size": 23140,
+      "time": 1797686342,
+      "sha256": "a718a334fc8b25715883deff3e6c00f898435b13e3d8766e0f5bffd613f9fc6e"
+    },
+    {
+      "volume": "types",
+      "name": "brief.pdf",
+      "size": 88117,
+      "time": 1797686342,
+      "sha256": "163e4cb230b06c65f2e695b75046776611fbf2e79140d6b5fd93466677575629"
+    },
+    {
+      "volume": "types",
+      "name": "brief.rtf",
+      "size": 76428,
+      "time": 1797686342,
+      "sha256": "8deaa2cad7ced6de0d6d863eb3216c56a23ed2fa5b82388c1831f43725cf794b"
+    },
+    {
+      "volume": "types",
+      "name": "daten.sqlite",
+      "size": 69632,
+      "time": 1797686342,
+      "sha256": "2ecdc487f19d059681f3aee2ebefd9d1a29e8e60908d530dc47a5af06b8b3d8d"
+    },
+    {
+      "volume": "types",
+      "name": "epub.epub",
+      "size": 455,
+      "time": 1797686342,
+      "sha256": "fe882601a3805134832ef89b5e84feb97e08109dca70d515c460448041da5eca"
+    },
+    {
+      "volume": "types",
+      "name": "film.avi",
+      "size": 192726,
+      "time": 1797686342,
+      "sha256": "734059289aa1e55e9e194e6b82abad4d0d192a7581cd7b0efb4ac7c85edd2788"
+    },
+    {
+      "volume": "types",
+      "name": "film.flv",
+      "size": 191384,
+      "time": 1797686342,
+      "sha256": "b776becee0b546980f7b521202069156cb53cc43f689ed1586407418622004b3"
+    },
+    {
+      "volume": "types",
+      "name": "film.mkv",
+      "size": 293410,
+      "time": 1797686342,
+      "sha256": "a7b5661674a4d652b6c786951dd3b0d1e8071b2b842e9929c647fd514171e8ba"
+    },
+    {
+      "volume": "types",
+      "name": "film.mov",
+      "size": 421475,
+      "time": 1797686342,
+      "sha256": "5a882ba02dc84ee3869e22963247263805b7c5f4652719d805d87aa3ca121d29"
+    },
+    {
+      "volume": "types",
+      "name": "film.mp4",
+      "size": 294507,
+      "time": 1797686342,
+      "sha256": "967feba90c129bc7f5b06f66ae6a9fd29fee2c952ceb625e78fce6bbaa855929"
+    },
+    {
+      "volume": "types",
+      "name": "film.mpg",
+      "size": 305152,
+      "time": 1797686342,
+      "sha256": "0a9156cb53ac41155e9bbabb238809a558e90d963f40479bf9bb0d0273556279"
+    },
+    {
+      "volume": "types",
+      "name": "film.mts",
+      "size": 301056,
+      "time": 1797686342,
+      "sha256": "d349fb7a8411401cabf31ef1acae6b9a0afde2ff7bfedbe474333de25dc9e6d9"
+    },
+    {
+      "volume": "types",
+      "name": "film.ts",
+      "size": 290272,
+      "time": 1797686342,
+      "sha256": "b31996627c4d5daa8bbd2f02a87a581c421721330db15cfc686cd2e8dc0cd53a"
+    },
+    {
+      "volume": "types",
+      "name": "film.webm",
+      "size": 76559,
+      "time": 1797686342,
+      "sha256": "4f3a6e7d0ac33ec4ed47ef7d3c663402c030b4b110b9ca3fe6f4cd51310bf87f"
+    },
+    {
+      "volume": "types",
+      "name": "film.wmv",
+      "size": 215311,
+      "time": 1797686342,
+      "sha256": "82b85a1e5675d19e9dd6bde52a1f9ff9fefe9b8af6da6d2f02ae0375287cc202"
+    },
+    {
+      "volume": "types",
+      "name": "foto.jpg",
+      "size": 160497,
+      "time": 1797686342,
+      "sha256": "5b808f0297120d0a9e60b2b4b8a996661468a69f1dbdaaba0a7625fbbef60a84"
+    },
+    {
+      "volume": "types",
+      "name": "handy.3gp",
+      "size": 136464,
+      "time": 1797686342,
+      "sha256": "d3c222e202d5cb95c7b3314eacd6285fbaa9462a472e2b3717aa4e6d6bc86e12"
+    },
+    {
+      "volume": "types",
+      "name": "kontakte.vcf",
+      "size": 2091,
+      "time": 1797686342,
+      "sha256": "d6b713924081b588411d25fe04c71fe66d6adcd320deee9f34d2dfbe037c7d0b"
+    },
+    {
+      "volume": "types",
+      "name": "lied.mp3",
+      "size": 48984,
+      "time": 1797686342,
+      "sha256": "2f6d166bbcffc0f24da0e666ac74631da4ac5c81c1d7059e217d7d8b78d8bb75"
+    },
+    {
+      "volume": "types",
+      "name": "linear.pdf",
+      "size": 91568,
+      "time": 1797686342,
+      "sha256": "0d2abb587022c7989ed7741394b63ea7839e783631890a07d75ab75c0f40a768"
+    },
+    {
+      "volume": "types",
+      "name": "liste.xml",
+      "size": 15948,
+      "time": 1797686342,
+      "sha256": "5c96a4f3a03e4286667ac1477e4b6424c8d1df2b57185b651b275e584bcde327"
+    },
+    {
+      "volume": "types",
+      "name": "nachricht.eml",
+      "size": 7271,
+      "time": 1797686342,
+      "sha256": "f1692d35d718e653ca46b5d95fc75d898edbd0f1308efd409c8c4b7f8d264b8b"
+    },
+    {
+      "volume": "types",
+      "name": "ohne.mp3",
+      "size": 12794,
+      "time": 1797686342,
+      "sha256": "240ec353163b3b44233e8ece14e14f398981675aba7e774137b46ea398f22ee9"
+    },
+    {
+      "volume": "types",
+      "name": "progressiv.jpg",
+      "size": 41562,
+      "time": 1797686342,
+      "sha256": "4d6feab6a1251a22b8929fc6c61c6a52c74523e808228b118028436f93592329"
+    },
+    {
+      "volume": "types",
+      "name": "schnellstart.mp4",
+      "size": 294507,
+      "time": 1797686342,
+      "sha256": "5484b90994b214c157f375ff587f5d3a2f332a103c7c60a974d5180eef162251"
+    },
+    {
+      "volume": "types",
+      "name": "seite.html",
+      "size": 8969,
+      "time": 1797686342,
+      "sha256": "108b911e4f49b84e49feca6aed1e2a7685c385f0952d3167fb12dd353d89c5bc"
+    },
+    {
+      "volume": "types",
+      "name": "seiten.tif",
+      "size": 657878,
+      "time": 1797686342,
+      "sha256": "8264f2e55da567a62473dab4ac6d9bcbd0e6cf0553b6d39f9f25325ba7b3c55b"
+    },
+    {
+      "volume": "types",
+      "name": "stream.mp4",
+      "size": 304809,
+      "time": 1797686342,
+      "sha256": "f32cc10ab30cb4270dbbf72559e1cceaf8d6ba144f55db6a79d67536c6e17df2"
+    },
+    {
+      "volume": "types",
+      "name": "stream.zip",
+      "size": 1360,
+      "time": 1797686342,
+      "sha256": "cd22043a8bb3c72c4bdc7cfaf31fec8f2cfedeaa6f0385d4828c5edb17c89935"
+    },
+    {
+      "volume": "types",
+      "name": "tabelle.ods",
+      "size": 25121,
+      "time": 1797686342,
+      "sha256": "d24779d892492e8d5c5343a9488bdd671f7d04b9c98f68c5b53d7ff14b96df72"
+    },
+    {
+      "volume": "types",
+      "name": "tabelle.xls",
+      "size": 38912,
+      "time": 1797686343,
+      "sha256": "807f94dd9ca9e00b76ad93aa7731cd8a3ad26648c9fb7f1cd5ab1f65530b2e9e"
+    },
+    {
+      "volume": "types",
+      "name": "tabelle.xlsx",
+      "size": 17330,
+      "time": 1797686343,
+      "sha256": "f8223b37e75a7ea5309f84da53404f6452dcb3ffff893713afeba28b424104ea"
+    },
+    {
+      "volume": "types",
+      "name": "termine.ics",
+      "size": 1617,
+      "time": 1797686343,
+      "sha256": "88e974f734d8287431ee647acf16512bc50b12b826ec38ff942886bd12b2a1e8"
+    },
+    {
+      "volume": "types",
+      "name": "text.txt.bz2",
+      "size": 644,
+      "time": 1797686343,
+      "sha256": "7a64458ef654786d6fdbad8d6942b062fb8056f715d14eb044a09c1a06a84eea"
+    },
+    {
+      "volume": "types",
+      "name": "text.txt.gz",
+      "size": 1191,
+      "time": 1797686343,
+      "sha256": "1d971e25bb8e72397662733c01938942cec81baa65fb1be7f73a979397b36675"
+    },
+    {
+      "volume": "types",
+      "name": "text.txt.xz",
+      "size": 564,
+      "time": 1797686343,
+      "sha256": "4e8d7785e249d14172d149e86696e4d491b8a4c85ddb4f930888a9e86a8d0e6a"
+    },
+    {
+      "volume": "types",
+      "name": "text.txt.zst",
+      "size": 630,
+      "time": 1797686343,
+      "sha256": "d1c97ac73c9042defd6ef661315090dc2b24ecdfeed9ee1cae9684484e3fa53c"
+    },
+    {
+      "volume": "types",
+      "name": "ton.aiff",
+      "size": 264654,
+      "time": 1797686343,
+      "sha256": "5297f73910b9e00f22b52a3b72d737c414abfd12b1684796033b00b46fbd7dbe"
+    },
+    {
+      "volume": "types",
+      "name": "ton.flac",
+      "size": 44373,
+      "time": 1797686343,
+      "sha256": "f9b5cc7f3154ee300fed86eef96b678b2e58f81c9a31d4e14c314fc13560e8c5"
+    },
+    {
+      "volume": "types",
+      "name": "ton.m4a",
+      "size": 27645,
+      "time": 1797686343,
+      "sha256": "b76183b32c38ba9b10921140ba7ad283a84cd644632b9b6f9225e7d815fe5e2b"
+    },
+    {
+      "volume": "types",
+      "name": "ton.ogg",
+      "size": 8570,
+      "time": 1797686343,
+      "sha256": "b61d5477d4942f464a04ef9d9a08a73756ea2f99d93c4621ab027aecc2a791d6"
+    },
+    {
+      "volume": "types",
+      "name": "ton.opus",
+      "size": 27387,
+      "time": 1797686343,
+      "sha256": "c1d2a3db7163397d8a1b7e4c18df3e6c422ffb383afe9d35bdae7cadde96c91a"
+    },
+    {
+      "volume": "types",
+      "name": "ton.wav",
+      "size": 264678,
+      "time": 1797686343,
+      "sha256": "0d4158b2ee7cfde7940fdad77ab9d23efdeb7b197fb3ea8f91a551afe68f9dc1"
+    },
+    {
+      "volume": "types",
+      "name": "zeichnung.svg",
+      "size": 9904,
+      "time": 1797686343,
+      "sha256": "4de4398f7d1a1eb1d724bbe4ff7bf602161228e9b6171e4fd40c963f55090395"
+    }
+  ],
+  "reports": {}
+}

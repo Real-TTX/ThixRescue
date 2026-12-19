@@ -4,7 +4,7 @@ namespace ThixRescue.Core.Recovery.Metadata;
 
 /// <summary>
 /// A list of names and values ("nvlist") in the XDR encoding ZFS keeps its configuration in: big endian, everything padded to four bytes, lists inside of
-/// lists. Only numbers, texts and lists are kept.
+/// lists. Only numbers, rows of numbers, texts and lists are kept.
 /// </summary>
 internal sealed class XdrList
 {
@@ -13,12 +13,14 @@ internal sealed class XdrList
 
     private const int TypeNumber = 8;
     private const int TypeText = 9;
+    private const int TypeNumbers = 16;
     private const int TypeList = 19;
     private const int TypeListArray = 20;
 
     private const byte EncodingXdr = 1;
 
     private readonly Dictionary<string, ulong> _numbers = [];
+    private readonly Dictionary<string, ulong[]> _rows = [];
     private readonly Dictionary<string, string> _texts = [];
     private readonly Dictionary<string, List<XdrList>> _lists = [];
 
@@ -42,6 +44,8 @@ internal sealed class XdrList
     }
 
     public ulong Number(string name) => _numbers.GetValueOrDefault(name);
+
+    public IReadOnlyList<ulong> Numbers(string name) => _rows.GetValueOrDefault(name) ?? [];
 
     public string Text(string name) => _texts.GetValueOrDefault(name, "");
 
@@ -99,6 +103,9 @@ internal sealed class XdrList
         {
             case TypeNumber when position + 8 <= end:
                 _numbers[name] = data.UInt64(position);
+                return true;
+            case TypeNumbers when data.UInt32(position) is var length && length <= (end - position) / 8:
+                _rows[name] = [.. Enumerable.Range(0, (int)length).Select(index => data.UInt64(position + 4 + index * 8))];
                 return true;
             case TypeText:
                 _texts[name] = ReadText(data, ref position, end) ?? "";

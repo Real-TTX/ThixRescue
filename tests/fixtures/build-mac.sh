@@ -136,33 +136,33 @@ save apfs-files "$files"
 # ---- Deleted files ---------------------------------------------------------------------------------------------------------------------------
 
 build_deleted() { # build_deleted <name> <size> <delete | format>
-local deleted=$work/$1.img
-mkfile -n "$2" "$deleted"
-disk=$(attach "$deleted")
-diskutil partitionDisk "$disk" 1 GPT APFS Loeschen 100%
-v=/Volumes/Loeschen
-write_text "$v/bleibt.txt" 3
-write_random "$v/Fotos/Urlaub/bild1.bin" 300000
-write_text "$v/Fotos/Urlaub/Ein langer Name äöü.txt" 4
-write_text "$v/Dokumente/brief.txt" 900
-write_text "$v/gross.txt" 60000
-write_text "$v/Alt/Unterordner/liste.txt" 3000
-sync
-sleep 12 # so that the state is written as one of its own
-list_files "$v" deleted | jq -c 'select(.name != "bleibt.txt")' >"$work/files.jsonl"
-if [[ $3 == format ]]; then
-  diskutil eraseVolume APFS Neu "$v"
-  v=/Volumes/Neu
-  write_text "$v/neu.txt" 3
-else
-  rm -r "$v/Fotos/Urlaub" "$v/Dokumente/brief.txt" "$v/gross.txt" "$v/Alt"
-fi
-sync
-sleep 5
-list_files "$v" live >>"$work/files.jsonl"
-diskutil apfs list | tee "$work/report.txt" >/dev/null
-diskutil eject "$disk" || hdiutil detach "$disk" -force
-save "$1" "$deleted"
+  local deleted=$work/$1.img
+  mkfile -n "$2" "$deleted"
+  disk=$(attach "$deleted")
+  diskutil partitionDisk "$disk" 1 GPT APFS Loeschen 100%
+  v=/Volumes/Loeschen
+  write_text "$v/bleibt.txt" 3
+  write_random "$v/Fotos/Urlaub/bild1.bin" 300000
+  write_text "$v/Fotos/Urlaub/Ein langer Name äöü.txt" 4
+  write_text "$v/Dokumente/brief.txt" 900
+  write_text "$v/gross.txt" 60000
+  write_text "$v/Alt/Unterordner/liste.txt" 3000
+  sync
+  sleep 12 # so that the state is written as one of its own
+  list_files "$v" deleted | jq -c 'select(.name != "bleibt.txt")' >"$work/files.jsonl"
+  if [[ $3 == format ]]; then
+    diskutil eraseVolume APFS Neu "$v"
+    v=/Volumes/Neu
+    write_text "$v/neu.txt" 3
+  else
+    rm -r "$v/Fotos/Urlaub" "$v/Dokumente/brief.txt" "$v/gross.txt" "$v/Alt"
+  fi
+  sync
+  sleep 5
+  list_files "$v" live >>"$work/files.jsonl"
+  diskutil apfs list | tee "$work/report.txt" >/dev/null
+  diskutil eject "$disk" || hdiutil detach "$disk" -force
+  save "$1" "$deleted"
 }
 
 build_deleted apfs-deleted 160m delete

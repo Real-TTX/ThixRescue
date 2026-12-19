@@ -16,6 +16,9 @@ internal sealed class VolumeBuilder
     /// <summary>An array on an array on a disk (RAID 50 of Linux md, a controller below it) is as deep as it gets.</summary>
     private const int MaximumLevels = 4;
 
+    /// <summary>Blocks of 256 KiB that are kept of every disk of a pool.</summary>
+    private const int KeptBlocks = 64;
+
     private readonly List<OpenedArray> _arrays = [];
     private readonly List<Volume> _volumes = [];
     private readonly List<(Membership Membership, Device Device)> _open = [];
@@ -107,11 +110,44 @@ internal sealed class VolumeBuilder
         }
 
         var kind = content?.Kind ?? ContentKind.Unknown;
+        if (kind == ContentKind.Apfs)
+        {
+            _volumes.AddRange(ContainerVolumes(source, location, partition, size, isComputed));
+            return;
+        }
+
         _volumes.Add(new Volume
         {
             Name = name, Location = location, Partition = partition, Kind = kind, Label = content?.Label ?? "", Size = size, Devices = [source], IsComputed = isComputed,
-            Problem = FileSystems.FileTrees.CanOpen(kind) ? OpenProblem.None : kind is ContentKind.Apfs ? OpenProblem.Unsupported : OpenProblem.NoFiles, Detail = kind == ContentKind.Apfs ? "APFS" : "",
+            Problem = FileSystems.FileTrees.CanOpen(kind) ? OpenProblem.None : OpenProblem.NoFiles,
         });
+    }
+
+    /// <summary>The volumes that share a container of APFS. Each can become as large as the container.</summary>
+    internal static IReadOnlyList<Volume> ContainerVolumes(IBlockSource source, string location, int partition, long size, bool isComputed = false, bool isLost = false, long start = 0, PartitionContainer? lostIn = null)
+    {
+        try
+        {
+            var container = new FileSystems.ApfsContainer(source);
+            var volumes = FileSystems.ApfsTree.Volumes(container);
+            if (volumes.Count > 0)
+            {
+                return
+                [
+                    .. volumes.Select(volume => new Volume
+                    {
+                        Location = location, Partition = partition, Kind = ContentKind.Apfs, Label = volume.Name, Size = size, Devices = [source], IsComputed = isComputed, IsLost = isLost, Start = start, Container = lostIn,
+                        Problem = volume.Problem, Detail = volume.Problem == OpenProblem.Encrypted ? "FileVault" : volume.Problem == OpenProblem.Unsupported ? "macOS" : "", Opener = () => FileSystems.ApfsTree.Open(container, volume.Number),
+                    }),
+                ];
+            }
+        }
+        catch (IOException exception) when (exception is not SourceLostException)
+        {
+            // said below
+        }
+
+        return [new Volume { Location = location, Partition = partition, Kind = ContentKind.Apfs, Size = size, Devices = [source], IsComputed = isComputed, IsLost = isLost, Start = start, Container = lostIn, Problem = OpenProblem.Damaged }];
     }
 
     /// <summary>An array that was put together may carry the next one, a partition table or a file system.</summary>
@@ -128,7 +164,8 @@ internal sealed class VolumeBuilder
 
     private void AssembleOpen()
     {
-        var groups = _open.GroupBy(item => (item.Membership.Kind, item.Membership.ArrayId)).Select(group => group.ToList()).ToList();
+        // a pool of ZFS is made of all its parts, each of which is an array of its own
+        var groups = _open.GroupBy(item => (item.Membership.Kind, item.Membership.Kind == MetadataKind.Zfs ? item.Membership.ArrayId.Split(':')[0] : item.Membership.ArrayId)).Select(group => group.ToList()).ToList();
         _open.Clear();
         foreach (var members in groups)
         {
@@ -137,7 +174,10 @@ internal sealed class VolumeBuilder
                 case MetadataKind.Btrfs:
                     AddBtrfs(members);
                     break;
-                case MetadataKind.Zfs or MetadataKind.StorageSpaces or MetadataKind.DynamicDisk:
+                case MetadataKind.Zfs:
+                    AddPool(members);
+                    break;
+                case MetadataKind.StorageSpaces or MetadataKind.DynamicDisk or MetadataKind.AppleFusion:
                     AddUnsupported(members);
                     break;
                 default:
@@ -241,7 +281,56 @@ internal sealed class VolumeBuilder
     {
         var truth = members.MaxBy(member => member.Membership.Events).Membership;
         _arrays.Add(new OpenedArray { Kind = truth.Kind, Name = truth.ArrayName, Level = truth.Level, Places = truth.Places, Problem = OpenProblem.Unsupported });
-        _volumes.Add(new Volume { Name = truth.ArrayName, Size = truth.ArraySize, Problem = OpenProblem.Unsupported, Detail = truth.Kind switch { MetadataKind.Zfs => "ZFS", MetadataKind.StorageSpaces => "Storage Spaces", _ => "LDM" } });
+        _volumes.Add(new Volume { Name = truth.ArrayName, Size = truth.ArraySize, Problem = OpenProblem.Unsupported, Detail = truth.Kind switch { MetadataKind.StorageSpaces => "Storage Spaces", MetadataKind.AppleFusion => "Fusion Drive", _ => "LDM" } });
+    }
+
+    /// <summary>A pool of ZFS: one volume with all its datasets, and the disks of virtual machines in it.</summary>
+    private void AddPool(List<(Membership Membership, Device Device)> members)
+    {
+        var active = members.Where(member => member.Membership.Role is not MemberRole.Spare && member.Membership.Places > 0).ToList();
+        if (active.Count == 0)
+        {
+            return; // spare disks and caches alone
+        }
+
+        foreach (var part in active.GroupBy(member => member.Membership.ArrayId).Select(group => group.ToList()))
+        {
+            var truth = part.MaxBy(member => member.Membership.Events).Membership;
+            var newest = truth.Events;
+            var missing = Enumerable.Range(0, truth.Places).Except(part.Select(member => member.Membership.Place)).ToList();
+            var spare = truth.Level switch { RaidLevel.RaidZ1 => 1, RaidLevel.RaidZ2 => 2, RaidLevel.RaidZ3 => 3, RaidLevel.Raid1 => truth.Places - 1, _ => 0 };
+            // an outdated disk is computed like a missing one, as long as the others are enough; it is never mistaken for a current one, because every block has a checksum
+            List<int> outdated = [.. part.Where(member => member.Membership.Place >= 0 && member.Membership.Events < newest).Select(member => member.Membership.Place).Order()];
+            var isComputed = missing.Count + outdated.Count <= spare;
+            _arrays.Add(new OpenedArray
+            {
+                Kind = MetadataKind.Zfs, Name = truth.ArrayName, Level = truth.Level, Places = truth.Places, Missing = isComputed ? [.. missing.Concat(outdated).Order()] : missing, Outdated = isComputed ? [] : outdated,
+                Problem = missing.Count > spare ? OpenProblem.TooManyMissing : OpenProblem.None,
+            });
+        }
+
+        var name = active[0].Membership.ArrayName;
+        IReadOnlyList<IBlockSource> sources = [.. active.Select(member => new CachedSource(new MemberData(member.Device.Source, member.Membership.AreaStart, member.Membership.AreaLength, member.Device.IsGone), KeptBlocks))];
+        var size = active.Select(member => member.Membership).DistinctBy(membership => membership.ArrayId).Sum(membership => membership.ArraySize);
+        try
+        {
+            var pool = FileSystems.ZfsPool.Open(sources);
+            if (pool.Found < pool.Places && _arrays.TrueForAll(array => array.Problem == OpenProblem.None))
+            {
+                _arrays.Add(new OpenedArray { Kind = MetadataKind.Zfs, Name = name, Level = RaidLevel.Pool, Places = pool.Places, Missing = [.. Enumerable.Range(0, pool.Places).Skip(pool.Found)], Problem = OpenProblem.TooManyMissing });
+            }
+
+            var tree = FileSystems.ZfsTree.Open(pool);
+            _volumes.Add(new Volume { Location = name, Label = name, Kind = ContentKind.Zfs, Size = size, Opener = () => FileSystems.ZfsTree.Open(pool) }.WithFiles(tree));
+            foreach (var disk in tree.Disks)
+            {
+                AddDisk(disk.Name[..Math.Max(0, disk.Name.LastIndexOf('/'))], disk.Name[(disk.Name.LastIndexOf('/') + 1)..], disk.Source);
+            }
+        }
+        catch (IOException exception) when (exception is not SourceLostException)
+        {
+            _volumes.Add(new Volume { Name = name, Kind = ContentKind.Zfs, Size = size, Problem = _arrays.Exists(array => array.Kind == MetadataKind.Zfs && array.Problem == OpenProblem.TooManyMissing) ? OpenProblem.TooManyMissing : OpenProblem.Damaged, Detail = exception.Message });
+        }
     }
 
     // ---- A given build ------------------------------------------------------------------------------------------------------------
@@ -336,19 +425,24 @@ internal sealed class VolumeBuilder
             return;
         }
 
-        // the disk of a virtual machine has partitions of its own
-        var table = PartitionReader.Read(volume.Source);
-        if (table.Partitions.Count > 0 && ContentReader.Read(volume.Source, 0) is null)
+        AddDisk(group, volume.Name, volume.Source);
+    }
+
+    /// <summary>A logical volume, or the disk of a virtual machine: that one has partitions of its own.</summary>
+    private void AddDisk(string location, string name, IBlockSource source)
+    {
+        var table = PartitionReader.Read(source);
+        if (table.Partitions.Count > 0 && ContentReader.Read(source, 0) is null)
         {
-            foreach (var partition in table.Partitions.Where(partition => partition.Start < volume.Source.Length))
+            foreach (var partition in table.Partitions.Where(partition => partition.Start < source.Length))
             {
-                AddVolume(new BlockRange(volume.Source, partition.Start, partition.Length), $"{group}/{volume.Name}", partition.Name, partition.Index, partition.Length, isShownAlways: true);
+                AddVolume(new BlockRange(source, partition.Start, partition.Length), $"{location}/{name}", partition.Name, partition.Index, partition.Length, isShownAlways: true);
             }
 
             return;
         }
 
-        AddVolume(volume.Source, group, volume.Name, 0, volume.Size, isShownAlways: true);
+        AddVolume(source, location, name, 0, source.Length, isShownAlways: true);
     }
 }
 

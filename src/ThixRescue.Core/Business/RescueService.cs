@@ -3,6 +3,7 @@ using ThixRescue.Core.Infrastructure;
 using ThixRescue.Core.Models;
 using ThixRescue.Core.Platform;
 using ThixRescue.Core.Reading;
+using ThixRescue.Core.Search;
 using ThixRescue.Core.Volumes;
 
 namespace ThixRescue.Core.Business;
@@ -56,11 +57,29 @@ public sealed class OpenedSource
     /// <summary>Adds the partitions of a search; those an earlier one has found already stay as they are, with the files that are open.</summary>
     internal void AddLost(PartitionContainer container, IReadOnlyList<LostPartition> partitions)
     {
-        var added = partitions.Where(partition => !Volumes.Any(volume => volume.IsLost && volume.Container == container && volume.Start == partition.Start && volume.Kind == partition.Kind)).Select(partition => new Volume
-        {
-            IsLost = true, IsFromCopy = partition.FromCopy, Start = partition.Start, Container = container, Location = container.Name, Kind = partition.Kind, Label = partition.Label, Size = partition.Size, Devices = [partition.Source],
-        }).ToList();
+        var added = partitions.Where(partition => !Volumes.Any(volume => volume.IsLost && volume.Container == container && volume.Start == partition.Start && volume.Kind == partition.Kind)).SelectMany(partition =>
+            partition.Kind == ContentKind.Apfs ? VolumeBuilder.ContainerVolumes(partition.Source, container.Name, 0, partition.Size, isLost: true, start: partition.Start, lostIn: container) :
+            [
+                new Volume
+                {
+                    IsLost = true, IsFromCopy = partition.FromCopy, Start = partition.Start, Container = container, Location = container.Name, Kind = partition.Kind, Label = partition.Label, Size = partition.Size, Devices = [partition.Source],
+                },
+            ]).ToList();
         Volumes = added.Count == 0 ? Volumes : [.. Volumes.Where(volume => !volume.IsLost), .. Volumes.Where(volume => volume.IsLost).Concat(added).OrderBy(volume => volume.Start)];
+    }
+
+    /// <summary>What a deep search has found, as a volume of its own behind the one it was found in; an earlier one of the same place goes.</summary>
+    internal Volume ShowFound(DeepSearchPlace place, FoundTree tree)
+    {
+        var volume = new Volume
+        {
+            IsFound = true, Label = place.Volume is { } searched ? new[] { searched.Label, searched.Name }.FirstOrDefault(name => name.Length > 0, "") : place.Name, Location = place.Volume?.Location ?? place.Name, Partition = place.Volume?.Partition ?? 0,
+            FoundIn = place.Volume, Size = tree.All.Sum(file => file.Size), Opener = () => tree,
+        };
+        var volumes = Volumes.Where(other => !other.IsFound || other.FoundIn != place.Volume).ToList();
+        volumes.Insert(place.Volume is { } before ? volumes.IndexOf(before) + 1 : volumes.Count, volume);
+        Volumes = volumes;
+        return volume;
     }
 
     internal void Close()
@@ -156,7 +175,7 @@ public static class RescueService
                     "The order and the chunk size are not known yet. First search for the build of the array."), "Build");
             }
 
-            var disks = await OpenDisksAsync(source.Array?.Members.Select(member => member.DiskId) ?? [source.Disk!.Known!.Id], CancellationToken.None);
+            var disks = await OpenDisksAsync(source.Array is { } whole ? DisksOf(whole) : [source.Disk!.Known!.Id], CancellationToken.None);
             try
             {
                 if (disks.Disks.All(disk => disk.Source is null))
@@ -180,6 +199,19 @@ public static class RescueService
         {
             Opening.Release();
         }
+    }
+
+    /// <summary>The disks of an array. A pool of ZFS is made of all its parts, each of which is an array of its own here: it only opens with all of them.</summary>
+    private static IEnumerable<Guid> DisksOf(FoundArray array)
+    {
+        var ids = array.Members.Select(member => member.DiskId);
+        if (array.Kind != MetadataKind.Zfs)
+        {
+            return ids;
+        }
+
+        var pool = array.Key.Split(':').ElementAtOrDefault(1);
+        return ids.Concat(ArrayService.List().Where(other => other.Kind == MetadataKind.Zfs && other.Key.Split(':').ElementAtOrDefault(1) == pool).SelectMany(other => other.Members).Select(member => member.DiskId)).Distinct();
     }
 
     /// <summary>The content of a folder; without one that of the root.</summary>
@@ -231,7 +263,8 @@ public static class RescueService
                 throw new BusinessException(T("Es wird gerade schon gelesen. Warte, bis das fertig ist, oder brich es ab.", "Something is being read already. Wait until that is finished, or cancel it."));
             }
 
-            _job = job = new CopyJob(volume, entries, folder, opened, isDeleted);
+            // everything of a search means everything of which something is left
+            _job = job = new CopyJob(volume, entries, folder, opened, isDeleted || volume.IsFound && entries.Count == 0);
         }
 
         Changed?.Invoke(null, EventArgs.Empty);
@@ -312,7 +345,7 @@ public static class RescueService
         ? T("Eine Platte antwortet nicht mehr. Bitte prüfen, ob sie noch angeschlossen ist, und die Quelle neu öffnen.", "A disk does not answer any more. Please check whether it is still connected, and open the source again.")
         : F("Das lässt sich nicht lesen: {0}", "This cannot be read: {0}", exception.Message);
 
-    private static bool IsGone(DiskDevice device)
+    internal static bool IsGone(DiskDevice device)
     {
         if (device.IsFile)
         {

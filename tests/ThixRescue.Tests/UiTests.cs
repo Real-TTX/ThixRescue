@@ -237,6 +237,60 @@ public sealed class UiTests
     }
 
     [AvaloniaFact]
+    public async Task A_formatted_card_gives_its_files_back_on_the_page()
+    {
+        using var data = new TestData();
+        var device = data.Connect("KARTE2", (SparseImage)FixtureArray.Load("win-formatted-fat32").Disks[0].Source!);
+        await ExaminationService.RunAsync([device]);
+        var window = Open();
+        window.ShowDisk(DiskService.Known.Single().Id);
+        Settle(window);
+        Press(((DiskPage)window.CurrentPage!).OpenButton);
+        var page = window.RescuePage;
+        WaitUntil(window, () => page.Table.Items.Count > 0);
+        Assert.True(page.DeepButton is { IsVisible: true, IsEnabled: true });
+
+        // the question: this volume first, then the whole disk, which has no free space of its own
+        var dialog = Dialogs.DeepSearchDialog.Create(RescueService.Current!, page.CurrentVolume);
+        dialog.Show();
+        Settle(dialog);
+        Assert.Equal((0, 2, true, false), (dialog.PlaceChoice.SelectedIndex, dialog.PlaceChoice.ItemCount, dialog.FreeChoice.IsVisible, dialog.GoOnChoice.IsVisible));
+        Assert.True(dialog.Choice.IsOnlyFree);
+        Assert.Contains("freiem Platz", dialog.TimeText, StringComparison.Ordinal);
+        Save(dialog, "deep-search");
+        var choice = dialog.Choice;
+        dialog.PlaceChoice.SelectedIndex = 1;
+        Settle(dialog);
+        Assert.Equal((false, false), (dialog.FreeChoice.IsVisible, dialog.Choice.IsOnlyFree));
+        dialog.Close();
+
+        Wait(window, page.SearchDeepAsync(choice));
+        Assert.Equal("378 Dateien mit altem Namen gefunden.", page.Message.Text);
+        Assert.Equal((true, 2, 0), (page.CurrentVolume!.IsFound, page.Volumes.ItemCount, page.Toolbar.FilterIndex));
+        Assert.Equal("Tiefensuche „NEU“", Texts.VolumeName(page.CurrentVolume));
+        Assert.StartsWith("378 Dateien · ", Texts.VolumeLine(page.CurrentVolume), StringComparison.Ordinal);
+        Assert.Equal((false, false), (page.DeletedButton.IsVisible, page.EnterButton.IsVisible));
+        Assert.Contains("Zustand", page.Table.Headers);
+        Wait(window, page.EnterAsync(["Mit alten Namen"]));
+        Assert.Contains(page.Table.Items, entry => ((Core.FileSystems.FileEntry)entry).IsFolder);
+        page.Toolbar.FilterIndex = 3;
+        Settle(window);
+        Assert.Equal(378, page.Table.Items.Count);
+        page.Table.Select([page.Table.Items.First(entry => ((Core.FileSystems.FileEntry)entry).Name == "IMG_0007.JPG")]);
+        Settle(window);
+        Save(window, "rescue-deep");
+
+        // asked again, it offers the result of before
+        dialog = Dialogs.DeepSearchDialog.Create(RescueService.Current!, page.CurrentVolume);
+        dialog.Show();
+        WaitUntil(dialog, () => dialog.GoOnChoice.IsVisible);
+        Assert.Equal((0, true), (dialog.PlaceChoice.SelectedIndex, dialog.Choice.IsGoingOn));
+        Assert.StartsWith("Ergebnis der früheren Suche", dialog.GoOnChoice.Content as string, StringComparison.Ordinal);
+        dialog.Close();
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public async Task A_lost_partition_and_deleted_files_come_back_on_the_page()
     {
         using var data = new TestData();

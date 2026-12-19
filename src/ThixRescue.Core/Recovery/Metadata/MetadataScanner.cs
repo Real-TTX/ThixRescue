@@ -54,6 +54,7 @@ public static class MetadataScanner
         .. IntelRstDetector.Detect(area, serial),
         .. ZfsDetector.Detect(area),
         .. BtrfsDetector.Detect(area),
+        .. AppleFusionDetector.Detect(area),
         .. DynamicDiskDetector.Detect(area),
         .. StorageSpacesDetector.Detect(area),
         .. AdaptecDetector.Detect(area),

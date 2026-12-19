@@ -282,11 +282,12 @@ internal static class ExtDeleted
             return new DeletedFile(name, folder, 0, inode.Modified, FileCondition.Deleted, () => new MemoryStream([], writable: false));
         }
 
-        long used = 0, total = 0;
+        long used = 0, total = 0, place = -1;
         try
         {
             foreach (var (block, count) in before.RunsOf(inode))
             {
+                place = place < 0 ? block * before.BlockSize : place;
                 total += count;
                 used += now.CountUsed(block, count);
             }
@@ -297,7 +298,7 @@ internal static class ExtDeleted
         }
 
         var condition = total == 0 && !inode.IsInline ? FileCondition.NameOnly : used == 0 ? FileCondition.Deleted : used >= total ? FileCondition.Overwritten : FileCondition.PartlyOverwritten;
-        return new DeletedFile(name, folder, inode.Size, inode.Modified, condition, condition == FileCondition.NameOnly ? null : () => before.Open(inode));
+        return new DeletedFile(name, folder, inode.Size, inode.Modified, condition, condition == FileCondition.NameOnly ? null : () => before.Open(inode)) { Start = place };
     }
 
     /// <summary>The blocks a folder has or had.</summary>

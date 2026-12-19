@@ -89,7 +89,7 @@ public static class ArrayFinder
     }
 
     private static bool IsInnerKind(MetadataKind kind) =>
-        kind is MetadataKind.Lvm or MetadataKind.Zfs or MetadataKind.Btrfs or MetadataKind.StorageSpaces or MetadataKind.DynamicDisk;
+        kind is MetadataKind.Lvm or MetadataKind.Zfs or MetadataKind.Btrfs or MetadataKind.StorageSpaces or MetadataKind.DynamicDisk or MetadataKind.AppleFusion;
 
     private static FoundArray Describe(IReadOnlyCollection<Guid> ids, Part main, IReadOnlyList<Part> parts)
     {

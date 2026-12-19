@@ -20,6 +20,7 @@ public sealed class DamageTests
     [InlineData("del-fat32", ContentKind.Fat)]
     [InlineData("del-fat16", ContentKind.Fat)]
     [InlineData("del-exfat", ContentKind.ExFat)]
+    [InlineData("apfs-files", ContentKind.Apfs)]
     public async Task Damaged_structures_never_end_in_more_than_an_io_error(string name, ContentKind kind)
     {
         await Scramble(VolumeBuilder.Build(FixtureArray.Load(name).Disks).Volumes.First(candidate => candidate.Kind == kind).Devices[0], source => ReadAll(kind, source));
@@ -33,6 +34,64 @@ public sealed class DamageTests
     [InlineData("del-ext4", ContentKind.Ext)]
     [InlineData("del-ext3", ContentKind.Ext)]
     public Task The_search_for_deleted_files_survives_damage_as_well(string name, ContentKind kind) => Scramble(FixtureArray.Load(name).Disks[0].Source!, source => ReadDeleted(kind, source));
+
+    [Fact]
+    public Task The_search_for_deleted_files_of_macOS_survives_damage() => Scramble(VolumeBuilder.Build(FixtureArray.Load("apfs-files").Disks).Volumes[0].Devices[0], source => ReadDeleted(ContentKind.Apfs, source));
+
+    [Theory]
+    [InlineData("zfs-everything")]
+    [InlineData("zfs-mirrors")]
+    [InlineData("zfs-expanded")]
+    public Task A_damaged_pool_never_ends_in_more_than_an_io_error(string name) => Scramble(new Nothing(), source => ReadPool(name, ((Scrambled)source).Seed, ((Scrambled)source).Strength));
+
+    [Theory]
+    [InlineData("types")]
+    [InlineData("formatted-ntfs")]
+    [InlineData("formatted-fat32")]
+    [InlineData("win-formatted-exfat")]
+    [InlineData("apfs-deleted")]
+    public Task The_deep_search_survives_damage(string name) => Scramble(FixtureArray.Load(name).Disks[0].Source!, Search);
+
+    private sealed class Nothing : IBlockSource
+    {
+        public long Length => 0;
+
+        public int SectorSize => 512;
+
+        public byte[] Read(long offset, int count) => [];
+    }
+
+    /// <summary>Every disk is damaged in its own way.</summary>
+    internal static bool ReadPool(string name, int seed, int strength)
+    {
+        try
+        {
+            using var tree = ZfsTree.Open(ZfsPool.Open([.. FixtureArray.Load(name).Disks.Select((disk, index) => new Scrambled(disk.Source!, seed + index, strength))]));
+            ReadTree(tree);
+            foreach (var disk in tree.Disks)
+            {
+                VolumeBuilder.Build([new VolumeDisk(Guid.NewGuid(), disk.Name, disk.Source, [], PartitionReader.Read(disk.Source))]);
+            }
+
+            return true;
+        }
+        catch (IOException)
+        {
+            return false;
+        }
+    }
+
+    internal static bool Search(IBlockSource source)
+    {
+        var result = Core.Search.DeepSearch.Run(new Core.Search.DeepSearchScope(source, ContentKind.Unknown, null, IsOnlyFree: false), null, CancellationToken.None);
+        var tree = new Core.Search.FoundTree(result.Files);
+        foreach (var entry in tree.All.Take(300))
+        {
+            Read(tree, entry);
+        }
+
+        return true;
+    }
 
     /// <summary>Found by a long run: sizes of exabytes in the first record of the MFT and in an inode, which were believed.</summary>
     [Theory]
@@ -73,33 +132,37 @@ public sealed class DamageTests
         try
         {
             using var tree = FileTrees.Open(kind, source);
-            var open = new Queue<FileEntry>([tree.Root]);
-            for (var count = 0; count < 300 && open.TryDequeue(out var folder); count++)
-            {
-                try
-                {
-                    foreach (var entry in tree.List(folder))
-                    {
-                        if (entry.IsFolder)
-                        {
-                            open.Enqueue(entry);
-                        }
-                        else if (entry.Kind == FileKind.File)
-                        {
-                            Read(tree, entry);
-                        }
-                    }
-                }
-                catch (IOException)
-                {
-                }
-            }
-
+            ReadTree(tree);
             return true;
         }
         catch (IOException)
         {
             return false;
+        }
+    }
+
+    private static void ReadTree(IFileTree tree)
+    {
+        var open = new Queue<FileEntry>([tree.Root]);
+        for (var count = 0; count < 300 && open.TryDequeue(out var folder); count++)
+        {
+            try
+            {
+                foreach (var entry in tree.List(folder))
+                {
+                    if (entry.IsFolder)
+                    {
+                        open.Enqueue(entry);
+                    }
+                    else if (entry.Kind == FileKind.File)
+                    {
+                        Read(tree, entry);
+                    }
+                }
+            }
+            catch (IOException)
+            {
+            }
         }
     }
 
@@ -139,6 +202,10 @@ public sealed class DamageTests
     /// <summary>Puts random bytes over some places of the blocks that are read, always the same ones for a seed.</summary>
     internal sealed class Scrambled(IBlockSource source, int seed, int strength) : IBlockSource
     {
+        public int Seed => seed;
+
+        public int Strength => strength;
+
         public long Length => source.Length;
 
         public int SectorSize => source.SectorSize;

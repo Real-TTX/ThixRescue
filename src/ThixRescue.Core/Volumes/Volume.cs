@@ -37,6 +37,12 @@ public sealed class Volume
     /// <summary>In no partition table: the search found it (<see cref="Business.SearchService"/>).</summary>
     public bool IsLost { get; init; }
 
+    /// <summary>No volume of a disk, but what a deep search has found.</summary>
+    public bool IsFound { get; init; }
+
+    /// <summary>Where it was found; null for a whole disk or array.</summary>
+    public Volume? FoundIn { get; init; }
+
     /// <summary>The beginning is damaged, the search found it by a copy of it.</summary>
     public bool IsFromCopy { get; init; }
 
@@ -46,22 +52,25 @@ public sealed class Volume
     /// <summary>What a found partition lies on.</summary>
     internal PartitionContainer? Container { get; init; }
 
-    /// <summary>The deleted files that were found, wherever they were; null before the search.</summary>
+    /// <summary>The deleted files that were found, wherever they were; null before the search. Of a deep search all its files.</summary>
     public IReadOnlyList<FileEntry>? DeletedFiles
     {
         get
         {
             lock (_gate)
             {
-                return (_tree as CombinedTree)?.All;
+                return IsFound ? (Opener!() as Search.FoundTree)?.All : (_tree as CombinedTree)?.All;
             }
         }
     }
 
-    public bool HasFiles => Problem == OpenProblem.None && (Devices.Count > 0 || _tree is not null) && FileTrees.CanOpen(Kind);
+    public bool HasFiles => Problem == OpenProblem.None && (Opener is not null || (Devices.Count > 0 || _tree is not null) && FileTrees.CanOpen(Kind));
 
     /// <summary>Where it is read from: one source, or the devices of a Btrfs.</summary>
     internal IReadOnlyList<IBlockSource> Devices { get; init; } = [];
+
+    /// <summary>Opens the files where a single source is not enough (a pool, one volume of several in a container); null: by <see cref="Kind"/>.</summary>
+    internal Func<IFileTree>? Opener { get; init; }
 
     /// <summary>The files; opened when they are asked for the first time.</summary>
     /// <exception cref="IOException">The file system cannot be read.</exception>
@@ -72,7 +81,7 @@ public sealed class Volume
             lock (_gate)
             {
                 return _tree ??= !HasFiles ? throw new IOException("The volume has no files.")
-                    : Kind == ContentKind.Btrfs ? BtrfsTree.Open(Devices) : FileTrees.Open(Kind, Devices[0]);
+                    : Opener is not null ? Opener() : Kind == ContentKind.Btrfs ? BtrfsTree.Open(Devices) : FileTrees.Open(Kind, Devices[0]);
             }
         }
     }

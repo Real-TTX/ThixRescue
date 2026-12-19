@@ -184,7 +184,7 @@ internal sealed class FatDeleted(IBlockSource source, CancellationToken cancella
         var count = (entry.Size + (long)_volume.Cluster - 1) / _volume.Cluster;
         if (!_volume.IsFree(start))
         {
-            return new DeletedFile(entry.Name, folder, entry.Size, entry.Modified, FileCondition.Overwritten, () => ClusterStream.Open(source, [(_volume.PlaceOf(start), count * _volume.Cluster)], entry.Size, entry.Size));
+            return new DeletedFile(entry.Name, folder, entry.Size, entry.Modified, FileCondition.Overwritten, () => ClusterStream.Open(source, [(_volume.PlaceOf(start), count * _volume.Cluster)], entry.Size, entry.Size)) { Start = _volume.PlaceOf(start) };
         }
 
         // the next free clusters: those in between belong to files that were there before this one
@@ -201,6 +201,6 @@ internal sealed class FatDeleted(IBlockSource source, CancellationToken cancella
             count--;
         }
 
-        return new DeletedFile(entry.Name, folder, entry.Size, entry.Modified, count > 0 ? FileCondition.PartlyOverwritten : isGuess ? FileCondition.Uncertain : FileCondition.Deleted, () => ClusterStream.Open(source, runs, entry.Size, entry.Size));
+        return new DeletedFile(entry.Name, folder, entry.Size, entry.Modified, count > 0 ? FileCondition.PartlyOverwritten : isGuess ? FileCondition.Uncertain : FileCondition.Deleted, () => ClusterStream.Open(source, runs, entry.Size, entry.Size)) { Start = _volume.PlaceOf(start) };
     }
 }

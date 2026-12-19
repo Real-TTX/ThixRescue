@@ -4,6 +4,7 @@ using ThixRescue.Core.FileSystems;
 using ThixRescue.Core.Infrastructure;
 using ThixRescue.Core.Models;
 using ThixRescue.Core.Recovery;
+using ThixRescue.Core.Search;
 using ThixRescue.Core.Volumes;
 
 namespace ThixRescue.Core.Business;
@@ -94,6 +95,32 @@ internal sealed class SampleFiles : IFileTree
         ]);
         return new OpenedSource(new RescueSource(null, disk), null, new VolumeBuilder.Result([], [volume], [], [container]));
     }
+
+    /// <summary>The same disk after a deep search: files under their old names, and others that were recognised by their content.</summary>
+    public static (OpenedSource Opened, Volume Found) Searched()
+    {
+        var opened = OpenedDisk();
+        var names = T("Mit alten Namen", "With their old names");
+        var content = T("Am Inhalt erkannt", "Recognised by their content");
+        DeletedFile Found(string folder, string name, long size, int minutes, FileCondition condition) => new(name, folder, size, Summer.AddMinutes(minutes), condition, () => new SampleFiles().Open(new FileEntry { Name = name, Size = size }));
+        List<DeletedFile> files =
+        [
+            Found($"{names}/{T("Hochzeit", "Wedding")}", "DSC_0107.jpg", 7_420_000, -500_000, FileCondition.Deleted),
+            Found($"{names}/{T("Hochzeit", "Wedding")}", "DSC_0108.jpg", 7_910_000, -499_998, FileCondition.Deleted),
+            Found($"{names}/{F("Ordner {0}", "Folder {0}", 1184)}", T("Gästeliste.xlsx", "Guests.xlsx"), 48_200, -520_000, FileCondition.Deleted),
+        ];
+        foreach (var (minutes, size, condition) in new[] { (0, 6_210_000L, FileCondition.ByContent), (1, 5_930_000L, FileCondition.ByContent), (8, 2_097_152L, FileCondition.Cut), (746, 6_120_000L, FileCondition.ByContent), (790, 6_540_000L, FileCondition.ByContent) })
+        {
+            files.Add(Found($"{content}/{Photos}/2019", $"{Summer.AddMinutes(minutes).ToLocalTime():yyyy-MM-dd HH.mm.ss} Testkamera X100.jpg", size, minutes, condition));
+        }
+
+        files.Add(Found($"{content}/{T("Dokumente", "Documents")}/PDF", T("Mietvertrag.pdf", "Lease.pdf"), 812_000, -900_000, FileCondition.ByContent));
+        files.Add(Found($"{content}/{T("Filme", "Films")}", F("Datei {0}", "File {0}", 190_482_432) + ".mp4", 412_000_000, 660, FileCondition.ByContent));
+        return (opened, opened.ShowFound(new DeepSearchPlace(opened.Volumes[0], null), new FoundTree(files)));
+    }
+
+    /// <summary>The folders the picture of a deep search shows.</summary>
+    public static IReadOnlyList<string> FoundFolders => [T("Am Inhalt erkannt", "Recognised by their content"), Photos, "2019"];
 
     /// <summary>The whole disk is being searched, a third is done.</summary>
     public static SearchProgress Searching => new(SearchKind.AllPartitions, 0.34, TimeSpan.FromMinutes(148), IsStopping: false);

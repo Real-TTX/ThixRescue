@@ -46,7 +46,7 @@ public enum OpenProblem
     /// <summary>Order, chunk size or rotation are not known: they have to be searched first.</summary>
     UnknownBuild = 2,
 
-    /// <summary>A kind ThixRescue knows but cannot read yet (ZFS, Storage Spaces, dynamic disks, special kinds of LVM volumes).</summary>
+    /// <summary>A kind ThixRescue knows but cannot read yet (Storage Spaces, dynamic disks, special kinds of LVM volumes, dRAID).</summary>
     Unsupported = 3,
 
     /// <summary>The array was being converted to another level or number of disks: a part lies in the old, a part in the new way.</summary>
@@ -54,6 +54,12 @@ public enum OpenProblem
 
     /// <summary>There is nothing ThixRescue knows on it (or it is encrypted).</summary>
     NoFiles = 5,
+
+    /// <summary>The files are there, but encrypted.</summary>
+    Encrypted = 6,
+
+    /// <summary>It is known, but its structures are too damaged.</summary>
+    Damaged = 7,
 }
 
 /// <summary>An array that was put together, or why it was not.</summary>

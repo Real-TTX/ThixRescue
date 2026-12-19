@@ -146,6 +146,15 @@ internal sealed class NtfsVolume
         _table = ReaderOf(mft);
     }
 
+    /// <summary>A file system of which only records are left: where it began and how large its clusters were was found out otherwise.</summary>
+    /// <param name="source">From its beginning on.</param>
+    public NtfsVolume(IBlockSource source, int cluster, int recordSize)
+    {
+        (_source, Cluster, RecordSize) = (source, cluster, recordSize);
+        _clusters = source.Length / cluster + 1;
+        _table = (_, _) => throw new IOException("The MFT is gone.");
+    }
+
     public int Cluster { get; }
 
     public int RecordSize { get; }
@@ -485,6 +494,9 @@ internal sealed class NtfsVolume
         return runs;
     }
 
+    /// <summary>The entries in a block of the index of a folder; none when it is damaged.</summary>
+    public static IReadOnlyList<Fields> ReadIndexBlock(byte[] block) => PutSectorsBack(block, "INDX"u8) ? NtfsTree.ReadEntries(new Fields(block).At(24)) : [];
+
     public static DateTimeOffset? TimeOf(ulong time) => time is 0 or > 2_650_467_743_999_999_999 ? null : DateTimeOffset.FromFileTime((long)time).ToUniversalTime();
 
     // ---- Contents ------------------------------------------------------------------------------------------------------------------------
@@ -753,7 +765,7 @@ internal sealed class NtfsTree : IFileTree
         }
     }
 
-    private static List<Fields> ReadEntries(Fields node)
+    internal static List<Fields> ReadEntries(Fields node)
     {
         const ushort Last = 2;
         const int ShortestKey = 68;

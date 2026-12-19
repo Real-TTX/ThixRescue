@@ -21,6 +21,9 @@ internal static class Checksums
         return crc;
     }
 
+    /// <summary>The CRC-32 as ZIP files, PNG pictures and others have it.</summary>
+    public static uint Crc32(ReadOnlySpan<byte> data) => ~Crc32(0xFFFFFFFF, data);
+
     /// <summary>The same for a structure that carries the checksum itself: the four bytes of its field count as <paramref name="placeholder"/>.</summary>
     public static uint Crc32(uint crc, ReadOnlySpan<byte> structure, int field, byte placeholder)
     {

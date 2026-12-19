@@ -28,9 +28,9 @@ public sealed class RescuePage : UserControl, IRescuePage
     private const int OnlyDeleted = 3;
     private const double SearchSpeed = 150e6;
 
-    private static readonly string[] Pictures = [".jpg", ".jpeg", ".png", ".gif", ".bmp", ".webp", ".heic", ".tif", ".tiff", ".mp4", ".mov", ".avi", ".mkv", ".m4v", ".mts"];
+    private static readonly string[] Pictures = [".jpg", ".jpeg", ".png", ".gif", ".bmp", ".webp", ".heic", ".avif", ".tif", ".tiff", ".psd", ".cr2", ".cr3", ".nef", ".arw", ".dng", ".orf", ".raf", ".pef", ".mp4", ".mov", ".avi", ".mkv", ".webm", ".m4v", ".mts", ".m2ts", ".ts", ".mpg", ".wmv", ".flv", ".3gp"];
     private static readonly string[] Shown = [".jpg", ".jpeg", ".png", ".gif", ".bmp", ".webp"];
-    private static readonly string[] Documents = [".pdf", ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx", ".odt", ".ods", ".txt", ".rtf", ".csv", ".md"];
+    private static readonly string[] Documents = [".pdf", ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx", ".odt", ".ods", ".odp", ".txt", ".rtf", ".csv", ".md", ".html", ".xml", ".epub", ".eml", ".msg", ".vcf", ".ics"];
 
     private readonly ComboBox _source = new() { MinWidth = 420, HorizontalAlignment = HorizontalAlignment.Left, PlaceholderText = T("Verbund oder Platte wählen", "Choose an array or disk") };
     private readonly Button _reopen = PageLayout.Button("refresh", T("Neu öffnen", "Open again"));
@@ -38,7 +38,7 @@ public sealed class RescuePage : UserControl, IRescuePage
     private readonly ListBox _volumes;
     private readonly WrapPanel _path = new() { Orientation = Orientation.Horizontal };
     private readonly ListToolbar _toolbar = new(T("In diesem Ordner suchen", "Search in this folder"),
-        [T("Alle Dateien", "All files"), T("Bilder und Videos", "Pictures and videos"), T("Dokumente", "Documents"), T("Nur gelöschte", "Only deleted")],
+        [T("Alle Dateien", "All files"), T("Bilder und Videos", "Pictures and videos"), T("Dokumente", "Documents"), T("Gelöschte und gefundene", "Deleted and found")],
         [T("Nach Name", "By name"), T("Nach Größe", "By size"), T("Nach Datum", "By date")]);
     private readonly InfoBar _message = new();
     private readonly InfoBar _notes = new();
@@ -52,6 +52,7 @@ public sealed class RescuePage : UserControl, IRescuePage
     private readonly TextBlock _facts = Look.Muted("", MatTokens.Type.FsXs);
     private readonly Button _save = PageLayout.Primary("save", T("Alles speichern nach …", "Save everything to …"));
     private readonly Button _deleted = PageLayout.Button("trash", T("Gelöschte suchen", "Search deleted files"));
+    private readonly Button _deep = PageLayout.Button("zoom-in", T("Tiefensuche …", "Deep search …"));
     private readonly Button _enter = PageLayout.Button("hard-drive", T("In Tabelle eintragen …", "Enter into the table …"));
     private readonly Button _build = PageLayout.Button("layers", T("Aufbau", "Build"));
 
@@ -84,6 +85,7 @@ public sealed class RescuePage : UserControl, IRescuePage
         };
         _search.Click += async (_, _) => await SearchPartitionsAsync(isThorough: false);
         _deleted.Click += async (_, _) => await SearchDeletedAsync();
+        _deep.Click += async (_, _) => await AskDeepAsync();
         _enter.Click += async (_, _) => await EnterIntoTableAsync();
         _volumes = new ListBox { ItemContainerTheme = Ui.Theme("MatChoiceRow"), IsVisible = false, ItemsPanel = new FuncTemplate<Panel?>(() => new WrapPanel { Orientation = Orientation.Horizontal, ItemSpacing = 8, LineSpacing = 8 }) }.Themed("MatList");
         AutomationProperties.SetName(_volumes, T("Laufwerke", "Volumes"));
@@ -131,7 +133,7 @@ public sealed class RescuePage : UserControl, IRescuePage
         var top = new StackPanel { Spacing = 12, Children = { _job, Look.Line(8, _source, _reopen, _search), _notes, _volumes, _path } };
         Content = PageLayout.List(T("Retten", "Rescue"), T("Dateien ansehen und auf ein anderes Laufwerk kopieren. Auf die Platte selbst kommt höchstens ihre Partitionstabelle, und nur, wenn du es sagst.",
                 "Look at the files and copy them to another drive. Nothing goes to the disk itself but its partition table, and only when you say so."),
-            _toolbar, _message, body, new ActionBar { Children = { _save, _enter, _deleted, _build } }, _count, top);
+            _toolbar, _message, body, new ActionBar { Children = { _save, _enter, _deleted, _deep, _build } }, _count, top);
         DiskService.Changed += (_, _) => Ui.Post(RefreshSources);
         RescueService.Changed += (_, _) => Ui.Post(ShowJob);
         RescueService.ProgressChanged += (_, _) => Ui.Post(() => (_job.Content as CopyCard)?.Refresh());
@@ -158,6 +160,8 @@ public sealed class RescuePage : UserControl, IRescuePage
     public Button SearchButton => _search;
 
     public Button DeletedButton => _deleted;
+
+    public Button DeepButton => _deep;
 
     public Button EnterButton => _enter;
 
@@ -273,6 +277,7 @@ public sealed class RescuePage : UserControl, IRescuePage
         {
             if (_opened is not null && SearchService.CanSearchPartitions(_opened))
             {
+                // the deep search stands in the bar below
                 _message.Show(T("In der Partitionstabelle steht nichts, das sich öffnen lässt. Vielleicht ging nur der Eintrag verloren.", "The partition table names nothing that can be opened. Maybe only the entry was lost."), InfoSeverity.Info);
                 _message.ShowAction(T("Partitionen suchen", "Search partitions"), async () => await SearchPartitionsAsync(isThorough: false));
             }
@@ -286,6 +291,11 @@ public sealed class RescuePage : UserControl, IRescuePage
             ShowPath();
             ShowEntries();
             _message.Show(Texts.Problem(volume), InfoSeverity.Warning);
+            if (volume.Problem is OpenProblem.NoFiles or OpenProblem.Damaged && volume.Kind is not (ContentKind.BitLocker or ContentKind.Luks or ContentKind.Zfs) && SearchService.DeepPlaces(_opened).Any(place => place.Volume == volume))
+            {
+                _message.ShowAction(T("Tiefensuche …", "Deep search …"), async () => await AskDeepAsync());
+            }
+
             return;
         }
 
@@ -601,11 +611,47 @@ public sealed class RescuePage : UserControl, IRescuePage
                 _toolbar.FilterIndex = outcome.Found > 0 ? OnlyDeleted : _toolbar.FilterIndex;
                 await LoadAsync(volume); // the folders show them, too
                 _message.Show(Texts.Found(outcome, volume), outcome.Found > 0 ? InfoSeverity.Success : InfoSeverity.Info);
+                _message.ShowAction(T("Tiefensuche …", "Deep search …"), async () => await AskDeepAsync());
             }
         }
         catch (OperationCanceledException)
         {
             _message.Show(T("Abgebrochen.", "Canceled."), InfoSeverity.Info);
+        }
+        catch (BusinessException exception)
+        {
+            _message.Show(exception.Message, InfoSeverity.Error);
+        }
+    }
+
+    /// <summary>Asks where the deep search should look, then starts it.</summary>
+    private async Task AskDeepAsync()
+    {
+        if (_opened is { } opened && SearchService.DeepPlaces(opened).Count > 0 && await Dialogs.DeepSearchDialog.AskAsync(Ui.WindowOf(this), opened, CurrentVolume) is { } choice)
+        {
+            await SearchDeepAsync(choice);
+        }
+    }
+
+    /// <summary>Reads everything and shows what it has found as a volume of its own.</summary>
+    public async Task SearchDeepAsync(Dialogs.DeepSearchChoice choice)
+    {
+        _message.Hide();
+        try
+        {
+            var outcome = await SearchService.SearchDeepAsync(choice.Place, choice.IsOnlyFree, choice.IsGoingOn);
+            if (_opened is { } opened && outcome.Volume is { } found && opened.Volumes.Contains(found))
+            {
+                _isFilling = true;
+                _volumes.ItemsSource = opened.Volumes;
+                _volumes.IsVisible = true;
+                _volumes.SelectedItem = found;
+                _toolbar.FilterIndex = 0;
+                _isFilling = false;
+                await ShowVolumeAsync();
+            }
+
+            _message.Show(Texts.Found(outcome), outcome.Found > 0 ? InfoSeverity.Success : InfoSeverity.Info);
         }
         catch (BusinessException exception)
         {
@@ -702,6 +748,8 @@ public sealed class RescuePage : UserControl, IRescuePage
         _search.IsEnabled = _source.SelectedIndex >= 0 && isFree && (_opened is null || SearchService.CanSearchPartitions(_opened));
         _deleted.IsVisible = SearchService.CanSearchDeleted(CurrentVolume);
         _deleted.IsEnabled = isFree;
+        _deep.IsVisible = SearchService.DeepPlaces(_opened).Count > 0;
+        _deep.IsEnabled = isFree;
         _enter.IsVisible = CurrentVolume is { } volume && TableService.CanEnter(volume);
         _enter.IsEnabled = isFree;
         _build.IsVisible = _source.SelectedIndex >= 0 && _source.SelectedIndex < _sources.Count && _sources[_source.SelectedIndex].Array is not null;

@@ -112,6 +112,10 @@ public sealed class VolumeTests
     [InlineData("large-ntfs", 1)]
     [InlineData("large-ntfs-raid0", 0)]
     [InlineData("ext4-crash", 0)] // the last files are only in the journal
+    [InlineData("zfs-raidz1", 1)]
+    [InlineData("zfs-raidz3", 2)]
+    [InlineData("zfs-outdated", 0)] // one disk is outdated: it is computed
+    [InlineData("zfs-expanded", 1)] // a disk was added to the RAID-Z1: old blocks have narrower stripes
     public void The_files_of_a_real_array_are_right_also_without_the_disks_it_can_miss(string name, int tolerance)
     {
         var array = FixtureArray.Load(name);

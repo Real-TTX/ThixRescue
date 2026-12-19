@@ -78,6 +78,7 @@ internal static class Texts
         MetadataKind.Btrfs => "Btrfs",
         MetadataKind.StorageSpaces => T("Speicherplätze", "Storage Spaces"),
         MetadataKind.DynamicDisk => T("Dynamischer Datenträger", "Dynamic disk"),
+        MetadataKind.AppleFusion => "Fusion Drive",
         MetadataKind.Adaptec => "Adaptec",
         MetadataKind.Highpoint => "HighPoint",
         MetadataKind.JMicron => "JMicron",
@@ -156,13 +157,13 @@ internal static class Texts
         ? string.Join(" · ", new[] { ArrayName(array), Level(array), array.Name, array.Size > 0 ? DiskSize(array.Size) : "" }.Where(part => part.Length > 0))
         : string.Join(" · ", new[] { source.Disk!.Model, source.Disk.Serial, DiskSize(source.Disk.Size) }.Where(part => part.Length > 0));
 
-    public static string VolumeName(Volume volume) => new[]
+    public static string VolumeName(Volume volume) => volume.IsFound ? volume.Label.Length > 0 ? F("Tiefensuche „{0}“", "Deep search “{0}”", volume.Label) : T("Tiefensuche", "Deep search") : new[]
     {
         volume.Name, volume.Label, volume.Partition > 0 ? F("Partition {0}", "Partition {0}", volume.Partition) : "", volume.IsComputed ? T("Fehlende Platte", "Missing disk") : "", volume.Location, T("Laufwerk", "Volume"),
     }.First(name => name.Length > 0);
 
     /// <summary>"ext · 12 TB · vg1".</summary>
-    public static string VolumeLine(Volume volume) => string.Join(" · ", new[]
+    public static string VolumeLine(Volume volume) => volume.IsFound ? string.Join(" · ", Count(volume.DeletedFiles?.Count ?? 0, T("Datei", "file"), T("Dateien", "files")), DiskSize(volume.Size)) : string.Join(" · ", new[]
     {
         volume.IsLost ? T("Gefunden", "Found") : "", volume.Detail.Length > 0 ? volume.Detail : Content(volume.Kind), volume.Size > 0 ? DiskSize(volume.Size) : "", volume.IsComputed ? T("berechnet", "computed") : volume.Location == VolumeName(volume) ? "" : volume.Location,
     }.Where(part => part.Length > 0));
@@ -172,8 +173,11 @@ internal static class Texts
     {
         OpenProblem.TooManyMissing => T("Dieses Laufwerk liegt auf Platten, die fehlen.", "This volume lies on disks that are missing."),
         OpenProblem.Unsupported => F("{0} kann ThixRescue noch nicht lesen.", "ThixRescue cannot read {0} yet.", volume.Detail),
+        OpenProblem.Damaged when volume.Kind == ContentKind.Zfs => F("Der Pool lässt sich nicht lesen: {0}", "The pool cannot be read: {0}", volume.Detail),
+        OpenProblem.Damaged => F("Das Dateisystem ({0}) ist zu stark beschädigt. Die Tiefensuche findet Dateien auch ohne es.", "The file system ({0}) is too damaged. The deep search finds files without it, too.", Content(volume.Kind)),
+        OpenProblem.Encrypted => F("Dieses Laufwerk ist mit {0} verschlüsselt. ThixRescue kann es noch nicht öffnen.", "This volume is encrypted with {0}. ThixRescue cannot open it yet.", volume.Detail),
         _ when volume.Kind is ContentKind.BitLocker or ContentKind.Luks => F("Dieses Laufwerk ist mit {0} verschlüsselt. ThixRescue kann es noch nicht öffnen.", "This volume is encrypted with {0}. ThixRescue cannot open it yet.", Content(volume.Kind)),
-        _ => T("Hier ist kein Dateisystem, das ThixRescue kennt. Ist der Verbund falsch zusammengesetzt, hilft die Suche unter „Aufbau“.", "There is no file system here that ThixRescue knows. If the array is put together wrongly, the search under “Build” helps."),
+        _ => T("Hier ist kein Dateisystem, das ThixRescue kennt. Die Tiefensuche findet Dateien auch ohne eines. Ist der Verbund falsch zusammengesetzt, hilft die Suche unter „Aufbau“.", "There is no file system here that ThixRescue knows. The deep search finds files without one, too. If the array is put together wrongly, the search under “Build” helps."),
     };
 
     /// <summary>What became of a file, and what is left of it; empty for an ordinary one.</summary>
@@ -185,6 +189,8 @@ internal static class Texts
         FileCondition.PartlyOverwritten => (T("Gelöscht", "Deleted"), T("teils überschrieben", "partly overwritten")),
         FileCondition.Overwritten => (T("Gelöscht", "Deleted"), T("überschrieben", "overwritten")),
         FileCondition.NameOnly => (T("Gelöscht", "Deleted"), T("nur der Name", "only the name")),
+        FileCondition.ByContent => (T("Am Inhalt erkannt", "By its content"), T("Aufbau vollständig", "structure complete")),
+        FileCondition.Cut => (T("Am Inhalt erkannt", "By its content"), T("bricht ab", "breaks off")),
         _ => ("", ""),
     };
 
@@ -197,6 +203,8 @@ internal static class Texts
         FileCondition.PartlyOverwritten => T("Andere Dateien benutzen einen Teil des Platzes. Der Rest lässt sich speichern.", "Other files use a part of its place. The rest can be saved."),
         FileCondition.Overwritten => T("Andere Dateien benutzen den ganzen Platz. Der Inhalt ist sehr wahrscheinlich nicht mehr der alte.", "Other files use the whole place. The content is most likely no longer the old one."),
         FileCondition.NameOnly => T("Das Dateisystem hat vergessen, wo der Inhalt lag.", "The file system has forgotten where the content was."),
+        FileCondition.ByContent => T("An ihrem Inhalt erkannt: Name und Ordner sind verloren. Lag sie in mehreren Stücken, kann sie trotzdem beschädigt sein.", "Recognised by its content: name and folder are lost. If it lay in several pieces, it may be damaged all the same."),
+        FileCondition.Cut => T("An ihrem Inhalt erkannt, aber sie bricht ab. Der Rest lag woanders oder ist überschrieben.", "Recognised by its content, but it breaks off. The rest lay elsewhere or is overwritten."),
         _ => "",
     };
 
@@ -239,6 +247,43 @@ internal static class Texts
             : T("Keine gelöschten Dateien gefunden.", "No deleted files were found.")
         : outcome.Usable == outcome.Found ? F("{0} gefunden.", "Found {0}.", DeletedFiles(outcome.Found))
         : F("{0} gefunden, von {1} ist der Inhalt noch ganz oder teilweise da.", "Found {0}; the content of {1} is still there, whole or in part.", DeletedFiles(outcome.Found), Ui.FormatCount(outcome.Usable));
+
+    /// <summary>What a deep search has found, in one or two sentences.</summary>
+    public static string Found(DeepSearchOutcome outcome)
+    {
+        var parts = new List<string>();
+        if (outcome.IsStopped)
+        {
+            parts.Add(T("Angehalten. Die Suche lässt sich später an dieser Stelle fortsetzen.", "Stopped. The search can go on from this point later."));
+        }
+
+        var files = Count(outcome.Found, T("Datei", "file"), T("Dateien", "files"));
+        parts.Add(outcome.Found == 0 ? outcome.IsStopped ? T("Bis hierher wurde nichts gefunden.", "Nothing was found so far.") : T("Keine Dateien gefunden.", "No files were found.")
+            : outcome.Named == outcome.Found ? F("{0} mit altem Namen gefunden.", "Found {0} with the old name.", files)
+            : outcome.Named == 0 ? F("{0} am Inhalt erkannt, die Namen sind verloren.", "Recognised {0} by their content; the names are lost.", files)
+            : F("{0} gefunden, davon {1} mit altem Namen.", "Found {0}, {1} of them with the old name.", files, Ui.FormatCount(outcome.Named)));
+        if (outcome.Lost > 0)
+        {
+            parts.Add(F("Bei {0} ist der Inhalt schon überschrieben.", "The content of {0} is overwritten already.", Ui.FormatCount(outcome.Lost)));
+        }
+
+        if (outcome.Cut > 0)
+        {
+            parts.Add(F("{0} brechen ab.", "{0} break off.", Ui.FormatCount(outcome.Cut)));
+        }
+
+        if (outcome.Unreadable > 0)
+        {
+            parts.Add(F("{0} waren nicht lesbar.", "{0} could not be read.", DiskSize(outcome.Unreadable)));
+        }
+
+        return string.Join(" ", parts);
+    }
+
+    /// <summary>Where a deep search can look: "Daten (NTFS · 2 TB)", "Ganze Platte (4 TB)".</summary>
+    public static string DeepPlace(DeepSearchPlace place, bool isArray) => place.Volume is { } volume
+        ? F("{0} ({1})", "{0} ({1})", VolumeName(volume), string.Join(" · ", new[] { volume.Kind == ContentKind.Unknown ? "" : Content(volume.Kind), DiskSize(place.Size) }.Where(part => part.Length > 0)))
+        : F("{0} ({1})", "{0} ({1})", isArray ? T("Ganzer Verbund", "Whole array") : T("Ganze Platte", "Whole disk"), DiskSize(place.Size));
 
     private static string DeletedFiles(int count) => Count(count, T("gelöschte Datei", "deleted file"), T("gelöschte Dateien", "deleted files"));
 
@@ -498,6 +543,7 @@ internal static class Texts
         ContentKind.BitLocker => "BitLocker",
         ContentKind.Luks => "LUKS",
         ContentKind.Swap => "Swap",
+        ContentKind.Zfs => "ZFS",
         _ => T("Unbekannt", "Unknown"),
     };
 }

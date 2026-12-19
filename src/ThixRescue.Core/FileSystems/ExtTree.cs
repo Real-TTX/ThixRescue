@@ -274,6 +274,8 @@ internal sealed class ExtTree : IFileTree
     }
 
     /// <summary>Where the content of a file lies, without its holes.</summary>
+    internal int BlockSize => _geometry.BlockSize;
+
     internal IEnumerable<(long Block, long Count)> RunsOf(Inode inode)
     {
         if (inode.IsInline)
@@ -317,6 +319,41 @@ internal sealed class ExtTree : IFileTree
         }
 
         return used;
+    }
+
+    /// <summary>The parts of the volume that are not in use (bytes), also what lies behind the file system.</summary>
+    internal IReadOnlyList<(long Start, long Length)> FreeRuns(CancellationToken cancellationToken)
+    {
+        var free = new List<(long Start, long Length)>();
+        long first = -1;
+        for (var block = _geometry.FirstDataBlock; block < _geometry.Blocks;)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var group = (block - _geometry.FirstDataBlock) / _geometry.BlocksPerGroup;
+            var bitmap = BitmapOf((uint)group);
+            var end = Math.Min(_geometry.Blocks, block + _geometry.BlocksPerGroup);
+            for (long index = 0; block < end; block++, index++)
+            {
+                var bit = index / _geometry.ClusterBlocks;
+                if (bitmap is null || bit / 8 >= bitmap.Length || (bitmap[bit / 8] >> (int)(bit % 8) & 1) == 0)
+                {
+                    first = first < 0 ? block : first;
+                }
+                else if (first >= 0)
+                {
+                    free.Add((first * _geometry.BlockSize, (block - first) * _geometry.BlockSize));
+                    first = -1;
+                }
+            }
+        }
+
+        var last = first >= 0 ? first * _geometry.BlockSize : _geometry.Blocks * _geometry.BlockSize;
+        if (last < _source.Length)
+        {
+            free.Add((last, _source.Length - last));
+        }
+
+        return free;
     }
 
     private byte[]? BitmapOf(uint group)

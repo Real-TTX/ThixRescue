@@ -160,7 +160,7 @@ internal sealed class FixtureArray
             if (!Loaded.TryGetValue(name, out var array))
             {
                 var root = Path.Combine(Repository.Root, "tests", "fixtures");
-                Loaded[name] = array = new FixtureArray(new[] { "volumes", "large", "data", "deleted", "windows" }.Select(set => Path.Combine(root, set, name)).First(Directory.Exists));
+                Loaded[name] = array = new FixtureArray(new[] { "volumes", "large", "data", "deleted", "windows", "zfs", "search", "formatted", "apfs" }.Select(set => Path.Combine(root, set, name)).First(Directory.Exists));
             }
 
             return array;

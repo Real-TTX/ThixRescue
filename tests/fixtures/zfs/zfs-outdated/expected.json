@@ -1,0 +1,154 @@
+{
+  "array": "zfs-outdated",
+  "kernel": "7.0.0-1024-azure",
+  "partitions": [],
+  "members": [
+    {
+      "file": "0.img.br",
+      "serial": "",
+      "memberships": []
+    },
+    {
+      "file": "1.img.br",
+      "serial": "",
+      "memberships": []
+    },
+    {
+      "file": "2.img.br",
+      "serial": "",
+      "memberships": []
+    },
+    {
+      "file": "3.img.br",
+      "serial": "",
+      "memberships": []
+    }
+  ],
+  "files": [
+    {
+      "volume": "",
+      "name": "Ordner mit Leerzeichen/numbers.txt",
+      "size": 728879,
+      "time": 1797686061,
+      "sha256": "bc102a8cc7a5382a3d49c5a6958ad2d04a4891a3bd1d7c614059c0cda8ed5442"
+    },
+    {
+      "volume": "",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 0.txt",
+      "size": 34,
+      "time": 1797686061,
+      "sha256": "c8c35c90010fe258516ed786625076036193536d951e21c64d4bd27861647adb"
+    },
+    {
+      "volume": "",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 1.txt",
+      "size": 34,
+      "time": 1797686061,
+      "sha256": "03d26529a23a53bda342f12145a64b21827a97f3035852b0795d036797a1b7d7"
+    },
+    {
+      "volume": "",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 10.txt",
+      "size": 35,
+      "time": 1797686061,
+      "sha256": "18f6d86212171c63949ee6dbed664ce045aec3227f3543a8db3fc97f4066d548"
+    },
+    {
+      "volume": "",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 11.txt",
+      "size": 35,
+      "time": 1797686061,
+      "sha256": "78d4fc263a505a7ba5afc613c1ae040756a2079704d520cdea30f73de24ce261"
+    },
+    {
+      "volume": "",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 2.txt",
+      "size": 34,
+      "time": 1797686061,
+      "sha256": "f78d0f6753265fc91995c44e4f586276f24b594a07837a33fb52616c2dd0318d"
+    },
+    {
+      "volume": "",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 3.txt",
+      "size": 34,
+      "time": 1797686061,
+      "sha256": "8661f562a96f8a770cb6a03436ef0278d292d529c335ea9197813fbebe24343c"
+    },
+    {
+      "volume": "",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 4.txt",
+      "size": 34,
+      "time": 1797686061,
+      "sha256": "53353872ccb9872d946d5d72518ede8042664f17c1b7bc6da9bab34d2a26f377"
+    },
+    {
+      "volume": "",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 5.txt",
+      "size": 34,
+      "time": 1797686061,
+      "sha256": "163f3d6b0a2d171e0f3ddd209949d274f452356f3de2f70f34a99d55e6ac8d77"
+    },
+    {
+      "volume": "",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 6.txt",
+      "size": 34,
+      "time": 1797686061,
+      "sha256": "2f7b2de612778977dee181b38e632f7ef788a8ac98cd344d7504cac212268906"
+    },
+    {
+      "volume": "",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 7.txt",
+      "size": 34,
+      "time": 1797686061,
+      "sha256": "55e5dcae4edd6acd1418855035edefdc3233681ca372a9de8c4353b6da3c9982"
+    },
+    {
+      "volume": "",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 8.txt",
+      "size": 34,
+      "time": 1797686061,
+      "sha256": "80c17a7466d10956b14d3c0117211327916d9255f2e5fecc80b685866d754ef9"
+    },
+    {
+      "volume": "",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 9.txt",
+      "size": 34,
+      "time": 1797686061,
+      "sha256": "5e6e42396b0f90d9abb19c1b847db9951175731653e1707a2120b252e6946478"
+    },
+    {
+      "volume": "",
+      "name": "Ordner mit Leerzeichen/Übung/tief/tiefer/Größe.txt",
+      "size": 8,
+      "time": 1797686061,
+      "sha256": "b1de61b8108f15d9913e0fa2e6371ed737fbe2be84e63a89ca8ae7a370322371"
+    },
+    {
+      "volume": "",
+      "name": "empty.txt",
+      "size": 0,
+      "time": 1797686061,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "volume": "",
+      "name": "hole.bin",
+      "size": 3145731,
+      "time": 1797686061,
+      "sha256": "224aecff2c0af98c6504162c8e11aff292cdb6d7ded73f3878af8dcfaafb08ef"
+    },
+    {
+      "volume": "",
+      "name": "later.txt",
+      "size": 1988891,
+      "time": 1797686061,
+      "sha256": "81579f9a86a6420fa6d2aa1f9bc1b1d4379b1e5b6bcd77d1fb35861e5f6fecda"
+    }
+  ],
+  "reports": {
+    "zdb -l 0": "------------------------------------\nLABEL 0 \n------------------------------------\n    version: 5000\n    name: 'fixture_pool'\n    state: 1\n    txg: 32\n    pool_guid: 10238094579792943180\n    errata: 0\n    min_alloc: 512\n    max_alloc: 512\n    hostid: 785433641\n    hostname: 'runnervmee2he'\n    top_guid: 12809988977500272544\n    guid: 11837038944416885571\n    vdev_children: 1\n    vdev_tree:\n        type: 'raidz'\n        id: 0\n        guid: 12809988977500272544\n        nparity: 1\n        metaslab_array: 71\n        metaslab_shift: 24\n        ashift: 9\n        asize: 249561088\n        min_alloc: 512\n        is_log: 0\n        create_txg: 4\n        children[0]:\n            type: 'file'\n            id: 0\n            guid: 11837038944416885571\n            path: '/tmp/tmp.H5JjYosfv7/0.img'\n            create_txg: 4\n        children[1]:\n            type: 'file'\n            id: 1\n            guid: 9434670500933769102\n            path: '/tmp/tmp.H5JjYosfv7/1.img'\n            DTL: 80\n            create_txg: 4\n            offline: 1\n        children[2]:\n            type: 'file'\n            id: 2\n            guid: 8848802959074475133\n            path: '/tmp/tmp.H5JjYosfv7/2.img'\n            create_txg: 4\n        children[3]:\n            type: 'file'\n            id: 3\n            guid: 13501227326158717743\n            path: '/tmp/tmp.H5JjYosfv7/3.img'\n            create_txg: 4\n    features_for_read:\n        com.delphix:hole_birth\n        com.delphix:embedded_data\n        com.klarasystems:vdev_zaps_v2\n    labels = 0 1 2 3 \n",
+    "zdb -l 1": "------------------------------------\nLABEL 0 \n------------------------------------\n    version: 5000\n    name: 'fixture_pool'\n    state: 0\n    txg: 4\n    pool_guid: 10238094579792943180\n    errata: 0\n    min_alloc: 512\n    max_alloc: 512\n    hostid: 785433641\n    hostname: 'runnervmee2he'\n    top_guid: 12809988977500272544\n    guid: 9434670500933769102\n    vdev_children: 1\n    vdev_tree:\n        type: 'raidz'\n        id: 0\n        guid: 12809988977500272544\n        nparity: 1\n        metaslab_array: 71\n        metaslab_shift: 24\n        ashift: 9\n        asize: 249561088\n        min_alloc: 512\n        is_log: 0\n        create_txg: 4\n        children[0]:\n            type: 'file'\n            id: 0\n            guid: 11837038944416885571\n            path: '/tmp/tmp.H5JjYosfv7/0.img'\n            create_txg: 4\n        children[1]:\n            type: 'file'\n            id: 1\n            guid: 9434670500933769102\n            path: '/tmp/tmp.H5JjYosfv7/1.img'\n            create_txg: 4\n        children[2]:\n            type: 'file'\n            id: 2\n            guid: 8848802959074475133\n            path: '/tmp/tmp.H5JjYosfv7/2.img'\n            create_txg: 4\n        children[3]:\n            type: 'file'\n            id: 3\n            guid: 13501227326158717743\n            path: '/tmp/tmp.H5JjYosfv7/3.img'\n            create_txg: 4\n    features_for_read:\n        com.delphix:hole_birth\n        com.delphix:embedded_data\n        com.klarasystems:vdev_zaps_v2\n    labels = 0 1 2 3 \n",
+    "zdb -l 2": "------------------------------------\nLABEL 0 \n------------------------------------\n    version: 5000\n    name: 'fixture_pool'\n    state: 1\n    txg: 32\n    pool_guid: 10238094579792943180\n    errata: 0\n    min_alloc: 512\n    max_alloc: 512\n    hostid: 785433641\n    hostname: 'runnervmee2he'\n    top_guid: 12809988977500272544\n    guid: 8848802959074475133\n    vdev_children: 1\n    vdev_tree:\n        type: 'raidz'\n        id: 0\n        guid: 12809988977500272544\n        nparity: 1\n        metaslab_array: 71\n        metaslab_shift: 24\n        ashift: 9\n        asize: 249561088\n        min_alloc: 512\n        is_log: 0\n        create_txg: 4\n        children[0]:\n            type: 'file'\n            id: 0\n            guid: 11837038944416885571\n            path: '/tmp/tmp.H5JjYosfv7/0.img'\n            create_txg: 4\n        children[1]:\n            type: 'file'\n            id: 1\n            guid: 9434670500933769102\n            path: '/tmp/tmp.H5JjYosfv7/1.img'\n            DTL: 80\n            create_txg: 4\n            offline: 1\n        children[2]:\n            type: 'file'\n            id: 2\n            guid: 8848802959074475133\n            path: '/tmp/tmp.H5JjYosfv7/2.img'\n            create_txg: 4\n        children[3]:\n            type: 'file'\n            id: 3\n            guid: 13501227326158717743\n            path: '/tmp/tmp.H5JjYosfv7/3.img'\n            create_txg: 4\n    features_for_read:\n        com.delphix:hole_birth\n        com.delphix:embedded_data\n        com.klarasystems:vdev_zaps_v2\n    labels = 0 1 2 3 \n",
+    "zdb -l 3": "------------------------------------\nLABEL 0 \n------------------------------------\n    version: 5000\n    name: 'fixture_pool'\n    state: 1\n    txg: 32\n    pool_guid: 10238094579792943180\n    errata: 0\n    min_alloc: 512\n    max_alloc: 512\n    hostid: 785433641\n    hostname: 'runnervmee2he'\n    top_guid: 12809988977500272544\n    guid: 13501227326158717743\n    vdev_children: 1\n    vdev_tree:\n        type: 'raidz'\n        id: 0\n        guid: 12809988977500272544\n        nparity: 1\n        metaslab_array: 71\n        metaslab_shift: 24\n        ashift: 9\n        asize: 249561088\n        min_alloc: 512\n        is_log: 0\n        create_txg: 4\n        children[0]:\n            type: 'file'\n            id: 0\n            guid: 11837038944416885571\n            path: '/tmp/tmp.H5JjYosfv7/0.img'\n            create_txg: 4\n        children[1]:\n            type: 'file'\n            id: 1\n            guid: 9434670500933769102\n            path: '/tmp/tmp.H5JjYosfv7/1.img'\n            DTL: 80\n            create_txg: 4\n            offline: 1\n        children[2]:\n            type: 'file'\n            id: 2\n            guid: 8848802959074475133\n            path: '/tmp/tmp.H5JjYosfv7/2.img'\n            create_txg: 4\n        children[3]:\n            type: 'file'\n            id: 3\n            guid: 13501227326158717743\n            path: '/tmp/tmp.H5JjYosfv7/3.img'\n            create_txg: 4\n    features_for_read:\n        com.delphix:hole_birth\n        com.delphix:embedded_data\n        com.klarasystems:vdev_zaps_v2\n    labels = 0 1 2 3 \n"
+  }
+}

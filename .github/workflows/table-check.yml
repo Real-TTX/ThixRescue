@@ -117,3 +117,25 @@ jobs:
           step undo
           [[ $(diskutil list "$disk" | grep -cE "${disk#/dev/}s[0-9]") == 1 ]]
           hdiutil detach "$disk" -force
+
+          echo '--- a container of APFS whose whole table is gone'
+          image="$RUNNER_TEMP/apfs.img"
+          mkfile -n 300m "$image"
+          disk=$(hdiutil attach -nomount -imagekey diskimage-class=CRawDiskImage "$image" | head -1 | awk '{print $1}')
+          diskutil partitionDisk "$disk" 1 GPT APFS Behalten 100%
+          head -c 3000000 /dev/urandom >/Volumes/Behalten/wichtig.bin
+          hash=$(shasum -a 256 /Volumes/Behalten/wichtig.bin | cut -d ' ' -f 1)
+          sync
+          diskutil eject "$disk"
+          sectors=$(($(stat -f %z "$image") / 512))
+          dd if=/dev/zero of="$image" bs=512 count=34 conv=notrunc
+          dd if=/dev/zero of="$image" bs=512 count=33 seek=$((sectors - 33)) conv=notrunc
+          disk=$(hdiutil attach -nomount -imagekey diskimage-class=CRawDiskImage "$image" | head -1 | awk '{print $1}')
+          step enter
+          hdiutil detach "$disk" -force
+          disk=$(hdiutil attach -imagekey diskimage-class=CRawDiskImage "$image" | head -1 | awk '{print $1}')
+          sleep 3
+          diskutil list
+          [[ $(shasum -a 256 /Volumes/Behalten/wichtig.bin | cut -d ' ' -f 1) == "$hash" ]]
+          diskutil verifyVolume /Volumes/Behalten
+          hdiutil detach "$disk" -force

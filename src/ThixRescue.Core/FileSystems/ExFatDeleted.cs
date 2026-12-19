@@ -101,6 +101,6 @@ internal sealed class ExFatDeleted(IBlockSource source, CancellationToken cancel
         }
 
         var condition = used >= count ? FileCondition.Overwritten : used > 0 ? FileCondition.PartlyOverwritten : isGuess ? FileCondition.Uncertain : FileCondition.Deleted;
-        return new DeletedFile(entry.Name, folder, entry.Size, entry.Modified, condition, () => ClusterStream.Open(source, runs, entry.Size, Math.Min(entry.Valid, entry.Size)));
+        return new DeletedFile(entry.Name, folder, entry.Size, entry.Modified, condition, () => ClusterStream.Open(source, runs, entry.Size, Math.Min(entry.Valid, entry.Size))) { Start = _volume.PlaceOf(entry.Start) };
     }
 }

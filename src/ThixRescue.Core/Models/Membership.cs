@@ -29,6 +29,9 @@ public enum MetadataKind
     /// <summary>A disk group of Windows dynamic disks (LDM).</summary>
     DynamicDisk = 8,
 
+    /// <summary>A Fusion Drive of Apple: a container of APFS over a fast and a slow disk.</summary>
+    AppleFusion = 9,
+
     Adaptec = 20,
     Highpoint = 21,
     JMicron = 22,

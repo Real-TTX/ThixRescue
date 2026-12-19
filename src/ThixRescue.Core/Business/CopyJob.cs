@@ -87,12 +87,12 @@ public sealed class CopyJob
         {
             // everything means everything that is there; deleted files are only saved when they are asked for
             var tree = _entries.Count > 0 || _isDeleted ? Volume.Files : Volume.Present;
-            var entries = _entries.Count > 0 ? _entries : _isDeleted ? [.. (Volume.DeletedFiles ?? []).Where(file => file.Condition is not (FileCondition.Overwritten or FileCondition.NameOnly))] : tree.List(tree.Root);
+            var entries = _entries.Count > 0 ? _entries : _isDeleted ? [.. (Volume.DeletedFiles ?? []).Where(file => file.Condition is not (FileCondition.Overwritten or FileCondition.NameOnly))] : Own(tree.List(tree.Root));
             var target = Target;
             if (_entries.Count == 0)
             {
                 var name = new[] { Volume.Label, Volume.Name, T("Gerettete Dateien", "Rescued files") }.First(name => name.Length > 0);
-                target = Path.Combine(target, SafeName(_isDeleted ? F("{0} - gelöschte Dateien", "{0} - deleted files", name) : name));
+                target = Path.Combine(target, SafeName(Volume.IsFound ? F("{0} - Tiefensuche", "{0} - deep search", name) : _isDeleted ? F("{0} - gelöschte Dateien", "{0} - deleted files", name) : name));
             }
 
             Count(tree, entries, 0);
@@ -131,6 +131,9 @@ public sealed class CopyJob
         return new CopyOutcome(this, isStopped, problem, _saved, _alreadyThere, _damaged, _failed, WriteList(), _doubtful);
     }
 
+    /// <summary>Without older states of the files (snapshots): they are only saved when somebody chooses them.</summary>
+    private static IReadOnlyList<FileEntry> Own(IReadOnlyList<FileEntry> entries) => entries.Any(entry => entry.IsAside) ? [.. entries.Where(entry => !entry.IsAside)] : entries;
+
     // ---- Counting ----------------------------------------------------------------------------------------------------------------
 
     private void Count(IFileTree tree, IReadOnlyList<FileEntry> entries, int depth)
@@ -148,7 +151,7 @@ public sealed class CopyJob
                 Report();
                 try
                 {
-                    Count(tree, tree.List(entry), depth + 1);
+                    Count(tree, Own(tree.List(entry)), depth + 1);
                 }
                 catch (IOException exception) when (exception is not SourceLostException)
                 {
@@ -227,7 +230,7 @@ public sealed class CopyJob
         IReadOnlyList<FileEntry> entries;
         try
         {
-            entries = tree.List(folder);
+            entries = Own(tree.List(folder));
         }
         catch (IOException exception) when (exception is not SourceLostException)
         {
@@ -256,10 +259,11 @@ public sealed class CopyJob
                 var bad = Copy(content, file.Size, path + PartExtension);
                 Write(() => File.Move(path + PartExtension, path));
                 SetTime(() => File.SetLastWriteTimeUtc(path, file.Modified!.Value.UtcDateTime), file.Modified);
-                if (file.Condition is FileCondition.Uncertain or FileCondition.PartlyOverwritten or FileCondition.Overwritten)
+                if (file.Condition is FileCondition.Uncertain or FileCondition.PartlyOverwritten or FileCondition.Overwritten or FileCondition.Cut)
                 {
                     _doubtful++;
-                    _problems.Add((file.Path, file.Condition == FileCondition.Uncertain ? T("Gelöscht, die Lage auf der Platte ist nur erschlossen: bitte prüfen", "Deleted, its place on the disk is only inferred: please check")
+                    _problems.Add((file.Path, file.Condition == FileCondition.Cut ? T("Am Inhalt erkannt, bricht aber ab: der Rest lag woanders oder ist überschrieben", "Recognised by its content, but it breaks off: the rest lay elsewhere or is overwritten")
+                        : file.Condition == FileCondition.Uncertain ? T("Gelöscht, die Lage auf der Platte ist nur erschlossen: bitte prüfen", "Deleted, its place on the disk is only inferred: please check")
                         : T("Gelöscht und zum Teil überschrieben: bitte prüfen", "Deleted and partly overwritten: please check")));
                 }
                 else if (bad == 0)

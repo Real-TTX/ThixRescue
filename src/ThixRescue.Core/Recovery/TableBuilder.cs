@@ -73,10 +73,11 @@ public static class TableBuilder
 
     private static readonly Guid BasicData = new("ebd0a0a2-b9e5-4433-87c0-68b6b72699c7");
     private static readonly Guid LinuxData = new("0fc63daf-8483-4772-8e79-3d69d8477de4");
+    private static readonly Guid AppleApfs = new("7c3457ef-0000-11aa-aa11-00306543ecac");
     private static readonly Guid AppleHfs = new("48465300-0000-11aa-aa11-00306543ecac");
 
     /// <summary>The kinds that can be entered.</summary>
-    public static bool CanEnter(ContentKind kind) => kind is ContentKind.Ntfs or ContentKind.Fat or ContentKind.ExFat or ContentKind.ReFs or ContentKind.Ext or ContentKind.Xfs or ContentKind.Btrfs or ContentKind.HfsPlus;
+    public static bool CanEnter(ContentKind kind) => kind is ContentKind.Ntfs or ContentKind.Fat or ContentKind.ExFat or ContentKind.ReFs or ContentKind.Ext or ContentKind.Xfs or ContentKind.Btrfs or ContentKind.HfsPlus or ContentKind.Apfs;
 
     /// <summary>The changes that enter the partitions; the table there stays with everything in it. Without one a new table is made.</summary>
     /// <exception cref="TableException">They do not fit.</exception>
@@ -208,7 +209,7 @@ public static class TableBuilder
     {
         ContentKind.Fat => entry.IsLargeFat ? (byte)0x0C : (byte)0x0E,
         ContentKind.Ntfs or ContentKind.ExFat or ContentKind.ReFs => 0x07,
-        ContentKind.HfsPlus => 0xAF,
+        ContentKind.HfsPlus or ContentKind.Apfs => 0xAF,
         _ => 0x83,
     };
 
@@ -273,7 +274,7 @@ public static class TableBuilder
             var free = Enumerable.Range(0, slots.Length / EntrySize).Where(slot => !slots.AsSpan(slot * EntrySize, 16).ContainsAnyExcept((byte)0)).Select(slot => (int?)slot).FirstOrDefault() ?? throw new TableException(TableProblem.NoFreeSlot);
             var target = slots.AsSpan(free * EntrySize, EntrySize);
             target.Clear();
-            (entry.Kind is ContentKind.HfsPlus ? AppleHfs : entry.Kind is ContentKind.Ext or ContentKind.Xfs or ContentKind.Btrfs ? LinuxData : BasicData).TryWriteBytes(target);
+            (entry.Kind is ContentKind.HfsPlus ? AppleHfs : entry.Kind is ContentKind.Apfs ? AppleApfs : entry.Kind is ContentKind.Ext or ContentKind.Xfs or ContentKind.Btrfs ? LinuxData : BasicData).TryWriteBytes(target);
             Guid.NewGuid().TryWriteBytes(target[16..]);
             BinaryPrimitives.WriteInt64LittleEndian(target[32..], from);
             BinaryPrimitives.WriteInt64LittleEndian(target[40..], to);

@@ -293,6 +293,7 @@ internal sealed class PartitionFinder
                 || first is 0x42534658 or 0x454C4241 // XFSB, LABELONE
                 || first == 0xA92B4EFC // md
                 || first is 0x0400_2B48 or 0x0500_5848 // H+ and HX with their versions
+                || BinaryPrimitives.ReadUInt32LittleEndian(sector[32..]) == 0x4253584E // NXSB
                 || sector.Slice(64, 8).SequenceEqual("_BHRfS_M"u8))
             {
                 found.Add(at);
@@ -332,6 +333,11 @@ internal sealed class PartitionFinder
                 var big = new Fields(bytes, isBigEndian: true);
                 var length = (long)big.UInt32(44) * big.UInt32(40);
                 return Try(ContentKind.HfsPlus, position - 1024, length, null) ?? Try(ContentKind.HfsPlus, position + 1024 - length, length, (1024, bytes[..512]));
+        }
+
+        if (fields.UInt32(32) == 0x4253584E)
+        {
+            return ExamineApfs(position, fields);
         }
 
         if (fields.Slice(64, 8).SequenceEqual("_BHRfS_M"u8))
@@ -408,6 +414,32 @@ internal sealed class PartitionFinder
         return Try(ContentKind.Xfs, start, size, group == 0 ? null : (0, bytes[..512]));
     }
 
+    /// <summary>The container begins with its superblock, and the last states of it follow in a ring of equal ones: those are no beginning.</summary>
+    private LostPartition? ExamineApfs(long position, Fields super)
+    {
+        var (blockSize, blocks, ring, count) = (super.UInt32(36), super.UInt64(40), super.UInt64(112), super.UInt32(104));
+        if (blockSize is < 4096 or > 65536 || blocks > 1UL << 45 || ring is 0 or > 1 << 20 || count is 0 or > 65536)
+        {
+            return null;
+        }
+
+        for (long index = 0; index < count; index++)
+        {
+            var start = position - ((long)ring + index) * blockSize;
+            if (start < 0)
+            {
+                break;
+            }
+
+            if (Read(start, 512) is { Length: 512 } beginning && new Fields(beginning) is var first && first.UInt32(32) == 0x4253584E && first.Slice(72, 16).SequenceEqual(super.Slice(72, 16)))
+            {
+                return null;
+            }
+        }
+
+        return Try(ContentKind.Apfs, position, (long)blocks * blockSize, null);
+    }
+
     private void AddMember(MetadataKind kind, long start, long size)
     {
         if (start >= 0 && size > 0 && start + size <= _source.Length + Mebibyte && !_container.Taken.Any(area => start >= area.Start && start < area.End))
@@ -438,6 +470,18 @@ internal sealed class PartitionFinder
         }
 
         var label = patch is null && !fromCopy ? ContentReader.Read(source, 0)!.Label : ContentReader.Read(source, 0)?.Label ?? name;
+        if (kind == ContentKind.Apfs && VolumeBuilder.ContainerVolumes(source, "", 0, size) is { Count: > 0 } inside)
+        {
+            // an encrypted one opens on a Mac: its place is worth as much as that of any other
+            label = inside[0].Label;
+            if (inside.All(other => !other.HasFiles) && inside[0].Problem is OpenProblem.Encrypted or OpenProblem.Unsupported)
+            {
+                var closed = new LostPartition(kind, start, size, label, fromCopy, 1, source);
+                _found.Add(closed);
+                return closed;
+            }
+        }
+
         var volume = new Volume { Kind = kind, Devices = [source], Size = size, Label = label };
         try
         {

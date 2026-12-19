@@ -1,0 +1,1084 @@
+{
+  "array": "zfs-everything",
+  "kernel": "7.0.0-1024-azure",
+  "partitions": [],
+  "members": [
+    {
+      "file": "0.img.br",
+      "serial": "",
+      "memberships": []
+    },
+    {
+      "file": "1.img.br",
+      "serial": "",
+      "memberships": []
+    },
+    {
+      "file": "2.img.br",
+      "serial": "",
+      "memberships": []
+    },
+    {
+      "file": "3.img.br",
+      "serial": "",
+      "memberships": []
+    },
+    {
+      "file": "4.img.br",
+      "serial": "",
+      "memberships": []
+    }
+  ],
+  "files": [
+    {
+      "volume": "vm",
+      "name": "in der Maschine.txt",
+      "size": 588895,
+      "time": 1797686046,
+      "sha256": "b2bc7d3f8b652d2ec96865b68ad8f80e22cca174abe1aed7889e242a747d590f"
+    },
+    {
+      "volume": "",
+      "name": "alt/Ordner mit Leerzeichen/numbers.txt",
+      "size": 938895,
+      "time": 1797686045,
+      "sha256": "771c3995129ed087c7336651f32a510b009e3c9d2190f13bda69d91dd91a257e"
+    },
+    {
+      "volume": "",
+      "name": "alt/Ordner mit Leerzeichen/Übung/tief/file 0.txt",
+      "size": 38,
+      "time": 1797686045,
+      "sha256": "7f7fe4e53b352d0f9eb6f7e17b6135794c72db132cfc3aded5935e6bcdbc0c24"
+    },
+    {
+      "volume": "",
+      "name": "alt/Ordner mit Leerzeichen/Übung/tief/file 1.txt",
+      "size": 38,
+      "time": 1797686045,
+      "sha256": "b0b502e290cfb2fc010425c61aee05e8c056028825debfedd2ff034d849461d9"
+    },
+    {
+      "volume": "",
+      "name": "alt/Ordner mit Leerzeichen/Übung/tief/file 10.txt",
+      "size": 39,
+      "time": 1797686045,
+      "sha256": "6f463277e36d1cc71ceb890c901e0817055d77d8afeb6b36a591ada6284cb1b0"
+    },
+    {
+      "volume": "",
+      "name": "alt/Ordner mit Leerzeichen/Übung/tief/file 11.txt",
+      "size": 39,
+      "time": 1797686045,
+      "sha256": "180debf56d041b688dddfa01c83f48fed2e951b97ebdebdb15fdc6d4dd0f854b"
+    },
+    {
+      "volume": "",
+      "name": "alt/Ordner mit Leerzeichen/Übung/tief/file 2.txt",
+      "size": 38,
+      "time": 1797686045,
+      "sha256": "4095eb2db13903d22459b362bcdb84b77a6a65142b877e94175187da8f8c81d0"
+    },
+    {
+      "volume": "",
+      "name": "alt/Ordner mit Leerzeichen/Übung/tief/file 3.txt",
+      "size": 38,
+      "time": 1797686045,
+      "sha256": "e8cbe22b58913709d39b298a528cb178886643990d28a7637f8fd13d785182e3"
+    },
+    {
+      "volume": "",
+      "name": "alt/Ordner mit Leerzeichen/Übung/tief/file 4.txt",
+      "size": 38,
+      "time": 1797686045,
+      "sha256": "e950430ff04a880dfd729937793a0a397ceca3245118a1cec6947de51f532758"
+    },
+    {
+      "volume": "",
+      "name": "alt/Ordner mit Leerzeichen/Übung/tief/file 5.txt",
+      "size": 38,
+      "time": 1797686045,
+      "sha256": "270beeb626976e82c5cb46f5e292b37378641cb4c56d311b28d84e9470954a51"
+    },
+    {
+      "volume": "",
+      "name": "alt/Ordner mit Leerzeichen/Übung/tief/file 6.txt",
+      "size": 38,
+      "time": 1797686045,
+      "sha256": "c3abbe35ca195eb95e24af19de36d5fbbea3c59ffe7b8be027b2c453a56dda52"
+    },
+    {
+      "volume": "",
+      "name": "alt/Ordner mit Leerzeichen/Übung/tief/file 7.txt",
+      "size": 38,
+      "time": 1797686045,
+      "sha256": "5d0455e971f93a6b09b9d77c59085c7d5d270cb26ae743138649ecb021e3542b"
+    },
+    {
+      "volume": "",
+      "name": "alt/Ordner mit Leerzeichen/Übung/tief/file 8.txt",
+      "size": 38,
+      "time": 1797686045,
+      "sha256": "c29d7dfd01812a4e794d54abe5bf949fc07661c0bc9d062dbb030a19a1f2ddc3"
+    },
+    {
+      "volume": "",
+      "name": "alt/Ordner mit Leerzeichen/Übung/tief/file 9.txt",
+      "size": 38,
+      "time": 1797686045,
+      "sha256": "70b734f6794c723876bdd97d1b41c5ec0c6bcb576e7926ac087eb5186e3b4aa2"
+    },
+    {
+      "volume": "",
+      "name": "alt/Ordner mit Leerzeichen/Übung/tief/tiefer/Größe.txt",
+      "size": 8,
+      "time": 1797686045,
+      "sha256": "b1de61b8108f15d9913e0fa2e6371ed737fbe2be84e63a89ca8ae7a370322371"
+    },
+    {
+      "volume": "",
+      "name": "alt/empty.txt",
+      "size": 0,
+      "time": 1797686045,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "volume": "",
+      "name": "alt/hole.bin",
+      "size": 3145731,
+      "time": 1797686045,
+      "sha256": "224aecff2c0af98c6504162c8e11aff292cdb6d7ded73f3878af8dcfaafb08ef"
+    },
+    {
+      "volume": "",
+      "name": "alt/random.bin",
+      "size": 307200,
+      "time": 1797686045,
+      "sha256": "6dc2ecd9c9f9b285e28a1d1b8e1b2915a9d542d4d447e9a7ddd0b8bf03589d0c"
+    },
+    {
+      "volume": "",
+      "name": "blake3/numbers.txt",
+      "size": 348882,
+      "time": 1797686045,
+      "sha256": "c4c3bc6621ddef683e1eb932bac8897290cae8dc331fd7669c17db704253a272"
+    },
+    {
+      "volume": "",
+      "name": "edonr/numbers.txt",
+      "size": 348882,
+      "time": 1797686045,
+      "sha256": "c4c3bc6621ddef683e1eb932bac8897290cae8dc331fd7669c17db704253a272"
+    },
+    {
+      "volume": "",
+      "name": "fletcher2/numbers.txt",
+      "size": 348882,
+      "time": 1797686045,
+      "sha256": "c4c3bc6621ddef683e1eb932bac8897290cae8dc331fd7669c17db704253a272"
+    },
+    {
+      "volume": "",
+      "name": "gross/Kind/innen.txt",
+      "size": 23,
+      "time": 1797686045,
+      "sha256": "31bc7f1719f56ce5e52eb899ce2b6b79a9f575d28fe646de64a5ec43f1f14f7f"
+    },
+    {
+      "volume": "",
+      "name": "gross/gross.bin",
+      "size": 5652480,
+      "time": 1797686045,
+      "sha256": "e5fcb497e36687eba08ccad2184e0d4e0cb157f9ce767a8089b887f9a3169c96"
+    },
+    {
+      "volume": "",
+      "name": "gzip/Ordner mit Leerzeichen/numbers.txt",
+      "size": 938895,
+      "time": 1797686045,
+      "sha256": "771c3995129ed087c7336651f32a510b009e3c9d2190f13bda69d91dd91a257e"
+    },
+    {
+      "volume": "",
+      "name": "gzip/Ordner mit Leerzeichen/Übung/tief/file 0.txt",
+      "size": 39,
+      "time": 1797686045,
+      "sha256": "b2a121db2dcbaf3da1d62117e8513e0ca7d0332e2c7c68c2be5be3ec3835ab10"
+    },
+    {
+      "volume": "",
+      "name": "gzip/Ordner mit Leerzeichen/Übung/tief/file 1.txt",
+      "size": 39,
+      "time": 1797686045,
+      "sha256": "8d366ec69262c3d592ca14313e944b9e939d8fdd58715d00eeb982bf12fdb11a"
+    },
+    {
+      "volume": "",
+      "name": "gzip/Ordner mit Leerzeichen/Übung/tief/file 10.txt",
+      "size": 40,
+      "time": 1797686045,
+      "sha256": "b51991220a0e0fdaa55dabc1b12022bc53c4881a1346d32273a27b02115cb062"
+    },
+    {
+      "volume": "",
+      "name": "gzip/Ordner mit Leerzeichen/Übung/tief/file 11.txt",
+      "size": 40,
+      "time": 1797686045,
+      "sha256": "3bd8e0427592c0b05d3eb894b287f25b15f945c1506bfd0136b5136dfe380e22"
+    },
+    {
+      "volume": "",
+      "name": "gzip/Ordner mit Leerzeichen/Übung/tief/file 2.txt",
+      "size": 39,
+      "time": 1797686045,
+      "sha256": "e5ec1bdd876272f1b780b9354fec2accb087b32204f2b7e2058b5e697ca96c48"
+    },
+    {
+      "volume": "",
+      "name": "gzip/Ordner mit Leerzeichen/Übung/tief/file 3.txt",
+      "size": 39,
+      "time": 1797686045,
+      "sha256": "aed27d327b4bcd42ed772ef71116a2c21a0960fa6925da9b4adf1b9e83fb036d"
+    },
+    {
+      "volume": "",
+      "name": "gzip/Ordner mit Leerzeichen/Übung/tief/file 4.txt",
+      "size": 39,
+      "time": 1797686045,
+      "sha256": "a079f608824f1e9c06d11e7183c6b68eb660d27a59acbeaa5ec1b5c6708f1e01"
+    },
+    {
+      "volume": "",
+      "name": "gzip/Ordner mit Leerzeichen/Übung/tief/file 5.txt",
+      "size": 39,
+      "time": 1797686045,
+      "sha256": "b3cff9460abc72b633b17d70df06775c089b3d6c0d2b89214deb338f5e8fa448"
+    },
+    {
+      "volume": "",
+      "name": "gzip/Ordner mit Leerzeichen/Übung/tief/file 6.txt",
+      "size": 39,
+      "time": 1797686045,
+      "sha256": "4f41a1f9245605c9c21e43b586d4ecfa5e0f47213e124f0bc5fdf228765804eb"
+    },
+    {
+      "volume": "",
+      "name": "gzip/Ordner mit Leerzeichen/Übung/tief/file 7.txt",
+      "size": 39,
+      "time": 1797686045,
+      "sha256": "7bf09ed91fc3b64030bee3b5328495c42942185d608bba6a1970a449d280b802"
+    },
+    {
+      "volume": "",
+      "name": "gzip/Ordner mit Leerzeichen/Übung/tief/file 8.txt",
+      "size": 39,
+      "time": 1797686045,
+      "sha256": "2d0891aa20805602eeec3963dd4a5fcb763e53ae3f7d22bd6a5b6123c9b464eb"
+    },
+    {
+      "volume": "",
+      "name": "gzip/Ordner mit Leerzeichen/Übung/tief/file 9.txt",
+      "size": 39,
+      "time": 1797686045,
+      "sha256": "69507a126834fb72b26e0d52e3777d4fe760a49494877661b136223d9b3b4d8c"
+    },
+    {
+      "volume": "",
+      "name": "gzip/Ordner mit Leerzeichen/Übung/tief/tiefer/Größe.txt",
+      "size": 8,
+      "time": 1797686045,
+      "sha256": "b1de61b8108f15d9913e0fa2e6371ed737fbe2be84e63a89ca8ae7a370322371"
+    },
+    {
+      "volume": "",
+      "name": "gzip/empty.txt",
+      "size": 0,
+      "time": 1797686045,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "volume": "",
+      "name": "gzip/hole.bin",
+      "size": 3145731,
+      "time": 1797686045,
+      "sha256": "224aecff2c0af98c6504162c8e11aff292cdb6d7ded73f3878af8dcfaafb08ef"
+    },
+    {
+      "volume": "",
+      "name": "gzip/random.bin",
+      "size": 307200,
+      "time": 1797686045,
+      "sha256": "275f4a7c4b7e301e1c39e9c6790203d2f737fe99f12b27db92fd2922043d2377"
+    },
+    {
+      "volume": "",
+      "name": "klon/Ordner mit Leerzeichen/numbers.txt",
+      "size": 938895,
+      "time": 1797686045,
+      "sha256": "771c3995129ed087c7336651f32a510b009e3c9d2190f13bda69d91dd91a257e"
+    },
+    {
+      "volume": "",
+      "name": "klon/Ordner mit Leerzeichen/Übung/tief/file 0.txt",
+      "size": 39,
+      "time": 1797686045,
+      "sha256": "6b81d21fbee08c74dc7afafa611fdcd5a597464257828422b680c5599ca6576e"
+    },
+    {
+      "volume": "",
+      "name": "klon/Ordner mit Leerzeichen/Übung/tief/file 1.txt",
+      "size": 39,
+      "time": 1797686045,
+      "sha256": "88627a8f8bd2322a872a4882fa686dbd709bc8f2040d0a5a20aa286b61b67f68"
+    },
+    {
+      "volume": "",
+      "name": "klon/Ordner mit Leerzeichen/Übung/tief/file 10.txt",
+      "size": 40,
+      "time": 1797686045,
+      "sha256": "50cdd173a6b01c0d954bfa9d55fa9bce3e036c1a95d9af31cd9c93d61accc5ee"
+    },
+    {
+      "volume": "",
+      "name": "klon/Ordner mit Leerzeichen/Übung/tief/file 11.txt",
+      "size": 40,
+      "time": 1797686045,
+      "sha256": "58929a15eeb7186b92823f21aea64011bd2e116f3948efcc8632bae588d52e29"
+    },
+    {
+      "volume": "",
+      "name": "klon/Ordner mit Leerzeichen/Übung/tief/file 2.txt",
+      "size": 39,
+      "time": 1797686045,
+      "sha256": "4f03efa2361bca62475147ab1df10fcb548f831e95bd283dc8101e7f6d6e05e4"
+    },
+    {
+      "volume": "",
+      "name": "klon/Ordner mit Leerzeichen/Übung/tief/file 3.txt",
+      "size": 39,
+      "time": 1797686045,
+      "sha256": "7ab2aa76fadb7cd7a273e582cab486d2f36fac4564339ec017efacf7b7ebbbb2"
+    },
+    {
+      "volume": "",
+      "name": "klon/Ordner mit Leerzeichen/Übung/tief/file 4.txt",
+      "size": 39,
+      "time": 1797686045,
+      "sha256": "6d8d9c4d379eafd3830ae7619a0a084ad750dd3e8dea04f747084f69613baed6"
+    },
+    {
+      "volume": "",
+      "name": "klon/Ordner mit Leerzeichen/Übung/tief/file 5.txt",
+      "size": 39,
+      "time": 1797686045,
+      "sha256": "a2ba919f3ae1e2d01c2b289a1dc73d44af278984d1a6987b7a46d3a23073da4c"
+    },
+    {
+      "volume": "",
+      "name": "klon/Ordner mit Leerzeichen/Übung/tief/file 6.txt",
+      "size": 39,
+      "time": 1797686045,
+      "sha256": "997edff718c5d9d98f41bc85bfe5112ff71e007d9091a01c1c5fb531446e9033"
+    },
+    {
+      "volume": "",
+      "name": "klon/Ordner mit Leerzeichen/Übung/tief/file 7.txt",
+      "size": 39,
+      "time": 1797686045,
+      "sha256": "8cfc6c115c656da8fdea2686dbec24930b22d74f0567747ea05334228456869d"
+    },
+    {
+      "volume": "",
+      "name": "klon/Ordner mit Leerzeichen/Übung/tief/file 8.txt",
+      "size": 39,
+      "time": 1797686045,
+      "sha256": "9b81406b43fc48405fd35e468f0cfbc41722e46ae7c73faddca131b6cf3a83a5"
+    },
+    {
+      "volume": "",
+      "name": "klon/Ordner mit Leerzeichen/Übung/tief/file 9.txt",
+      "size": 39,
+      "time": 1797686045,
+      "sha256": "a0e6a1ac5061abee5eac066563f2c91a0547b10167cadd8eb73597270547be01"
+    },
+    {
+      "volume": "",
+      "name": "klon/Ordner mit Leerzeichen/Übung/tief/tiefer/Größe.txt",
+      "size": 8,
+      "time": 1797686045,
+      "sha256": "b1de61b8108f15d9913e0fa2e6371ed737fbe2be84e63a89ca8ae7a370322371"
+    },
+    {
+      "volume": "",
+      "name": "klon/empty.txt",
+      "size": 0,
+      "time": 1797686045,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "volume": "",
+      "name": "klon/hole.bin",
+      "size": 3145731,
+      "time": 1797686045,
+      "sha256": "224aecff2c0af98c6504162c8e11aff292cdb6d7ded73f3878af8dcfaafb08ef"
+    },
+    {
+      "volume": "",
+      "name": "klon/neu.txt",
+      "size": 18,
+      "time": 1797686046,
+      "sha256": "1f80c7a3e683fdaaa06a7b133bfd5be34194ba31900b7cb0898f91fd4c43cfb8"
+    },
+    {
+      "volume": "",
+      "name": "klon/random.bin",
+      "size": 307200,
+      "time": 1797686045,
+      "sha256": "e8ea56187b489d617abfd32e4f81a5d3cc530ef9561b87415bec3bfac055f44e"
+    },
+    {
+      "volume": "",
+      "name": "lzjb/Ordner mit Leerzeichen/numbers.txt",
+      "size": 938895,
+      "time": 1797686045,
+      "sha256": "771c3995129ed087c7336651f32a510b009e3c9d2190f13bda69d91dd91a257e"
+    },
+    {
+      "volume": "",
+      "name": "lzjb/Ordner mit Leerzeichen/Übung/tief/file 0.txt",
+      "size": 39,
+      "time": 1797686045,
+      "sha256": "67e6052d6c88a57f5ab8b3dbf49ff22e9fd23af857c58a6ea679be635303a74b"
+    },
+    {
+      "volume": "",
+      "name": "lzjb/Ordner mit Leerzeichen/Übung/tief/file 1.txt",
+      "size": 39,
+      "time": 1797686045,
+      "sha256": "3560dbfb3d0a4469aa5de482a606fbebcddbabf58fc49b0367e5b3acc632cd68"
+    },
+    {
+      "volume": "",
+      "name": "lzjb/Ordner mit Leerzeichen/Übung/tief/file 10.txt",
+      "size": 40,
+      "time": 1797686045,
+      "sha256": "2f3a5d8d87000920d4d43bb5c0dccedba793bef868c544083be9500978d2426a"
+    },
+    {
+      "volume": "",
+      "name": "lzjb/Ordner mit Leerzeichen/Übung/tief/file 11.txt",
+      "size": 40,
+      "time": 1797686045,
+      "sha256": "4155d0044d8918a624a78cd18e6a32c5b6bd502bae10a38341890c7cbb363f2b"
+    },
+    {
+      "volume": "",
+      "name": "lzjb/Ordner mit Leerzeichen/Übung/tief/file 2.txt",
+      "size": 39,
+      "time": 1797686045,
+      "sha256": "67f09612781dc26a010a3719ea6f27fb795912387be1e52ab75277f13cec736a"
+    },
+    {
+      "volume": "",
+      "name": "lzjb/Ordner mit Leerzeichen/Übung/tief/file 3.txt",
+      "size": 39,
+      "time": 1797686045,
+      "sha256": "8005dcc83ba7860a00c4d8f705d37aca9840cbfcbe97f266a7bd421a503c582b"
+    },
+    {
+      "volume": "",
+      "name": "lzjb/Ordner mit Leerzeichen/Übung/tief/file 4.txt",
+      "size": 39,
+      "time": 1797686045,
+      "sha256": "42f95014e9acb840ba70303d0342101295303476d80911f6b85b405c68cdf4dc"
+    },
+    {
+      "volume": "",
+      "name": "lzjb/Ordner mit Leerzeichen/Übung/tief/file 5.txt",
+      "size": 39,
+      "time": 1797686045,
+      "sha256": "e42581372b5ad60407fbb1ba565a68ac34cc9cd8611c8cb7afe995f8959faf65"
+    },
+    {
+      "volume": "",
+      "name": "lzjb/Ordner mit Leerzeichen/Übung/tief/file 6.txt",
+      "size": 39,
+      "time": 1797686045,
+      "sha256": "3e120bbb9e8c1bed42aebb7b394362f9b0619c66d1fca9cabb4e578d3a836c5e"
+    },
+    {
+      "volume": "",
+      "name": "lzjb/Ordner mit Leerzeichen/Übung/tief/file 7.txt",
+      "size": 39,
+      "time": 1797686045,
+      "sha256": "c73ec043b18476a4a16a54e2080f51b4a45fa71c48d24e35b3c18a87ebe15abe"
+    },
+    {
+      "volume": "",
+      "name": "lzjb/Ordner mit Leerzeichen/Übung/tief/file 8.txt",
+      "size": 39,
+      "time": 1797686045,
+      "sha256": "43a8985c01cb2c006f354831a090ab9e9661cd5f5e21d7820522fceff94f8be2"
+    },
+    {
+      "volume": "",
+      "name": "lzjb/Ordner mit Leerzeichen/Übung/tief/file 9.txt",
+      "size": 39,
+      "time": 1797686045,
+      "sha256": "ec5ca7ea89e6526c737d0ffe9cb3b92a5683fe570f0fa2e82990baf700486127"
+    },
+    {
+      "volume": "",
+      "name": "lzjb/Ordner mit Leerzeichen/Übung/tief/tiefer/Größe.txt",
+      "size": 8,
+      "time": 1797686045,
+      "sha256": "b1de61b8108f15d9913e0fa2e6371ed737fbe2be84e63a89ca8ae7a370322371"
+    },
+    {
+      "volume": "",
+      "name": "lzjb/empty.txt",
+      "size": 0,
+      "time": 1797686045,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "volume": "",
+      "name": "lzjb/hole.bin",
+      "size": 3145731,
+      "time": 1797686045,
+      "sha256": "224aecff2c0af98c6504162c8e11aff292cdb6d7ded73f3878af8dcfaafb08ef"
+    },
+    {
+      "volume": "",
+      "name": "lzjb/random.bin",
+      "size": 307200,
+      "time": 1797686045,
+      "sha256": "c952620fee349170154b30d7d8431e763e67bbb29290562619c0439db5d9a07e"
+    },
+    {
+      "volume": "",
+      "name": "off/Ordner mit Leerzeichen/numbers.txt",
+      "size": 938895,
+      "time": 1797686045,
+      "sha256": "771c3995129ed087c7336651f32a510b009e3c9d2190f13bda69d91dd91a257e"
+    },
+    {
+      "volume": "",
+      "name": "off/Ordner mit Leerzeichen/Übung/tief/file 0.txt",
+      "size": 38,
+      "time": 1797686045,
+      "sha256": "bcd84bbe4f3dbeaae0384373ba5b06c7592255c81fda5c7e638844eb7ede2dcf"
+    },
+    {
+      "volume": "",
+      "name": "off/Ordner mit Leerzeichen/Übung/tief/file 1.txt",
+      "size": 38,
+      "time": 1797686045,
+      "sha256": "425a990416dff720fabefe79808fc50f1e9579a2ea4d9c67ab6d5ccfc8c12bbd"
+    },
+    {
+      "volume": "",
+      "name": "off/Ordner mit Leerzeichen/Übung/tief/file 10.txt",
+      "size": 39,
+      "time": 1797686045,
+      "sha256": "90ea1de2e80302b3c2d916b0fd601afe23e3d0110b5a0059349bdd55383fa934"
+    },
+    {
+      "volume": "",
+      "name": "off/Ordner mit Leerzeichen/Übung/tief/file 11.txt",
+      "size": 39,
+      "time": 1797686045,
+      "sha256": "faaa1567a4ba88587f693f19813ec49179ad26cb19eb5c5542cc1bf2e13b4ed8"
+    },
+    {
+      "volume": "",
+      "name": "off/Ordner mit Leerzeichen/Übung/tief/file 2.txt",
+      "size": 38,
+      "time": 1797686045,
+      "sha256": "04063bde99032318045c2bfde5101a17bc5140c57245fd2308a7c2042308b208"
+    },
+    {
+      "volume": "",
+      "name": "off/Ordner mit Leerzeichen/Übung/tief/file 3.txt",
+      "size": 38,
+      "time": 1797686045,
+      "sha256": "c5c0961d54e9dc1c60e775a20d3ea82200e360115dd38972efce048d6e48f40e"
+    },
+    {
+      "volume": "",
+      "name": "off/Ordner mit Leerzeichen/Übung/tief/file 4.txt",
+      "size": 38,
+      "time": 1797686045,
+      "sha256": "e26d6c0fc7912d75084873186021ff993e628474f46bf13be3ac8c0899972368"
+    },
+    {
+      "volume": "",
+      "name": "off/Ordner mit Leerzeichen/Übung/tief/file 5.txt",
+      "size": 38,
+      "time": 1797686045,
+      "sha256": "d60812ecde1b5731e61826bd1077814efafdd2bde2279e75c342ebc9fdd70ad1"
+    },
+    {
+      "volume": "",
+      "name": "off/Ordner mit Leerzeichen/Übung/tief/file 6.txt",
+      "size": 38,
+      "time": 1797686045,
+      "sha256": "a4279792a8dda891d6cb83bd28e38a79e217803dd83d82f26ca59bd5bd5d53e5"
+    },
+    {
+      "volume": "",
+      "name": "off/Ordner mit Leerzeichen/Übung/tief/file 7.txt",
+      "size": 38,
+      "time": 1797686045,
+      "sha256": "d19a2b777ecbd4f73ac01aeabca186df4b604cb9b39b88010b9ed56ae4bb321f"
+    },
+    {
+      "volume": "",
+      "name": "off/Ordner mit Leerzeichen/Übung/tief/file 8.txt",
+      "size": 38,
+      "time": 1797686045,
+      "sha256": "b933f593f4d3b100505522e4805caf40f89092326cae94b930f9f5eabac38f6a"
+    },
+    {
+      "volume": "",
+      "name": "off/Ordner mit Leerzeichen/Übung/tief/file 9.txt",
+      "size": 38,
+      "time": 1797686045,
+      "sha256": "b00452a30b617c9fbe80ebf09e1bf175ee1fcef93626bc2b5cb29450ea36f2ce"
+    },
+    {
+      "volume": "",
+      "name": "off/Ordner mit Leerzeichen/Übung/tief/tiefer/Größe.txt",
+      "size": 8,
+      "time": 1797686045,
+      "sha256": "b1de61b8108f15d9913e0fa2e6371ed737fbe2be84e63a89ca8ae7a370322371"
+    },
+    {
+      "volume": "",
+      "name": "off/empty.txt",
+      "size": 0,
+      "time": 1797686045,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "volume": "",
+      "name": "off/hole.bin",
+      "size": 3145731,
+      "time": 1797686045,
+      "sha256": "224aecff2c0af98c6504162c8e11aff292cdb6d7ded73f3878af8dcfaafb08ef"
+    },
+    {
+      "volume": "",
+      "name": "off/random.bin",
+      "size": 307200,
+      "time": 1797686045,
+      "sha256": "e249aa39094dc36aac7c30d3fad2af7d2bceaaef0452bc0d463a219e570ee91f"
+    },
+    {
+      "volume": "",
+      "name": "other.txt",
+      "size": 530,
+      "time": 1797686040,
+      "sha256": "d00c34bcd96be9722d262fe2da1c29ebd273056ba18d6fad936a012c8f2348be"
+    },
+    {
+      "volume": "",
+      "name": "pieces.bin",
+      "size": 4200000,
+      "time": 1797686040,
+      "sha256": "ffde34b001af5d03085b92a26ef2822fcc1c42457e8117a327a98c57e009e5a9"
+    },
+    {
+      "volume": "",
+      "name": "sha256/numbers.txt",
+      "size": 348882,
+      "time": 1797686045,
+      "sha256": "c4c3bc6621ddef683e1eb932bac8897290cae8dc331fd7669c17db704253a272"
+    },
+    {
+      "volume": "",
+      "name": "sha512/numbers.txt",
+      "size": 348882,
+      "time": 1797686045,
+      "sha256": "c4c3bc6621ddef683e1eb932bac8897290cae8dc331fd7669c17db704253a272"
+    },
+    {
+      "volume": "",
+      "name": "skein/numbers.txt",
+      "size": 348882,
+      "time": 1797686045,
+      "sha256": "c4c3bc6621ddef683e1eb932bac8897290cae8dc331fd7669c17db704253a272"
+    },
+    {
+      "volume": "",
+      "name": "zle/Ordner mit Leerzeichen/numbers.txt",
+      "size": 938895,
+      "time": 1797686045,
+      "sha256": "771c3995129ed087c7336651f32a510b009e3c9d2190f13bda69d91dd91a257e"
+    },
+    {
+      "volume": "",
+      "name": "zle/Ordner mit Leerzeichen/Übung/tief/file 0.txt",
+      "size": 38,
+      "time": 1797686045,
+      "sha256": "a72192fc7af945aa98cc9281f13f4734bfd81d8a510261b318c380397db36fb7"
+    },
+    {
+      "volume": "",
+      "name": "zle/Ordner mit Leerzeichen/Übung/tief/file 1.txt",
+      "size": 38,
+      "time": 1797686045,
+      "sha256": "0200f8aeebfbc78630de284bf9422dfc8fec2fe16f65667fb3a14d4a7bb5779b"
+    },
+    {
+      "volume": "",
+      "name": "zle/Ordner mit Leerzeichen/Übung/tief/file 10.txt",
+      "size": 39,
+      "time": 1797686045,
+      "sha256": "260b9dbdacbfcf110b50cf30d50160fe7770c545f0620da32f45174cb906dcc9"
+    },
+    {
+      "volume": "",
+      "name": "zle/Ordner mit Leerzeichen/Übung/tief/file 11.txt",
+      "size": 39,
+      "time": 1797686045,
+      "sha256": "4e0b5a77134bff9f33b85ae0cf3db28afd13e6510a4d7abfdc1731403fc202e2"
+    },
+    {
+      "volume": "",
+      "name": "zle/Ordner mit Leerzeichen/Übung/tief/file 2.txt",
+      "size": 38,
+      "time": 1797686045,
+      "sha256": "97ec6db37471dd5bdd1d9e2cbeeab4d11dc70c2603a9990f05684138dc81cb7b"
+    },
+    {
+      "volume": "",
+      "name": "zle/Ordner mit Leerzeichen/Übung/tief/file 3.txt",
+      "size": 38,
+      "time": 1797686045,
+      "sha256": "16fca81236b47ca25234e2280c055a6f84eb850b4da5febe446a8d4aec787238"
+    },
+    {
+      "volume": "",
+      "name": "zle/Ordner mit Leerzeichen/Übung/tief/file 4.txt",
+      "size": 38,
+      "time": 1797686045,
+      "sha256": "8d7edd1cbfc4c8fdd4197b77221ec3efff04515c68fa12548d4b7695aa145826"
+    },
+    {
+      "volume": "",
+      "name": "zle/Ordner mit Leerzeichen/Übung/tief/file 5.txt",
+      "size": 38,
+      "time": 1797686045,
+      "sha256": "1caab91267fc0ec5c30300b5f0c000c76e530b75370c5d3cc55645d3f01a3d23"
+    },
+    {
+      "volume": "",
+      "name": "zle/Ordner mit Leerzeichen/Übung/tief/file 6.txt",
+      "size": 38,
+      "time": 1797686045,
+      "sha256": "ef71ab31a3271bc15f04376d2560f3e8d13ddcc0436e96e283ccc6d666dbaa73"
+    },
+    {
+      "volume": "",
+      "name": "zle/Ordner mit Leerzeichen/Übung/tief/file 7.txt",
+      "size": 38,
+      "time": 1797686045,
+      "sha256": "b9ac97297639b03de1036063145790a143ae8a34b2d48dbf208f565ca58c99cb"
+    },
+    {
+      "volume": "",
+      "name": "zle/Ordner mit Leerzeichen/Übung/tief/file 8.txt",
+      "size": 38,
+      "time": 1797686045,
+      "sha256": "854cd9ba2783c4d1441d3647b38ac77fdfe9dd0d682b6a58b11789231cfa7972"
+    },
+    {
+      "volume": "",
+      "name": "zle/Ordner mit Leerzeichen/Übung/tief/file 9.txt",
+      "size": 38,
+      "time": 1797686045,
+      "sha256": "49e21559f84dde112e126ed35fb14465556084b24dffd6d97550bb87a7e57d7a"
+    },
+    {
+      "volume": "",
+      "name": "zle/Ordner mit Leerzeichen/Übung/tief/tiefer/Größe.txt",
+      "size": 8,
+      "time": 1797686045,
+      "sha256": "b1de61b8108f15d9913e0fa2e6371ed737fbe2be84e63a89ca8ae7a370322371"
+    },
+    {
+      "volume": "",
+      "name": "zle/empty.txt",
+      "size": 0,
+      "time": 1797686045,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "volume": "",
+      "name": "zle/hole.bin",
+      "size": 3145731,
+      "time": 1797686045,
+      "sha256": "224aecff2c0af98c6504162c8e11aff292cdb6d7ded73f3878af8dcfaafb08ef"
+    },
+    {
+      "volume": "",
+      "name": "zle/random.bin",
+      "size": 307200,
+      "time": 1797686045,
+      "sha256": "0f303fc18c89bbb6331d729c2052669a85e1adb5d07346ea3c85e7a058ce4066"
+    },
+    {
+      "volume": "",
+      "name": "zstd/Ordner mit Leerzeichen/numbers.txt",
+      "size": 938895,
+      "time": 1797686045,
+      "sha256": "771c3995129ed087c7336651f32a510b009e3c9d2190f13bda69d91dd91a257e"
+    },
+    {
+      "volume": "",
+      "name": "zstd/Ordner mit Leerzeichen/Übung/tief/file 0.txt",
+      "size": 39,
+      "time": 1797686045,
+      "sha256": "6b81d21fbee08c74dc7afafa611fdcd5a597464257828422b680c5599ca6576e"
+    },
+    {
+      "volume": "",
+      "name": "zstd/Ordner mit Leerzeichen/Übung/tief/file 1.txt",
+      "size": 39,
+      "time": 1797686045,
+      "sha256": "88627a8f8bd2322a872a4882fa686dbd709bc8f2040d0a5a20aa286b61b67f68"
+    },
+    {
+      "volume": "",
+      "name": "zstd/Ordner mit Leerzeichen/Übung/tief/file 10.txt",
+      "size": 40,
+      "time": 1797686045,
+      "sha256": "50cdd173a6b01c0d954bfa9d55fa9bce3e036c1a95d9af31cd9c93d61accc5ee"
+    },
+    {
+      "volume": "",
+      "name": "zstd/Ordner mit Leerzeichen/Übung/tief/file 11.txt",
+      "size": 40,
+      "time": 1797686045,
+      "sha256": "58929a15eeb7186b92823f21aea64011bd2e116f3948efcc8632bae588d52e29"
+    },
+    {
+      "volume": "",
+      "name": "zstd/Ordner mit Leerzeichen/Übung/tief/file 2.txt",
+      "size": 39,
+      "time": 1797686045,
+      "sha256": "4f03efa2361bca62475147ab1df10fcb548f831e95bd283dc8101e7f6d6e05e4"
+    },
+    {
+      "volume": "",
+      "name": "zstd/Ordner mit Leerzeichen/Übung/tief/file 3.txt",
+      "size": 39,
+      "time": 1797686045,
+      "sha256": "7ab2aa76fadb7cd7a273e582cab486d2f36fac4564339ec017efacf7b7ebbbb2"
+    },
+    {
+      "volume": "",
+      "name": "zstd/Ordner mit Leerzeichen/Übung/tief/file 4.txt",
+      "size": 39,
+      "time": 1797686045,
+      "sha256": "6d8d9c4d379eafd3830ae7619a0a084ad750dd3e8dea04f747084f69613baed6"
+    },
+    {
+      "volume": "",
+      "name": "zstd/Ordner mit Leerzeichen/Übung/tief/file 5.txt",
+      "size": 39,
+      "time": 1797686045,
+      "sha256": "a2ba919f3ae1e2d01c2b289a1dc73d44af278984d1a6987b7a46d3a23073da4c"
+    },
+    {
+      "volume": "",
+      "name": "zstd/Ordner mit Leerzeichen/Übung/tief/file 6.txt",
+      "size": 39,
+      "time": 1797686045,
+      "sha256": "997edff718c5d9d98f41bc85bfe5112ff71e007d9091a01c1c5fb531446e9033"
+    },
+    {
+      "volume": "",
+      "name": "zstd/Ordner mit Leerzeichen/Übung/tief/file 7.txt",
+      "size": 39,
+      "time": 1797686045,
+      "sha256": "8cfc6c115c656da8fdea2686dbec24930b22d74f0567747ea05334228456869d"
+    },
+    {
+      "volume": "",
+      "name": "zstd/Ordner mit Leerzeichen/Übung/tief/file 8.txt",
+      "size": 39,
+      "time": 1797686045,
+      "sha256": "9b81406b43fc48405fd35e468f0cfbc41722e46ae7c73faddca131b6cf3a83a5"
+    },
+    {
+      "volume": "",
+      "name": "zstd/Ordner mit Leerzeichen/Übung/tief/file 9.txt",
+      "size": 39,
+      "time": 1797686045,
+      "sha256": "a0e6a1ac5061abee5eac066563f2c91a0547b10167cadd8eb73597270547be01"
+    },
+    {
+      "volume": "",
+      "name": "zstd/Ordner mit Leerzeichen/Übung/tief/tiefer/Größe.txt",
+      "size": 8,
+      "time": 1797686045,
+      "sha256": "b1de61b8108f15d9913e0fa2e6371ed737fbe2be84e63a89ca8ae7a370322371"
+    },
+    {
+      "volume": "",
+      "name": "zstd/after.txt",
+      "size": 19,
+      "time": 1797686046,
+      "sha256": "a17a27160b01ffc18f2693208b3a86ec1717f6130ac59e13b2565800de04b869"
+    },
+    {
+      "volume": "",
+      "name": "zstd/empty.txt",
+      "size": 0,
+      "time": 1797686045,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "volume": "",
+      "name": "zstd/hole.bin",
+      "size": 3145731,
+      "time": 1797686045,
+      "sha256": "224aecff2c0af98c6504162c8e11aff292cdb6d7ded73f3878af8dcfaafb08ef"
+    },
+    {
+      "volume": "",
+      "name": "viele/",
+      "size": 400,
+      "sha256": "f1c1cb0da3f38b4e646b36f840422b6b6ede15ad76b72b0b7d237fe2b18f1b04"
+    },
+    {
+      "volume": "zstd@gestern",
+      "name": "Ordner mit Leerzeichen/numbers.txt",
+      "size": 938895,
+      "time": 1797686045,
+      "sha256": "771c3995129ed087c7336651f32a510b009e3c9d2190f13bda69d91dd91a257e"
+    },
+    {
+      "volume": "zstd@gestern",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 0.txt",
+      "size": 39,
+      "time": 1797686045,
+      "sha256": "6b81d21fbee08c74dc7afafa611fdcd5a597464257828422b680c5599ca6576e"
+    },
+    {
+      "volume": "zstd@gestern",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 1.txt",
+      "size": 39,
+      "time": 1797686045,
+      "sha256": "88627a8f8bd2322a872a4882fa686dbd709bc8f2040d0a5a20aa286b61b67f68"
+    },
+    {
+      "volume": "zstd@gestern",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 10.txt",
+      "size": 40,
+      "time": 1797686045,
+      "sha256": "50cdd173a6b01c0d954bfa9d55fa9bce3e036c1a95d9af31cd9c93d61accc5ee"
+    },
+    {
+      "volume": "zstd@gestern",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 11.txt",
+      "size": 40,
+      "time": 1797686045,
+      "sha256": "58929a15eeb7186b92823f21aea64011bd2e116f3948efcc8632bae588d52e29"
+    },
+    {
+      "volume": "zstd@gestern",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 2.txt",
+      "size": 39,
+      "time": 1797686045,
+      "sha256": "4f03efa2361bca62475147ab1df10fcb548f831e95bd283dc8101e7f6d6e05e4"
+    },
+    {
+      "volume": "zstd@gestern",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 3.txt",
+      "size": 39,
+      "time": 1797686045,
+      "sha256": "7ab2aa76fadb7cd7a273e582cab486d2f36fac4564339ec017efacf7b7ebbbb2"
+    },
+    {
+      "volume": "zstd@gestern",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 4.txt",
+      "size": 39,
+      "time": 1797686045,
+      "sha256": "6d8d9c4d379eafd3830ae7619a0a084ad750dd3e8dea04f747084f69613baed6"
+    },
+    {
+      "volume": "zstd@gestern",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 5.txt",
+      "size": 39,
+      "time": 1797686045,
+      "sha256": "a2ba919f3ae1e2d01c2b289a1dc73d44af278984d1a6987b7a46d3a23073da4c"
+    },
+    {
+      "volume": "zstd@gestern",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 6.txt",
+      "size": 39,
+      "time": 1797686045,
+      "sha256": "997edff718c5d9d98f41bc85bfe5112ff71e007d9091a01c1c5fb531446e9033"
+    },
+    {
+      "volume": "zstd@gestern",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 7.txt",
+      "size": 39,
+      "time": 1797686045,
+      "sha256": "8cfc6c115c656da8fdea2686dbec24930b22d74f0567747ea05334228456869d"
+    },
+    {
+      "volume": "zstd@gestern",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 8.txt",
+      "size": 39,
+      "time": 1797686045,
+      "sha256": "9b81406b43fc48405fd35e468f0cfbc41722e46ae7c73faddca131b6cf3a83a5"
+    },
+    {
+      "volume": "zstd@gestern",
+      "name": "Ordner mit Leerzeichen/Übung/tief/file 9.txt",
+      "size": 39,
+      "time": 1797686045,
+      "sha256": "a0e6a1ac5061abee5eac066563f2c91a0547b10167cadd8eb73597270547be01"
+    },
+    {
+      "volume": "zstd@gestern",
+      "name": "Ordner mit Leerzeichen/Übung/tief/tiefer/Größe.txt",
+      "size": 8,
+      "time": 1797686045,
+      "sha256": "b1de61b8108f15d9913e0fa2e6371ed737fbe2be84e63a89ca8ae7a370322371"
+    },
+    {
+      "volume": "zstd@gestern",
+      "name": "empty.txt",
+      "size": 0,
+      "time": 1797686045,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "volume": "zstd@gestern",
+      "name": "hole.bin",
+      "size": 3145731,
+      "time": 1797686045,
+      "sha256": "224aecff2c0af98c6504162c8e11aff292cdb6d7ded73f3878af8dcfaafb08ef"
+    },
+    {
+      "volume": "zstd@gestern",
+      "name": "random.bin",
+      "size": 307200,
+      "time": 1797686045,
+      "sha256": "e8ea56187b489d617abfd32e4f81a5d3cc530ef9561b87415bec3bfac055f44e"
+    }
+  ],
+  "reports": {
+    "zfs list": "NAME                       TYPE         USED  VERSION\nfixture_pool               filesystem  58.3M  5\nfixture_pool/alt           filesystem  1.14M  4\nfixture_pool/blake3        filesystem   440K  5\nfixture_pool/edonr         filesystem   440K  5\nfixture_pool/fletcher2     filesystem   440K  5\nfixture_pool/geheim        filesystem   320K  5\nfixture_pool/gross         filesystem   845K  5\nfixture_pool/gross/Kind    filesystem   170K  5\nfixture_pool/gzip          filesystem   952K  5\nfixture_pool/klon          filesystem   128K  5\nfixture_pool/lzjb          filesystem  1.10M  5\nfixture_pool/off           filesystem  1.84M  5\nfixture_pool/sha256        filesystem   440K  5\nfixture_pool/sha512        filesystem   440K  5\nfixture_pool/skein         filesystem   440K  5\nfixture_pool/vm            volume      45.2M  -\nfixture_pool/zle           filesystem  1.47M  5\nfixture_pool/zstd          filesystem   838K  5\nfixture_pool/zstd@gestern  snapshot     447K  5\n",
+    "zdb -l 0": "------------------------------------\nLABEL 0 \n------------------------------------\n    version: 5000\n    name: 'fixture_pool'\n    state: 1\n    txg: 92\n    pool_guid: 944434999070332563\n    errata: 0\n    min_alloc: 4096\n    max_alloc: 4096\n    hostid: 785433641\n    hostname: 'runnervmee2he'\n    top_guid: 4156713055863346191\n    guid: 2752445512088051265\n    vdev_children: 1\n    vdev_tree:\n        type: 'raidz'\n        id: 0\n        guid: 4156713055863346191\n        nparity: 2\n        metaslab_array: 73\n        metaslab_shift: 26\n        ashift: 12\n        asize: 983040000\n        min_alloc: 4096\n        is_log: 0\n        create_txg: 4\n        children[0]:\n            type: 'file'\n            id: 0\n            guid: 2752445512088051265\n            path: '/tmp/tmp.T93aUyqkkN/0.img'\n            create_txg: 4\n        children[1]:\n            type: 'file'\n            id: 1\n            guid: 9555650268938418112\n            path: '/tmp/tmp.T93aUyqkkN/1.img'\n            create_txg: 4\n        children[2]:\n            type: 'file'\n            id: 2\n            guid: 12332434481013172929\n            path: '/tmp/tmp.T93aUyqkkN/2.img'\n            create_txg: 4\n        children[3]:\n            type: 'file'\n            id: 3\n            guid: 9940986966198401567\n            path: '/tmp/tmp.T93aUyqkkN/3.img'\n            create_txg: 4\n        children[4]:\n            type: 'file'\n            id: 4\n            guid: 3023998322004952736\n            path: '/tmp/tmp.T93aUyqkkN/4.img'\n            create_txg: 4\n    features_for_read:\n        com.delphix:hole_birth\n        com.delphix:embedded_data\n        com.klarasystems:vdev_zaps_v2\n    labels = 0 1 2 3 \n",
+    "zdb -l 1": "------------------------------------\nLABEL 0 \n------------------------------------\n    version: 5000\n    name: 'fixture_pool'\n    state: 1\n    txg: 92\n    pool_guid: 944434999070332563\n    errata: 0\n    min_alloc: 4096\n    max_alloc: 4096\n    hostid: 785433641\n    hostname: 'runnervmee2he'\n    top_guid: 4156713055863346191\n    guid: 9555650268938418112\n    vdev_children: 1\n    vdev_tree:\n        type: 'raidz'\n        id: 0\n        guid: 4156713055863346191\n        nparity: 2\n        metaslab_array: 73\n        metaslab_shift: 26\n        ashift: 12\n        asize: 983040000\n        min_alloc: 4096\n        is_log: 0\n        create_txg: 4\n        children[0]:\n            type: 'file'\n            id: 0\n            guid: 2752445512088051265\n            path: '/tmp/tmp.T93aUyqkkN/0.img'\n            create_txg: 4\n        children[1]:\n            type: 'file'\n            id: 1\n            guid: 9555650268938418112\n            path: '/tmp/tmp.T93aUyqkkN/1.img'\n            create_txg: 4\n        children[2]:\n            type: 'file'\n            id: 2\n            guid: 12332434481013172929\n            path: '/tmp/tmp.T93aUyqkkN/2.img'\n            create_txg: 4\n        children[3]:\n            type: 'file'\n            id: 3\n            guid: 9940986966198401567\n            path: '/tmp/tmp.T93aUyqkkN/3.img'\n            create_txg: 4\n        children[4]:\n            type: 'file'\n            id: 4\n            guid: 3023998322004952736\n            path: '/tmp/tmp.T93aUyqkkN/4.img'\n            create_txg: 4\n    features_for_read:\n        com.delphix:hole_birth\n        com.delphix:embedded_data\n        com.klarasystems:vdev_zaps_v2\n    labels = 0 1 2 3 \n",
+    "zdb -l 2": "------------------------------------\nLABEL 0 \n------------------------------------\n    version: 5000\n    name: 'fixture_pool'\n    state: 1\n    txg: 92\n    pool_guid: 944434999070332563\n    errata: 0\n    min_alloc: 4096\n    max_alloc: 4096\n    hostid: 785433641\n    hostname: 'runnervmee2he'\n    top_guid: 4156713055863346191\n    guid: 12332434481013172929\n    vdev_children: 1\n    vdev_tree:\n        type: 'raidz'\n        id: 0\n        guid: 4156713055863346191\n        nparity: 2\n        metaslab_array: 73\n        metaslab_shift: 26\n        ashift: 12\n        asize: 983040000\n        min_alloc: 4096\n        is_log: 0\n        create_txg: 4\n        children[0]:\n            type: 'file'\n            id: 0\n            guid: 2752445512088051265\n            path: '/tmp/tmp.T93aUyqkkN/0.img'\n            create_txg: 4\n        children[1]:\n            type: 'file'\n            id: 1\n            guid: 9555650268938418112\n            path: '/tmp/tmp.T93aUyqkkN/1.img'\n            create_txg: 4\n        children[2]:\n            type: 'file'\n            id: 2\n            guid: 12332434481013172929\n            path: '/tmp/tmp.T93aUyqkkN/2.img'\n            create_txg: 4\n        children[3]:\n            type: 'file'\n            id: 3\n            guid: 9940986966198401567\n            path: '/tmp/tmp.T93aUyqkkN/3.img'\n            create_txg: 4\n        children[4]:\n            type: 'file'\n            id: 4\n            guid: 3023998322004952736\n            path: '/tmp/tmp.T93aUyqkkN/4.img'\n            create_txg: 4\n    features_for_read:\n        com.delphix:hole_birth\n        com.delphix:embedded_data\n        com.klarasystems:vdev_zaps_v2\n    labels = 0 1 2 3 \n",
+    "zdb -l 3": "------------------------------------\nLABEL 0 \n------------------------------------\n    version: 5000\n    name: 'fixture_pool'\n    state: 1\n    txg: 92\n    pool_guid: 944434999070332563\n    errata: 0\n    min_alloc: 4096\n    max_alloc: 4096\n    hostid: 785433641\n    hostname: 'runnervmee2he'\n    top_guid: 4156713055863346191\n    guid: 9940986966198401567\n    vdev_children: 1\n    vdev_tree:\n        type: 'raidz'\n        id: 0\n        guid: 4156713055863346191\n        nparity: 2\n        metaslab_array: 73\n        metaslab_shift: 26\n        ashift: 12\n        asize: 983040000\n        min_alloc: 4096\n        is_log: 0\n        create_txg: 4\n        children[0]:\n            type: 'file'\n            id: 0\n            guid: 2752445512088051265\n            path: '/tmp/tmp.T93aUyqkkN/0.img'\n            create_txg: 4\n        children[1]:\n            type: 'file'\n            id: 1\n            guid: 9555650268938418112\n            path: '/tmp/tmp.T93aUyqkkN/1.img'\n            create_txg: 4\n        children[2]:\n            type: 'file'\n            id: 2\n            guid: 12332434481013172929\n            path: '/tmp/tmp.T93aUyqkkN/2.img'\n            create_txg: 4\n        children[3]:\n            type: 'file'\n            id: 3\n            guid: 9940986966198401567\n            path: '/tmp/tmp.T93aUyqkkN/3.img'\n            create_txg: 4\n        children[4]:\n            type: 'file'\n            id: 4\n            guid: 3023998322004952736\n            path: '/tmp/tmp.T93aUyqkkN/4.img'\n            create_txg: 4\n    features_for_read:\n        com.delphix:hole_birth\n        com.delphix:embedded_data\n        com.klarasystems:vdev_zaps_v2\n    labels = 0 1 2 3 \n",
+    "zdb -l 4": "------------------------------------\nLABEL 0 \n------------------------------------\n    version: 5000\n    name: 'fixture_pool'\n    state: 1\n    txg: 92\n    pool_guid: 944434999070332563\n    errata: 0\n    min_alloc: 4096\n    max_alloc: 4096\n    hostid: 785433641\n    hostname: 'runnervmee2he'\n    top_guid: 4156713055863346191\n    guid: 3023998322004952736\n    vdev_children: 1\n    vdev_tree:\n        type: 'raidz'\n        id: 0\n        guid: 4156713055863346191\n        nparity: 2\n        metaslab_array: 73\n        metaslab_shift: 26\n        ashift: 12\n        asize: 983040000\n        min_alloc: 4096\n        is_log: 0\n        create_txg: 4\n        children[0]:\n            type: 'file'\n            id: 0\n            guid: 2752445512088051265\n            path: '/tmp/tmp.T93aUyqkkN/0.img'\n            create_txg: 4\n        children[1]:\n            type: 'file'\n            id: 1\n            guid: 9555650268938418112\n            path: '/tmp/tmp.T93aUyqkkN/1.img'\n            create_txg: 4\n        children[2]:\n            type: 'file'\n            id: 2\n            guid: 12332434481013172929\n            path: '/tmp/tmp.T93aUyqkkN/2.img'\n            create_txg: 4\n        children[3]:\n            type: 'file'\n            id: 3\n            guid: 9940986966198401567\n            path: '/tmp/tmp.T93aUyqkkN/3.img'\n            create_txg: 4\n        children[4]:\n            type: 'file'\n            id: 4\n            guid: 3023998322004952736\n            path: '/tmp/tmp.T93aUyqkkN/4.img'\n            create_txg: 4\n    features_for_read:\n        com.delphix:hole_birth\n        com.delphix:embedded_data\n        com.klarasystems:vdev_zaps_v2\n    labels = 0 1 2 3 \n"
+  }
+}

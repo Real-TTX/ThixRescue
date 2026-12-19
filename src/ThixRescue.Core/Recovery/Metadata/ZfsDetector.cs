@@ -18,9 +18,6 @@ internal static class ZfsDetector
     private const int RingSize = 128 * 1024;
     private const int SmallestUberblock = 1024;
 
-    /// <summary>At the end of the configuration: a magic number and a SHA-256.</summary>
-    private const int ChecksumOffset = ConfigurationSize - 32;
-
     private const ulong UberblockMagic = 0x00BAB10C;
 
     /// <summary>The first two labels and the space for a boot loader.</summary>
@@ -36,11 +33,17 @@ internal static class ZfsDetector
 
     public static IEnumerable<Membership> Detect(MetadataArea area)
     {
+        return ReadLabel(area) is { } label ? [Describe(area, label, area.Length / LabelSize * LabelSize)] : [];
+    }
+
+    /// <summary>What the best label of a member says: the pool, and the part of it the member is in. Null without one.</summary>
+    public static XdrList? ReadConfiguration(IBlockSource member) => ReadLabel(new MetadataArea(member, 0, member.Length))?.Configuration;
+
+    private static Label? ReadLabel(MetadataArea area)
+    {
         var size = area.Length / LabelSize * LabelSize;
-        var label = new[] { 0L, LabelSize, size - 2 * LabelSize, size - LabelSize }
-            .Select(offset => ReadLabel(area, offset)).OfType<Label>()
+        return new[] { 0L, LabelSize, size - 2 * LabelSize, size - LabelSize }.Select(offset => ReadLabel(area, offset)).OfType<Label>()
             .OrderByDescending(candidate => candidate.IsIntact).ThenByDescending(candidate => candidate.Transaction).FirstOrDefault();
-        return label is null ? [] : [Describe(area, label, size)];
     }
 
     private static Label? ReadLabel(MetadataArea area, long offset)
@@ -55,19 +58,23 @@ internal static class ZfsDetector
         return new Label(configuration, offset, IsChecksumRight(data, offset + ConfigurationOffset));
     }
 
-    /// <summary>The SHA-256 is taken with the position of the block in place of the checksum. Both are stored in the byte order of the computer.</summary>
-    private static bool IsChecksumRight(byte[] data, long position)
+    /// <summary>
+    /// The parts of a label end with a magic number and a SHA-256, taken with the position of the part in place of the checksum. Both are stored in the byte order of the computer.
+    /// The checksum is taken out of the data.
+    /// </summary>
+    public static bool IsChecksumRight(byte[] data, long position)
     {
-        var stored = data.AsSpan(ChecksumOffset).ToArray();
-        var isBigEndian = data[ChecksumOffset - 8] == 0x02; // the magic number 0x0210DA7AB10C7A11 before it
-        data.AsSpan(ChecksumOffset).Clear();
+        var sum = data.AsSpan(data.Length - 32);
+        var stored = sum.ToArray();
+        var isBigEndian = data[^40] == 0x02; // the magic number 0x0210DA7AB10C7A11 before it
+        sum.Clear();
         if (isBigEndian)
         {
-            BinaryPrimitives.WriteInt64BigEndian(data.AsSpan(ChecksumOffset), position);
+            BinaryPrimitives.WriteInt64BigEndian(sum, position);
         }
         else
         {
-            BinaryPrimitives.WriteInt64LittleEndian(data.AsSpan(ChecksumOffset), position);
+            BinaryPrimitives.WriteInt64LittleEndian(sum, position);
         }
 
         var hash = SHA256.HashData(data);
