@@ -126,7 +126,7 @@ internal sealed class DecryptedSource : IBlockSource
         }
 
         var result = new byte[Math.Min(count, Length - offset)];
-        var index = _parts.FindIndex(part => offset < part.End);
+        var index = IndexOf(offset);
         for (var done = 0; done < result.Length; index++)
         {
             var part = _parts[index];
@@ -137,6 +137,19 @@ internal sealed class DecryptedSource : IBlockSource
         }
 
         return result;
+    }
+
+    /// <summary>The stretch a place lies in: there may be many, when a volume is encrypted only here and there.</summary>
+    private int IndexOf(long offset)
+    {
+        var (low, high) = (0, _parts.Count - 1);
+        while (low < high)
+        {
+            var middle = (low + high) / 2;
+            (low, high) = offset < _parts[middle].End ? (low, middle) : (middle + 1, high);
+        }
+
+        return low;
     }
 
     private void Fill(Span<byte> target, Part part, long within)

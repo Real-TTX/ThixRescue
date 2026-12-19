@@ -84,6 +84,59 @@ public sealed class CryptTests(Xunit.Abstractions.ITestOutputHelper output)
         CheckFiles(array, opened);
     }
 
+    /// <summary>
+    /// Windows stopped in the middle: some chunks are encrypted, the others not yet, and a map tells which. Made here of a volume that is encrypted as a whole, with the map as Windows 11 writes it; a real one,
+    /// too large to keep, is read in crypt-check.yml.
+    /// </summary>
+    [Fact]
+    public void A_volume_that_is_encrypted_only_in_parts_is_read_by_its_map()
+    {
+        const int Chunk = 4 * 1024 * 1024;
+        var array = FixtureArray.Load("bl-xts128");
+        var image = ((SparseImage)array.Disks[0].Source!).Copy();
+        var partition = PartitionReader.Read(image).Partitions[^1];
+        var (volume, before) = (new BlockRange(image, partition.Start, partition.Length), new BlockRange(array.Disks[0].Source!, partition.Start, partition.Length));
+        var readable = VolumeLock.Read(ContentKind.BitLocker, before)!.Open(array.Reports["password"])!;
+        var chunks = (int)((partition.Length - 8192 + Chunk - 1) / Chunk);
+        bool IsEncrypted(int chunk) => chunk is < 3 or 5 or 9 or 10 || chunk == chunks - 1;
+        var map = new byte[(chunks + 7) / 8];
+        for (var chunk = 0; chunk < chunks; chunk++)
+        {
+            map[chunk / 8] |= (byte)(IsEncrypted(chunk) ? 1 << chunk % 8 : 0);
+            var (start, end) = (8192L + chunk * (long)Chunk, Math.Min(partition.Length, 8192L + (chunk + 1) * (long)Chunk));
+            for (var at = start; !IsEncrypted(chunk) && at < end; at += 65536)
+            {
+                image.Write(partition.Start + at, readable.Read(at, (int)Math.Min(65536, end - at)));
+            }
+        }
+
+        // the descriptions stay where they are, and the beginning that was moved away lies open like its chunk
+        var descriptions = Enumerable.Range(0, 3).Select(copy => BitConverter.ToInt64(before.Read(176 + copy * 8, 8))).ToList();
+        descriptions.ForEach(at => image.Write(partition.Start + at, before.Read(at, 65536)));
+        var beginning = BitConverter.ToInt64(before.Read(descriptions[0] + 56, 8));
+        image.Write(partition.Start + beginning, IsEncrypted((int)((beginning - 8192) / Chunk)) ? before.Read(beginning, 8192) : readable.Read(0, 8192));
+
+        // the map stands where nothing else does
+        var place = Enumerable.Range(1, 60).Select(number => partition.Length - number * 65536L).First(at => !volume.Read(at, 65536).AsSpan().ContainsAnyExcept((byte)0));
+        image.Write(partition.Start + 160, new Guid("92a84d3b-dd80-4d0e-9e4e-b1e3284eaed8").ToByteArray());
+        image.Write(partition.Start + 200, BitConverter.GetBytes(place));
+        image.Write(partition.Start + 208, BitConverter.GetBytes(place));
+        image.Write(partition.Start + place, [.. "FVE-EOW\0"u8, 56, 0, 64, 0, .. BitConverter.GetBytes(512), .. BitConverter.GetBytes(512), .. BitConverter.GetBytes(Chunk), .. new byte[8], 1, 0, 0, 0, .. new byte[20], .. BitConverter.GetBytes(place + 4096)]);
+        image.Write(partition.Start + place + 4096, [.. "FVE-EOWBM\0"u8, 60, 0, .. BitConverter.GetBytes(1536), 0, 0, 0, 0, .. BitConverter.GetBytes(8192L), .. BitConverter.GetBytes(partition.Length - 8192), .. new byte[8], 0, 2, 0, 0, 0, 4, 0, 0, 0, 2, 0, 0]);
+        byte[] Record(int number, byte[] bits) => [.. "FVE-EOWBR\0"u8, 36, 0, 0, 2, 0, 0, .. BitConverter.GetBytes(chunks), .. BitConverter.GetBytes(number), .. new byte[12], .. bits];
+        image.Write(partition.Start + place + 4096 + 512, Record(7, map));
+        image.Write(partition.Start + place + 4096 + 1024, Record(6, new byte[map.Length])); // the older one
+
+        var opened = new OpenedSource(new RescueSource(null, null), null, VolumeBuilder.Build([FixtureArray.Examine(image, 0)]));
+        var closed = Assert.Single(Closed(opened));
+        opened.AddUnlocked(closed, closed.Lock!.Open(array.Reports["password"])!);
+        CheckFiles(array, opened);
+
+        // without its map nobody can tell: that is said, and no wrong files are shown
+        image.Write(partition.Start + place + 4096, new byte[4096]);
+        Assert.Throws<UnknownEncryptionException>(() => VolumeLock.Read(ContentKind.BitLocker, volume)!.Open(array.Reports["password"]));
+    }
+
     [Fact]
     public void The_volume_says_which_keys_it_takes()
     {
@@ -366,7 +419,7 @@ public sealed class CryptTests(Xunit.Abstractions.ITestOutputHelper output)
         }
     }
 
-    /// <summary>The images come with a list: their passwords and the checksum of the whole readable volume. Two have none: "encrypt on write", which cryptsetup does not read either, and ThixRescue says so.</summary>
+    /// <summary>The images come with a list: their passwords and the checksum of the whole readable volume. Two have none: they were paused in the middle, and their maps are empty.</summary>
     [Fact]
     public void Images_of_cryptsetup_are_read_as_cryptsetup_reads_them()
     {

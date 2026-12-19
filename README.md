@@ -212,8 +212,8 @@ und schreibt nichts auf die Platte.
 - **ZFS:** dRAID, verschlüsselte Datasets und Pools, aus denen eine Platte entfernt wurde, gehen noch nicht. Prüfsummen der Art Edon-R prüft ThixRescue nicht.
 - **APFS:** Mit FileVault verschlüsselte Laufwerke und das versiegelte Systemlaufwerk von macOS gehen noch nicht. Die beiden Platten eines Fusion Drive ordnet ThixRescue einander zu, öffnen kann es sie
   nicht.
-- **BitLocker:** Der Chip des alten Computers (TPM), seine PIN und Smartcards helfen nicht weiter, dann braucht es den Wiederherstellungsschlüssel. Laufwerke, die Windows im Modus „Encrypt on Write“
-  verschlüsselt hat, gehen nicht.
+- **BitLocker:** Der Chip des alten Computers (TPM), seine PIN und Smartcards helfen nicht weiter, dann braucht es den Wiederherstellungsschlüssel. Laufwerke, bei denen
+  Windows mitten im Verschlüsseln angehalten wurde, gehen; stürzte der Computer dabei ab, kann der gerade bearbeitete Abschnitt (4 MB) beschädigt sein.
 - **LUKS:** Die Passphrase lässt sich nicht erraten. Ohne heile Kopfdaten hilft auch die richtige nicht; LUKS 2 hat eine zweite Kopie davon, LUKS 1 nicht. Verlorene Partitionen mit LUKS lassen sich
   öffnen, aber nicht in die Tabelle eintragen, weil ihre Länge nirgends steht.
 - **Einhängen** geht unter Windows 10 und Windows 11 vor Version 24H2 nicht. Zugriffsrechte, Verweise und gelöschte Dateien zeigt das Laufwerk nicht; gelöschte speicherst du in ThixRescue.

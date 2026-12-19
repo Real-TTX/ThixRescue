@@ -172,7 +172,9 @@ disk. Never checked against real data: real controllers (DDF and Intel RST only 
 - **`VolumeBuilder`** gives an encrypted volume `Problem = Encrypted` and its `Lock` (`Damaged` when the description is gone). `RescueService.UnlockAsync` → `OpenedSource.AddUnlocked`: everything opened with a key so far is put together
   anew (`VolumeBuilder.BuildInside`), because a Btrfs or a volume group may lie on several encrypted disks; volumes that stay the same keep their objects. The same key is tried on up to eight others.
 - **BitLocker:** password, recovery key (`WrongGroup` finds a typing error: every group is a multiple of 11), .BEK file; a suspended one has its key open on the disk (`OpenWithoutKey`). The first sectors lie elsewhere and the three
-  descriptions read as zeros (`Parts`). While Windows was still encrypting only `_encryptedSize` bytes are encrypted. Not known: TPM, smart cards, "encrypt on write" volumes.
+  descriptions read as zeros (`Parts`). Windows 7 encrypts from the front (`_encryptedSize`); since Windows 8 a volume
+  that is not finished is encrypted in chunks of 4 MiB, and its map (`ReadMap`, "FVE-EOW", worked out on paused volumes of Windows 11) tells which. Without the map it is refused. Not known: TPM, smart cards, the log of a chunk
+  that was being encrypted when the computer crashed.
 - **LUKS:** every slot is tried; Argon2 takes as long and as much memory as its header says (bounded). Version 2 is read from its second description when the first one is gone.
 - **Lost ones** (`PartitionFinder.TryLocked`): LUKS does not say how long it is (`Volume.IsSizeGuessed`), so it cannot be entered into the table. A BitLocker whose beginning is overwritten is found by one of its
   descriptions (`BitLockerVolume.Beginning`), which takes the thorough search.

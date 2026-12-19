@@ -43,6 +43,7 @@ internal sealed class BitLockerVolume : VolumeLock
     private readonly long _encryptedSize;
     private readonly bool _isComplete;
     private readonly bool _isOnWrite;
+    private readonly IReadOnlyList<(long Start, long End)>? _encryptedAreas;
     private readonly long _beginning;
     private readonly long _beginningSize;
     private readonly ushort _method;
@@ -54,9 +55,9 @@ internal sealed class BitLockerVolume : VolumeLock
 
     private readonly record struct Entry(ushort Kind, ushort Value, Fields Data);
 
-    private BitLockerVolume(IBlockSource source, int sector, Fields description, bool isOnWrite)
+    private BitLockerVolume(IBlockSource source, int sector, Fields description, bool isOnWrite, IReadOnlyList<(long Start, long End)>? encryptedAreas)
     {
-        (_source, _sector, _isOnWrite) = (source, sector, isOnWrite);
+        (_source, _sector, _isOnWrite, _encryptedAreas) = (source, sector, isOnWrite, encryptedAreas);
         _encryptedSize = (long)Math.Min(description.UInt64(16), 1UL << 60);
         _isComplete = description.UInt16(12) == Encrypted && description.UInt16(14) == Encrypted;
         _descriptions = [.. Enumerable.Range(0, 3).Select(index => (long)Math.Min(description.UInt64(32 + index * 8), 1UL << 60))];
@@ -132,8 +133,9 @@ internal sealed class BitLockerVolume : VolumeLock
             return null;
         }
 
-        // "encrypt on write": only what was written since is encrypted, and a map says where that is
+        // "encrypt on write": Windows has not finished yet, or stopped in the middle. What was written since is encrypted as well, and a map says where that is
         var isOnWrite = boot.Slice(160, 16).SequenceEqual((ReadOnlySpan<byte>)[0x3B, 0x4D, 0xA8, 0x92, 0x80, 0xDD, 0x0E, 0x4D, 0x9E, 0x4E, 0xB1, 0xE3, 0x28, 0x4E, 0xAE, 0xD8]);
+        var encryptedAreas = isOnWrite ? ReadMap(source, (long)Math.Min(boot.UInt64(200), long.MaxValue)) ?? ReadMap(source, (long)Math.Min(boot.UInt64(208), long.MaxValue)) : null;
         for (var copy = 0; copy < 3; copy++)
         {
             var offset = boot.UInt64(offsets + copy * 8);
@@ -145,7 +147,7 @@ internal sealed class BitLockerVolume : VolumeLock
             try
             {
                 var description = new Fields(source.ReadExactly((long)offset, DescriptionSize));
-                if (description.StartsWith("-FVE-FS-"u8) && description.UInt16(10) == 2 && description.UInt32(HeadSize + 4) == 1 && new BitLockerVolume(source, sector, description, isOnWrite) is { _dataKey: not null, _protectors.Count: > 0 } volume)
+                if (description.StartsWith("-FVE-FS-"u8) && description.UInt16(10) == 2 && description.UInt32(HeadSize + 4) == 1 && new BitLockerVolume(source, sector, description, isOnWrite, encryptedAreas) is { _dataKey: not null, _protectors.Count: > 0 } volume)
                 {
                     return volume;
                 }
@@ -157,6 +159,82 @@ internal sealed class BitLockerVolume : VolumeLock
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// The map of a volume that is encrypted only in parts: the volume is cut into regions, each with two records that are written in turn – the one with the higher number counts – and a bit for every
+    /// chunk of 4 MiB. Found out on volumes of Windows 11 that were paused in the middle.
+    /// </summary>
+    /// <returns>The encrypted stretches in their order; null when the map is not whole.</returns>
+    private static List<(long Start, long End)>? ReadMap(IBlockSource source, long place)
+    {
+        const int Largest = 1024 * 1024;
+        try
+        {
+            if (place <= 0 || place >= source.Length)
+            {
+                return null;
+            }
+
+            var head = new Fields(source.ReadExactly(place, 64));
+            var (at, size, chunk, count) = (head.UInt16(8), head.UInt16(10), (long)head.UInt32(20), head.UInt32(32));
+            if (!head.StartsWith("FVE-EOW\0"u8) || chunk is < 4096 or > 1 << 30 || chunk % 512 != 0 || count == 0 || at + count * 8L > size)
+            {
+                return null;
+            }
+
+            var regions = new Fields(source.ReadExactly(place, size));
+            var areas = new List<(long Start, long End)>();
+            for (var region = 0; region < count; region++)
+            {
+                var bitmap = (long)Math.Min(regions.UInt64(at + region * 8), long.MaxValue);
+                var about = new Fields(source.ReadExactly(bitmap, 64));
+                var whole = about.UInt32(12);
+                if (!about.StartsWith("FVE-EOWBM\0"u8) || whole is < 64 or > Largest)
+                {
+                    return null;
+                }
+
+                var (start, length) = ((long)Math.Min(about.UInt64(20), 1UL << 60), (long)Math.Min(about.UInt64(28), 1UL << 60));
+                var data = new Fields(source.ReadExactly(bitmap, (int)whole));
+                var records = new[] { about.UInt32(48), about.UInt32(52) }.Where(offset => offset < whole).Select(offset => data.At((int)offset)).Where(record => record.StartsWith("FVE-EOWBR\0"u8)).ToList();
+                if (records.Count == 0)
+                {
+                    return null;
+                }
+
+                var newest = records.MaxBy(record => record.UInt32(20));
+                var bits = newest.Slice(newest.UInt16(10), (int)Math.Min((newest.UInt32(16) + 7) / 8, Largest));
+                for (var bit = 0L; bit < newest.UInt32(16); bit++)
+                {
+                    if (bit / 8 >= bits.Length)
+                    {
+                        return null;
+                    }
+
+                    var (from, to) = (start + bit * chunk, Math.Min(start + (bit + 1) * chunk, start + length));
+                    if ((bits[(int)(bit / 8)] >> (int)(bit % 8) & 1) == 0 || to <= from)
+                    {
+                        continue;
+                    }
+
+                    if (areas.Count > 0 && areas[^1].End == from)
+                    {
+                        areas[^1] = (areas[^1].Start, to);
+                    }
+                    else
+                    {
+                        areas.Add((from, to));
+                    }
+                }
+            }
+
+            return [.. areas.OrderBy(area => area.Start)];
+        }
+        catch (IOException exception) when (exception is not SourceLostException)
+        {
+            return null;
+        }
     }
 
     private static IEnumerable<Entry> Entries(Fields data, int start, int end)
@@ -279,7 +357,8 @@ internal sealed class BitLockerVolume : VolumeLock
         {
             if (Unseal(key, part.Data) is { Length: >= 44 } master && Unseal(master[12..44], _dataKey!.Value) is { Length: >= 28 } data)
             {
-                return _isOnWrite ? throw new UnknownEncryptionException("Encrypt on Write") : new DecryptedSource(_source, CipherOf(data[12..]), Parts());
+                // without the map nobody can say what is encrypted, and half of the files would be wrong
+                return _isOnWrite && _encryptedAreas is null ? throw new UnknownEncryptionException("Encrypt on Write") : new DecryptedSource(_source, CipherOf(data[12..]), Parts());
             }
         }
 
@@ -347,31 +426,31 @@ internal sealed class BitLockerVolume : VolumeLock
         };
     }
 
-    /// <summary>The beginning of the volume lies elsewhere, because the sectors there belong to BitLocker. Its descriptions are empty for the file system. Behind a point nothing may be encrypted yet.</summary>
+    /// <summary>The beginning of the volume lies elsewhere, because the sectors there belong to BitLocker. Its descriptions are empty for the file system. The rest is encrypted, or not yet.</summary>
     private IEnumerable<DecryptedSource.Part> Parts()
     {
         var length = _source.Length / _sector * _sector;
-        var encrypted = _encryptedSize > 0 ? Math.Min(_encryptedSize, length) : length;
+        var encrypted = _encryptedAreas ?? [(0, _encryptedSize > 0 ? Math.Min(_encryptedSize, length) : length)];
         var empty = _descriptions.Select(start => (Start: start, End: start + DescriptionSize)).Append((Start: _beginning, End: _beginning + _beginningSize)).Where(range => range.Start >= _beginningSize && range.Start < length).OrderBy(range => range.Start).ToList();
-        yield return new DecryptedSource.Part(0, _beginningSize, _beginning, _beginning);
-        var position = _beginningSize;
-        foreach (var (start, end) in empty.Append((Start: length, End: length)))
+        yield return new DecryptedSource.Part(0, _beginningSize, _beginning, _beginning, !encrypted.Any(area => _beginning >= area.Start && _beginning < area.End));
+        var (position, nextArea, nextEmpty) = (_beginningSize, 0, 0);
+        while (position < length)
         {
-            foreach (var (from, to, isPlain) in new[] { (position, Math.Min(start, encrypted), false), (Math.Max(position, encrypted), start, true) })
+            while (nextArea < encrypted.Count && encrypted[nextArea].End <= position)
             {
-                if (to > from)
-                {
-                    yield return new DecryptedSource.Part(from, to - from, from, from, isPlain);
-                }
+                nextArea++;
             }
 
-            if (end > Math.Max(position, start))
+            while (nextEmpty < empty.Count && empty[nextEmpty].End <= position)
             {
-                var begin = Math.Max(position, start);
-                yield return new DecryptedSource.Part(begin, Math.Min(end, length) - begin, -1, 0);
+                nextEmpty++;
             }
 
-            position = Math.Max(position, Math.Min(end, length));
+            var (area, hole) = (nextArea < encrypted.Count ? encrypted[nextArea] : (Start: length, End: length), nextEmpty < empty.Count ? empty[nextEmpty] : (Start: length, End: length));
+            var (isHole, isPlain) = (hole.Start <= position, area.Start > position);
+            var end = Math.Min(length, isHole ? hole.End : Math.Min(hole.Start, isPlain ? area.Start : area.End));
+            yield return isHole ? new DecryptedSource.Part(position, end - position, -1, 0) : new DecryptedSource.Part(position, end - position, position, position, isPlain);
+            position = end;
         }
     }
 }

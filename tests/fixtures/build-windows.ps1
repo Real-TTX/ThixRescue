@@ -211,6 +211,8 @@ if ($Set -like 'bitlocker*') {
         Start-Sleep -Milliseconds 1500
         manage-bde -pause $drive | Write-Host
         Get-BitLockerVolume -MountPoint $drive | Format-List VolumeStatus, EncryptionPercentage | Out-String | Write-Host
+        Write-Text "$drive\danach.txt" 9000 # what is written now is encrypted, wherever it lies
+        Write-Random "$drive\Fotos\bild2.bin" 30000
         Save-Locked 'bl-paused'
         Get-ChildItem -Recurse -File $Target | Format-Table FullName, Length | Out-String | Write-Host
         return
