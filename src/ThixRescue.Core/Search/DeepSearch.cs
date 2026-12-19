@@ -95,10 +95,6 @@ internal sealed class DeepSearch
         return search.Result(position);
     }
 
-    /// <summary>How much such a search reads.</summary>
-    public static long SizeOf(DeepSearchScope scope, CancellationToken cancellationToken) =>
-        scope.IsOnlyFree && FreeSpace.Find(scope.Kind, scope.Source, cancellationToken) is { } free ? free.Sum(range => range.Length) : scope.Source.Length;
-
     // ---- Going through --------------------------------------------------------------------------------------------------------------------------
 
     private long Resume(DeepSearchState state)

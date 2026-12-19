@@ -482,6 +482,17 @@ public sealed class SearchTests
     }
 
     [Fact]
+    public void Files_of_another_volume_in_the_container_are_not_lost()
+    {
+        // both volumes have left old blocks behind, and nothing was deleted in either
+        foreach (var volume in VolumeBuilder.Build(FixtureArray.Load("apfs-files").Disks).Volumes.Where(volume => volume.HasFiles))
+        {
+            var result = DeepSearch.Run(new DeepSearchScope(volume.Devices[0], volume.Kind, volume.Files, IsOnlyFree: true), null, CancellationToken.None);
+            Assert.Equal((volume.Label, ""), (volume.Label, string.Join(", ", result.Files.Where(file => !file.Name.StartsWith('.')).Select(file => $"{file.Folder}/{file.Name}"))));
+        }
+    }
+
+    [Fact]
     public void The_two_disks_of_a_Fusion_Drive_belong_together()
     {
         // what Apple's documentation says of them: no system makes them any more

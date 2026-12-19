@@ -104,8 +104,8 @@ public sealed class DeepSearchDialog : MatWindow
         var isOnlyFree = _free is { IsVisible: true, IsChecked: true };
         var seconds = place.Size / Speed;
         var duration = seconds < 90 ? T("eine Minute", "a minute") : Ui.FormatDuration(TimeSpan.FromSeconds(seconds));
-        _time.Text = isOnlyFree ? F("Dauert je nach freiem Platz bis zu {0}. Gefunden werden gelöschte Dateien und was vor einer Formatierung da war.", "Takes up to {0}, depending on the free space. It finds deleted files and what was there before a format.", duration)
-            : F("Dauert etwa {0}. Gefunden werden auch Dateien, die noch da sind.", "Takes about {0}. It also finds files that are still there.", duration);
+        _time.Text = isOnlyFree ? F("Dauert bis zu {0}, je nach freiem Platz. Gefunden werden gelöschte Dateien und was vor einer Formatierung da war.", "Takes up to {0}, depending on the free space. It finds deleted files and what was there before a format.", duration)
+            : F("Dauert etwa {0} und findet auch Dateien, die noch da sind.", "Takes about {0} and also finds files that are still there.", duration);
         var earlier = await Task.Run(() => SearchService.Earlier(_opened, place, isOnlyFree));
         if (number == _asked) // nothing else was chosen meanwhile
         {

@@ -158,6 +158,9 @@ internal sealed class ZfsTree : IFileTree
     private const int MaximumDepth = 64;
     private const int MaximumStates = 8;
 
+    /// <summary>A file may be larger than the pool, as long as it is mostly empty; but not like this.</summary>
+    private const ulong LargestFile = 1UL << 56;
+
     private readonly ZfsPool _pool;
     private readonly List<ZfsDisk> _disks = [];
     private ZfsObjects _objects = null!;
@@ -391,10 +394,11 @@ internal sealed class ZfsTree : IFileTree
         const int KindFile = 8;
         try
         {
-            var file = parent.Dataset.Describe(parent.Dataset.Read(number));
+            var content = parent.Dataset.Read(number);
+            var file = parent.Dataset.Describe(content);
             return new FileEntry
             {
-                Name = name, Path = folder.PathOf(name), Kind = file.Kind, Size = file.Kind == FileKind.File ? (long)Math.Min(file.Size, long.MaxValue) : 0, Modified = file.Modified, Target = file.Target,
+                Name = name, Path = folder.PathOf(name), Kind = file.Kind, Size = file.Kind != FileKind.File ? 0 : file.Size > LargestFile ? content.Length : (long)file.Size, Modified = file.Modified, Target = file.Target,
                 Handle = new Place(parent.Dataset, number, parent),
             };
         }

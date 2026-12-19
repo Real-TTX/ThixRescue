@@ -27,7 +27,7 @@ internal sealed class ZfsObject
         _fields = new Fields(fields.Slice(0, Math.Min((fields.UInt8(12) + 1) * SmallestSize, fields.Length)).ToArray());
         (Kind, _indirectShift, _levels, _pointers) = (fields.UInt8(0), fields.UInt8(1), fields.UInt8(2), fields.UInt8(3));
         (BlockSize, _lastBlock) = (fields.UInt16(8) * 512, fields.UInt64(16));
-        if (Kind != 0 && (_pointers is 0 or > 3 || _levels is 0 or > 8 || _indirectShift is < 9 or > 24 || _lastBlock > 1UL << 52))
+        if (Kind != 0 && (_pointers is 0 or > 3 || _levels is 0 or > 8 || _indirectShift is < 9 or > 24 || _lastBlock > (1UL << 56) / (ulong)Math.Max(512, BlockSize)))
         {
             throw new IOException("The description of an object is damaged.");
         }
@@ -90,7 +90,7 @@ internal sealed class ZfsObject
             var block = _pool.Read(pointer);
             if (level == 0)
             {
-                return block;
+                return block.Length >= BlockSize ? block : throw new IOException("The description of an object is damaged.");
             }
 
             pointers = new Fields(block);

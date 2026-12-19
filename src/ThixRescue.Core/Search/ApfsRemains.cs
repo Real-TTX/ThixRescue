@@ -50,8 +50,9 @@ internal sealed class ApfsRemains
             }
         }
 
-        // the newest version of every file that has gone
-        var gone = files.Values.Where(file => present is null || !IsThere(present, file)).ToList();
+        // the newest version of every file that has gone – from this volume, and not only from it because it belongs to another one of the container
+        var others = present is null ? [] : OtherVolumes(present);
+        var gone = files.Values.Where(file => present is null || Inode(present, file) is null && !others.Exists(other => Inode(other, file)?.Name == file.Name)).ToList();
         var folders = files.Values.Where(file => file.Kind == FileKind.Folder).GroupBy(file => file.Number).ToDictionary(group => group.Key, group => group.MaxBy(file => file.Change)!);
         var clues = gone.Where(file => file is { Kind: FileKind.File, IsPacked: false, Size: > 0 } && extents.GetValueOrDefault(file.Content)?.TryGetValue(0, out var first) == true && first.Block > 0)
             .Select(file => new GeometryFinder.Clue(file.Name, file.Size, extents[file.Content][0].Block)).ToList();
@@ -125,16 +126,35 @@ internal sealed class ApfsRemains
         }
     }
 
-    private static bool IsThere(ApfsTree present, Found file)
+    private static ApfsInode? Inode(ApfsTree tree, Found file)
     {
         try
         {
-            return present.Records.ReadInode(file.Number) is not null;
+            return tree.Records.ReadInode(file.Number);
         }
         catch (IOException exception) when (exception is not SourceLostException)
         {
-            return false;
+            return null;
         }
+    }
+
+    /// <summary>All volumes share the blocks of the container, and an old block does not say whose it was.</summary>
+    private static List<ApfsTree> OtherVolumes(ApfsTree present)
+    {
+        var others = new List<ApfsTree>();
+        foreach (var volume in ApfsTree.Volumes(present.Container).Where(volume => volume.Number != present.Volume && volume.Problem == Models.OpenProblem.None))
+        {
+            try
+            {
+                others.Add(ApfsTree.Open(present.Container, volume.Number));
+            }
+            catch (IOException exception) when (exception is not SourceLostException)
+            {
+                // it cannot say anything
+            }
+        }
+
+        return others;
     }
 
     private static void Collect(Fields node, Dictionary<(ulong, ulong, string), Found> files, Dictionary<ulong, Dictionary<ulong, (ulong Change, long, long)>> extents, Dictionary<(ulong, string), (ulong Change, byte[]?, ulong, long)> packed)

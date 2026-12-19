@@ -52,6 +52,10 @@ public sealed class DamageTests
     [InlineData("apfs-deleted")]
     public Task The_deep_search_survives_damage(string name) => Scramble(FixtureArray.Load(name).Disks[0].Source!, Search);
 
+    /// <summary>Found by a long run: a block that is shorter than the description of its file says.</summary>
+    [Fact]
+    public void A_block_of_a_pool_that_is_too_short_is_an_io_error() => ReadPool("zfs-everything", 213_056, 1);
+
     private sealed class Nothing : IBlockSource
     {
         public long Length => 0;
