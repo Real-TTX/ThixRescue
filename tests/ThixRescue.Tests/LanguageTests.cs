@@ -105,7 +105,24 @@ public sealed partial class LanguageTests : IDisposable
             found.Add($"Searches: {text}");
         }
 
+        RescueService.ShowSample(SampleFiles.Encrypted());
+        window.ShowRescue();
+        Look(window, "Encrypted volume");
         RescueService.ShowSample(null);
+        window.ShowReport();
+        Look(window, "Report");
+        using (var pages = Reports.ReportSheet.Create(ReportService.Create() with
+               {
+                   Changes = [new TableBackup { Model = "WDC", Written = DateTimeOffset.UnixEpoch, Entries = [new Core.Recovery.TableEntry(0, 4096, ContentKind.Ntfs, "Photos")] }, new TableBackup { IsUndone = true }],
+                   Runs = [new RescueRun { IsImage = true, Damaged = 1 }, new RescueRun { Saved = 2, AlreadyThere = 2, Damaged = 2, Doubtful = 2, Failed = 2, IsStopped = true }], Notes = "Note",
+               }))
+        {
+            foreach (var text in pages.Texts.Where(text => GermanWord().IsMatch(text)))
+            {
+                found.Add($"Report: {text}");
+            }
+        }
+
         ImagingService.ShowSample(SampleData.RunningImage());
         window.ShowImages();
         Look(window, "Images");
@@ -152,6 +169,22 @@ public sealed partial class LanguageTests : IDisposable
         yield return Texts.Found(new DeletedSearchOutcome(0, 0, 0), new Core.Volumes.Volume { Kind = ContentKind.Ext });
         yield return Texts.Found(new DeletedSearchOutcome(12, 12, 0), volume);
         yield return Texts.Found(new DeletedSearchOutcome(1200, 1100, 2), volume);
+        var mounted = new MountedVolume(volume, OperatingSystem.IsWindows() ? @"R:\" : "/Users/anna/mounts/Photos", "Photos");
+        yield return Texts.Mounted(mounted);
+        yield return Texts.Unlocked([volume]);
+        yield return Texts.Unlocked([volume, volume]);
+        yield return Texts.KeyHint(new Core.Volumes.Volume { Kind = ContentKind.Luks });
+        foreach (var kinds in new Core.Encryption.LockKeyKind[][] { [Core.Encryption.LockKeyKind.RecoveryKey], [Core.Encryption.LockKeyKind.Password, Core.Encryption.LockKeyKind.KeyFile, Core.Encryption.LockKeyKind.Computer] })
+        {
+            yield return Texts.KeyHint(new Core.Volumes.Volume { Kind = ContentKind.BitLocker, Lock = new CryptTests.Keyless(kinds) });
+        }
+
+        foreach (var closed in new[] { OpenProblem.Encrypted, OpenProblem.Damaged })
+        {
+            yield return Texts.Problem(new Core.Volumes.Volume { Kind = ContentKind.BitLocker, Problem = closed });
+            yield return Texts.Problem(new Core.Volumes.Volume { Kind = ContentKind.Apfs, Detail = "FileVault", Problem = closed });
+        }
+
         foreach (var style in Enum.GetValues<PartitionStyle>())
         {
             yield return Texts.Question(new TablePlan(DiskService.Entries()[0], [volume], style, HasImage: false));

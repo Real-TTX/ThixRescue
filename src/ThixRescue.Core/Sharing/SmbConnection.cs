@@ -487,7 +487,7 @@ internal sealed class SmbConnection(SmbServer server, TcpClient client) : IDispo
     }
 
     /// <summary>
-    /// The client may keep what it has read, and the file open: nothing ever changes here, so it never has to be taken back. macOS waits 40 ms at the end of every file without it.
+    /// The client may keep what it has read, and the file open: nothing ever changes here, so it never has to be taken back.
     /// </summary>
     private static byte[] Lease(Fields body)
     {

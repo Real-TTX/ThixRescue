@@ -499,7 +499,22 @@ public sealed class CryptTests(Xunit.Abstractions.ITestOutputHelper output)
     private static IReadOnlyList<(long Start, long Length)> Empty(IBlockSource source) =>
         [.. Enumerable.Range(0, (int)(source.Length / 262144)).Select(block => block * 262144L).Where(place => !source.Read(place, 262144).AsSpan().ContainsAnyExcept((byte)0)).Select(place => (place, 262144L))];
 
-    // ---- Help -------------------------------------------------------------------------------------------------------------------------------------------------
+    // ---- Help ---
+    /// <summary>A lock that only says which keys it takes.</summary>
+    internal sealed class Keyless(IReadOnlyList<LockKeyKind> kinds) : VolumeLock
+    {
+        public override ContentKind Kind => ContentKind.BitLocker;
+
+        public override string Cipher => "AES-XTS 128";
+
+        public override IReadOnlyList<LockKey> Keys => [.. kinds.Select(kind => new LockKey(kind))];
+
+        public override IBlockSource? Open(string key) => null;
+
+        public override IBlockSource? Open(byte[] file) => null;
+    }
+
+    // ---- What the tests share -------------------------------------------------------------------------------------------------------------------------
 
     private static OpenedSource Open(FixtureArray array) => new(new RescueSource(null, null), null, VolumeBuilder.Build(array.Disks));
 

@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Text;
+using ThixRescue.Core.Encryption;
 using ThixRescue.Core.FileSystems;
 using ThixRescue.Core.Infrastructure;
 using ThixRescue.Core.Models;
@@ -74,6 +75,32 @@ internal sealed class SampleFiles : IFileTree
         };
         return new OpenedSource(new RescueSource(array, null), null, new VolumeBuilder.Result(
             [new OpenedArray { Kind = MetadataKind.LinuxRaid, Name = "DiskStation:2", Level = RaidLevel.Raid5, Places = 4, Missing = [2] }], volumes, [], []));
+    }
+
+    /// <summary>The mirror of two SSDs, with a volume that Windows has encrypted.</summary>
+    public static OpenedSource Encrypted()
+    {
+        var array = ArrayService.List().First(array => array.Kind == MetadataKind.IntelRst);
+        var volume = new Volume
+        {
+            Name = T("Daten", "Data"), Location = "Volume1", Partition = 1, Kind = ContentKind.BitLocker, Size = array.Size, Problem = OpenProblem.Encrypted, Devices = [new MemorySource(new byte[4096])],
+            Lock = new SampleLock([new LockKey(LockKeyKind.RecoveryKey, "7C1E5A90-3F42-4B8D-A6E1-52D90B7C34F8"), new LockKey(LockKeyKind.Password)]),
+        };
+        return new OpenedSource(new RescueSource(array, null), null, new VolumeBuilder.Result([new OpenedArray { Kind = MetadataKind.IntelRst, Name = "Volume1", Level = RaidLevel.Raid1, Places = 2 }], [volume], [], []));
+    }
+
+    /// <summary>A lock without a key.</summary>
+    private sealed class SampleLock(IReadOnlyList<LockKey> keys) : VolumeLock
+    {
+        public override ContentKind Kind => ContentKind.BitLocker;
+
+        public override string Cipher => "AES-XTS 256";
+
+        public override IReadOnlyList<LockKey> Keys => keys;
+
+        public override IBlockSource? Open(string key) => null;
+
+        public override IBlockSource? Open(byte[] file) => null;
     }
 
     /// <summary>The disk with defects, whose only partition is in no table any more: it was found, and the deleted files on it, too.</summary>

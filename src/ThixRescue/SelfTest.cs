@@ -221,6 +221,26 @@ internal static class SelfTest
             return $"{outcome.Found} files, {outcome.Named} with names";
         });
 
+        await Check("keys of encrypted volumes, and a volume as a network drive", async () =>
+        {
+            // the example of RFC 9106, 5.3
+            var key = Core.Encryption.Argon2.Derive(Filled(1, 32), Filled(2, 16), 2, 3, 32, 4, 32, Filled(3, 8), Filled(4, 12));
+            Ensure(Convert.ToHexStringLower(key) == "0d640df58d78766c08c037a34a8b53c9d01ef0452d75b65eb52520e96b01e659", "Argon2 gives another key");
+
+            // "SMB 2.1?" – "yes"
+            using var server = new Core.Sharing.SmbServer(System.Net.IPAddress.Loopback, "thixrescue", "test");
+            using var client = new System.Net.Sockets.TcpClient();
+            await client.ConnectAsync(System.Net.IPAddress.Loopback, server.Port);
+            byte[] head = [0xFE, (byte)'S', (byte)'M', (byte)'B', 64, .. new byte[59]], body = [36, 0, 1, 0, .. new byte[32], 0x10, 0x02];
+            await client.GetStream().WriteAsync((byte[])[0, 0, 0, (byte)(head.Length + body.Length), .. head, .. body]);
+            var answer = new byte[4 + 64 + 6];
+            await client.GetStream().ReadExactlyAsync(answer).AsTask().WaitAsync(TimeSpan.FromSeconds(10));
+            Ensure(answer[4] == 0xFE && answer[72] == 0x10 && answer[73] == 0x02, "the server does not answer");
+            return "";
+
+            static byte[] Filled(byte value, int count) => [.. Enumerable.Repeat(value, count)];
+        });
+
         await Check("known disks (SQLite), arrays and labels (PDF)", () =>
         {
             SampleData.Create();
@@ -231,6 +251,10 @@ internal static class SelfTest
             using var pdf = new MemoryStream();
             Labels.LabelSheet.Write(Labels.LabelSheet.For(), pdf);
             Ensure(pdf.Length > 1000 && Encoding.ASCII.GetString(pdf.ToArray(), 0, 5) == "%PDF-", "no PDF written");
+            using var report = new MemoryStream();
+            using var pages = Reports.ReportSheet.Create(ReportService.Create());
+            pages.Write(report, Reports.ReportSheet.Title);
+            Ensure(pages.Count > 1 && ReportService.Create().Runs.Count == 2 && Encoding.ASCII.GetString(report.ToArray(), 0, 5) == "%PDF-", "no report written");
             return Task.FromResult(string.Join(", ", arrays.Select(array => $"{array.Letter} {Texts.Level(array)}")));
         });
 
@@ -285,6 +309,9 @@ internal static class SelfTest
             window.ShowImages();
             await Settle();
             Ensure(window.ImagesPage.Table.Items.Count == 2, "images not listed");
+            window.ShowReport();
+            await Settle();
+            Ensure(window.CurrentPage is Pages.ReportPage { PageCount: > 1 }, "report not drawn");
             window.ShowImages(SampleData.Connected[0].Id);
             await Settle();
             window.ShowDisk(DiskService.Known[0].Id);

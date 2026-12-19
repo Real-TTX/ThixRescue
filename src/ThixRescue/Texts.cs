@@ -417,6 +417,12 @@ internal static class Texts
                 : (F("Das Image ist gespeichert. Was nicht lesbar war, ist darin leer: siehe „{0}“.", "The image is saved. What could not be read is empty in it: see “{0}”.", Path.GetFileName(outcome.Report)), false);
         }
 
+        if (outcome.Job.IsImage)
+        {
+            var reason = outcome.Problem ?? (outcome.IsStopped ? T("Abgebrochen.", "Canceled.") : T("Das Laufwerk lässt sich nicht lesen.", "The volume cannot be read."));
+            return ($"{reason} {T("Es wurde kein Image gespeichert.", "No image was saved.")}", false);
+        }
+
         var parts = new List<string> { F("{0} gespeichert", "{0} saved", Count((int)Math.Min(int.MaxValue, outcome.Saved), T("Datei", "file"), T("Dateien", "files"))) };
         if (outcome.AlreadyThere > 0)
         {

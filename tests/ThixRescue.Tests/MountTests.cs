@@ -172,6 +172,37 @@ public sealed class MountTests(Xunit.Abstractions.ITestOutputHelper output)
         }
     }
 
+    /// <summary>After a crash the system still has a drive whose server is gone. It is taken away – but not when the letter belongs to another drive by now.</summary>
+    [Fact]
+    public void What_a_crash_left_behind_is_taken_away_at_the_next_start()
+    {
+        using var data = new TestData();
+        var mounts = Directory.CreateDirectory(Path.Combine(data.Folder, "mounts")).FullName;
+        var calls = new List<string>();
+        ProcessRunner.ForTests = (_, arguments) =>
+        {
+            calls.Add(string.Join(' ', arguments));
+            return new ProcessResult(0, arguments.Contains("R:") ? @"Remotename  \\127.0.0.1\Daten" : @"Remotename  \\nas\fotos", "");
+        };
+        if (OperatingSystem.IsWindows())
+        {
+            File.WriteAllText(Path.Combine(mounts, "R.txt"), @"\\127.0.0.1\Daten");
+            File.WriteAllText(Path.Combine(mounts, "S.txt"), @"\\127.0.0.1\Fotos");
+            MountService.CleanUp();
+            Assert.Equal(["use R:", "use R: /delete /y", "use S:"], calls);
+        }
+        else
+        {
+            Directory.CreateDirectory(Path.Combine(mounts, "Daten"));
+            Directory.CreateDirectory(Path.Combine(mounts, "Fotos", "noch da"));
+            MountService.CleanUp();
+            Assert.Equal(2, calls.Count);
+            Assert.True(Directory.Exists(Path.Combine(mounts, "Fotos", "noch da")));
+        }
+
+        Assert.False(File.Exists(Path.Combine(mounts, "R.txt")) || Directory.Exists(Path.Combine(mounts, "Daten")));
+    }
+
     /// <summary>The real client of the system, on a throw-away computer of GitHub: every file by its checksum, through a drive letter or a folder.</summary>
     [Fact]
     public async Task The_system_itself_reads_the_files()

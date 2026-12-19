@@ -116,6 +116,7 @@ public partial class App : Application
         SettingsService.Changed += (_, _) => Ui.Post(TrayBehavior.ApplyTrayIcon);
 
         DiskService.Start();
+        _ = Task.Run(MountService.CleanUp);
         ExaminationService.Finished += OnExamined;
         ImagingService.Finished += OnImaged;
         RescueService.Finished += OnSaved;

@@ -45,6 +45,9 @@ public static class SettingsService
     /// <summary>The image files opened like disks (Platten › Image öffnen): no configuration lock.</summary>
     internal static AppSettings RememberImages(IReadOnlyList<string> images) => Save(settings => settings with { Images = images });
 
+    /// <summary>The title and notes of the report (<see cref="ReportService"/>): no configuration lock.</summary>
+    internal static AppSettings RememberReport(string title, string notes) => Save(settings => settings with { ReportTitle = title, ReportNotes = notes });
+
     /// <summary>What "Sicher anschließen" found before it changed the system (only <see cref="SafeAttachService"/>).</summary>
     internal static AppSettings RememberSafeAttach(string? before) => Save(settings => settings with { SafeAttachBefore = before });
 

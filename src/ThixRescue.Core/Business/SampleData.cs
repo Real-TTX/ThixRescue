@@ -129,6 +129,7 @@ internal static class SampleData
         }
 
         CreateImages(disks, now);
+        CreateRuns(disks, now);
         Connected = [.. disks.Where(disk => now - disk.Examined < TimeSpan.FromHours(1)).Select((disk, index) => new DiskDevice
         {
             Id = OperatingSystem.IsMacOS() ? $"/dev/disk{index + 4}" : $@"\\.\PhysicalDrive{index + 1}", Number = index + 1, Model = disk.Model, Serial = disk.Serial, Size = disk.Size, Bus = disk.Bus,
@@ -156,6 +157,20 @@ internal static class SampleData
     }
 
     private static string Folder => OperatingSystem.IsMacOS() ? "/Volumes/Rettung/" : @"R:\Rettung\";
+
+    private static void CreateRuns(List<KnownDisk> disks, DateTimeOffset now)
+    {
+        RescueStore.AddRun(new RescueRun
+        {
+            Finished = now.AddHours(-18), DiskIds = [.. disks.Where(disk => disk.Memberships.Any(membership => membership.ArrayName == "Volume1")).Select(disk => disk.Id)], Volume = T("Daten", "Data"), Kind = ContentKind.Ntfs,
+            Target = Folder + T("Daten", "Data"), Saved = 12_408, Bytes = 612_400_000_000,
+        });
+        RescueStore.AddRun(new RescueRun
+        {
+            Finished = now.AddHours(-2), DiskIds = [.. disks.Take(4).Select(disk => disk.Id)], Volume = "volume_1", Kind = ContentKind.Btrfs, Target = Folder + T("Fotos", "Photos"), Saved = 48_193, AlreadyThere = 1_204, Damaged = 17,
+            Failed = 2, Bytes = 3_940_000_000_000,
+        });
+    }
 
     private static void CreateImages(List<KnownDisk> disks, DateTimeOffset now)
     {

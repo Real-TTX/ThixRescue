@@ -17,9 +17,9 @@ using ThixRescue.Pages;
 namespace ThixRescue;
 
 /// <summary>
-/// The main window: Platten (with the details of a disk), Verbünde (with the details of an array and the labels), Retten (the files), Sichern (the images), the settings and About in one window
+/// The main window: Platten (with the details of a disk), Verbünde (with the details of an array and the labels), Retten (the files), Sichern (the images), Bericht, the settings and About in one window
 /// (DESK-03/04). The middle of the title bar shows the running examination, image or copy with its progress, or the disks connected. With "Anwendung ins Tray minimieren"
-/// (TrayBehavior) closing the window only hides it; without it closing ends ThixRescue like "Beenden". Keys: Ctrl/Cmd+1 … 4 the sections, +, settings,
+/// (TrayBehavior) closing the window only hides it; without it closing ends ThixRescue like "Beenden". Keys: Ctrl/Cmd+1 … 5 the sections, +, settings,
 /// +B fold the menu, F5 refresh.
 /// </summary>
 public partial class MainWindow : MatWindow
@@ -28,12 +28,14 @@ public partial class MainWindow : MatWindow
     private readonly Lazy<ArraysPage> _arrays = new(() => new ArraysPage());
     private readonly Lazy<RescuePage> _rescue = new(() => new RescuePage());
     private readonly Lazy<ImagesPage> _images = new(() => new ImagesPage());
+    private readonly Lazy<ReportPage> _report = new(() => new ReportPage());
     private readonly Lazy<SettingsPage> _settings = new(() => new SettingsPage());
     private readonly Lazy<AboutPage> _about = new(() => new AboutPage());
     private readonly MatNavItem _navDisks;
     private readonly MatNavItem _navArrays;
     private readonly MatNavItem _navRescue;
     private readonly MatNavItem _navImages;
+    private readonly MatNavItem _navReport;
     private readonly MatNavItem _navSettings;
 
     public MainWindow()
@@ -58,8 +60,9 @@ public partial class MainWindow : MatWindow
         _navArrays = new MatNavItem("layers", T("Verbünde", "Arrays"), $"{command}+2");
         _navRescue = new MatNavItem("folder-open", T("Retten", "Rescue"), $"{command}+3");
         _navImages = new MatNavItem("archive", T("Sichern", "Back up"), $"{command}+4");
+        _navReport = new MatNavItem("clipboard", T("Bericht", "Report"), $"{command}+5");
         _navSettings = new MatNavItem("settings", T("Einstellungen", "Settings"), $"{command}+,");
-        Sidebar.Items.AddRange([_navDisks, _navArrays, _navRescue, _navImages]);
+        Sidebar.Items.AddRange([_navDisks, _navArrays, _navRescue, _navImages, _navReport]);
         Sidebar.Settings = _navSettings;
         Sidebar.Version = AppInfo.Version;
         Sidebar.Channel = AppInfo.Channel;
@@ -203,6 +206,8 @@ public partial class MainWindow : MatWindow
         }
     }
 
+    public void ShowReport() => Select(_navReport, _report.Value);
+
     /// <summary>The labels of all disks, or of one array.</summary>
     public void ShowLabels(string? letter = null) => Select(_navArrays, new LabelsPage(letter));
 
@@ -284,6 +289,7 @@ public partial class MainWindow : MatWindow
             Key.D2 => ShowArrays,
             Key.D3 => () => ShowRescue(),
             Key.D4 => () => ShowImages(),
+            Key.D5 => ShowReport,
             Key.OemComma => () => ShowSettings(),
             Key.B when !e.KeyModifiers.HasFlag(KeyModifiers.Shift) => ToggleSidebar,
             _ => null,
@@ -312,6 +318,10 @@ public partial class MainWindow : MatWindow
         else if (item == _navImages)
         {
             ShowImages();
+        }
+        else if (item == _navReport)
+        {
+            ShowReport();
         }
         else
         {

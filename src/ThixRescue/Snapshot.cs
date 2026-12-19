@@ -43,7 +43,7 @@ internal static class Snapshot
     private static readonly string[] ThemedPictures =
     [
         "setup-welcome", "setup-options", "setup-progress", "setup-finish", "setup-update", "setup-uninstall",
-        "main-disks", "main-disk", "main-disk-metadata", "main-disk-assignment", "main-arrays", "main-array", "main-labels", "main-array-build", "main-rescue", "main-rescue-saving", "main-rescue-deleted", "main-rescue-deep", "main-rescue-search", "main-images", "main-image-form", "main-settings", "main-about", "main-folded", "deep-search", "toast",
+        "main-disks", "main-disk", "main-disk-metadata", "main-disk-assignment", "main-arrays", "main-array", "main-labels", "main-array-build", "main-rescue", "main-rescue-saving", "main-rescue-deleted", "main-rescue-deep", "main-rescue-search", "main-rescue-encrypted", "main-images", "main-image-form", "main-report", "main-settings", "main-about", "main-folded", "deep-search", "toast",
     ];
 
     /// <summary>Every file a snapshot writes (the tray icons are the same in both themes).</summary>
@@ -269,6 +269,12 @@ internal static class Snapshot
                          SearchService.ShowSample(SampleFiles.Searching);
                          window.ShowRescue();
                      }),
+                     ("rescue-encrypted", () =>
+                     {
+                         SearchService.ShowSample(null);
+                         RescueService.ShowSample(SampleFiles.Encrypted());
+                         window.ShowRescue();
+                     }),
                      ("images", () =>
                      {
                          SearchService.ShowSample(null);
@@ -282,6 +288,7 @@ internal static class Snapshot
                          window.ShowImages(SampleData.Connected[^1].Id);
                          window.ImagesPage.Form.PathBox.Text = OperatingSystem.IsMacOS() ? "/Volumes/Rettung/WDC-WD20EZRZ.img" : @"R:\Rettung\WDC-WD20EZRZ.img";
                      }),
+                     ("report", window.ShowReport),
                      ("settings", () => window.ShowSettings(Pages.SettingsPage.GeneralTab)),
                  })
         {

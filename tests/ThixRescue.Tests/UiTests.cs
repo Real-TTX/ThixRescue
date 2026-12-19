@@ -425,6 +425,64 @@ public sealed class UiTests
         }
     }
 
+    [AvaloniaFact]
+    public void The_report_tells_the_disks_the_arrays_and_what_was_saved_and_becomes_a_pdf()
+    {
+        using var data = new TestData();
+        SampleData.Create();
+        DiskService.ListForTests = () => SampleData.Connected;
+        DiskService.Refresh();
+        var window = Open();
+        window.ShowReport();
+        Settle(window);
+        var page = Assert.IsType<ReportPage>(window.CurrentPage);
+        Assert.True(page.PageCount > 1, $"{page.PageCount} pages");
+        page.TitleBox.Text = "NAS von Familie Berger, Auftrag 17";
+        page.NotesBox.Text = "Platte 3 klackert.\n漢字 and 😀 have their own fonts.\n" + string.Join(" ", Enumerable.Repeat("Ein langer Satz, der umbrochen werden muss.", 40));
+        page.Keep();
+        Settle(window);
+        Save(window, "report");
+
+        // everything a person wants to know stands in it, also what is missing
+        using var pages = Reports.ReportSheet.Create(ReportService.Create());
+        foreach (var disk in DiskService.Known)
+        {
+            Assert.Contains(disk.Serial, pages.Texts);
+        }
+
+        Assert.Contains("NAS von Familie Berger, Auftrag 17", pages.Texts);
+        Assert.Contains(pages.Texts, text => text.StartsWith("Platte 3 klackert.", StringComparison.Ordinal));
+        Assert.DoesNotContain("fehlt", pages.Texts);
+        var report = ReportService.Create();
+        using (var without = Reports.ReportSheet.Create(report with { Arrays = [report.Arrays[0] with { Members = [.. report.Arrays[0].Members.Where(member => member.Place != 1)] }] }))
+        {
+            Assert.Contains("fehlt", without.Texts);
+        }
+
+        Assert.Contains("A · Platz 3", pages.Texts);
+        Assert.Contains("Veraltet, Metadaten auf der Platte", pages.Texts);
+        Assert.Contains("12.408 Dateien gespeichert, 612 GB", pages.Texts);
+        Assert.Contains(pages.Texts, text => text.StartsWith("48.210 Dateien gespeichert, 3,9 TB, 1.204 waren schon da, 17 davon nur teilweise lesbar, 2 nicht lesbar", StringComparison.Ordinal));
+        Assert.Contains(pages.Texts, text => text.EndsWith("ThixRescue hat die Platten nur gelesen und auf keine geschrieben.", StringComparison.Ordinal));
+        for (var number = 0; ShotFolder is not null && number < pages.Count; number++)
+        {
+            pages.Picture(number, 1.5f).Save(Path.Combine(ShotFolder, $"report-page-{number + 1}.png"));
+        }
+
+        window.GetLogicalDescendants().OfType<Button>().Single(button => button.Content is IconLabel { Text: "PDF öffnen und drucken" }).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Settle(window);
+        var file = Assert.Single(data.Opened);
+        Assert.StartsWith("%PDF", File.ReadAllText(file), StringComparison.Ordinal);
+        Assert.False(page.Message.IsVisible);
+
+        // what was written stays for the next time
+        Assert.Equal("NAS von Familie Berger, Auftrag 17", SettingsService.Get().ReportTitle);
+        window.ShowDisks();
+        window.ShowReport();
+        Assert.StartsWith("Platte 3 klackert.", page.NotesBox.Text, StringComparison.Ordinal);
+        window.Close();
+    }
+
     private static void Press(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 
     [AvaloniaFact]
@@ -466,7 +524,7 @@ public sealed class UiTests
             Assert.Equal("8 Platten angeschlossen, 6 gemerkt", window.StatusLine);
             foreach (var (key, page, name) in new (PhysicalKey Key, Type Page, string Name)[]
                      {
-                         (PhysicalKey.Digit2, typeof(ArraysPage), "arrays"), (PhysicalKey.Digit3, typeof(RescuePage), "rescue"), (PhysicalKey.Digit4, typeof(ImagesPage), "images"), (PhysicalKey.Comma, typeof(SettingsPage), "settings"), (PhysicalKey.Digit1, typeof(DisksPage), "disks"),
+                         (PhysicalKey.Digit2, typeof(ArraysPage), "arrays"), (PhysicalKey.Digit3, typeof(RescuePage), "rescue"), (PhysicalKey.Digit4, typeof(ImagesPage), "images"), (PhysicalKey.Digit5, typeof(ReportPage), "report"), (PhysicalKey.Comma, typeof(SettingsPage), "settings"), (PhysicalKey.Digit1, typeof(DisksPage), "disks"),
                      })
             {
                 window.KeyPressQwerty(key, CommandModifier);

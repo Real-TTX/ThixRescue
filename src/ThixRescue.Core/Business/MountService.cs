@@ -107,6 +107,47 @@ public static class MountService
         }
     }
 
+    /// <summary>
+    /// The start of ThixRescue: what is left of a run that did not end by itself (a crash, a cut power line) goes. The system would go on waiting for a server that is no longer there.
+    /// </summary>
+    public static void CleanUp()
+    {
+        if (!Directory.Exists(Folder) || _mounted.Count > 0)
+        {
+            return;
+        }
+
+        try
+        {
+            foreach (var note in OperatingSystem.IsWindows() ? Directory.GetFiles(Folder, "*.txt") : [])
+            {
+                // the letter may belong to another drive by now
+                var (letter, remote) = ($"{Path.GetFileNameWithoutExtension(note)}:", File.ReadAllText(note).Trim());
+                if (letter.Length == 2 && remote.StartsWith(@"\\", StringComparison.Ordinal) && ProcessRunner.Run("net.exe", ["use", letter], Patience).Output.Contains(remote, StringComparison.OrdinalIgnoreCase))
+                {
+                    ProcessRunner.Run("net.exe", ["use", letter, "/delete", "/y"], Patience);
+                }
+
+                File.Delete(note);
+            }
+
+            foreach (var folder in OperatingSystem.IsWindows() ? [] : Directory.GetDirectories(Folder))
+            {
+                ProcessRunner.Run("/sbin/umount", ["-f", folder], Patience);
+                Directory.Delete(folder); // only an empty one goes
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            Log.Warning($"What an earlier run had shown could not be taken away: {exception.Message}");
+        }
+    }
+
+    /// <summary>On macOS the volumes appear in here, on Windows a note for every letter tells what it stands for.</summary>
+    private static string Folder => Path.Combine(AppPaths.DataDirectory, "mounts");
+
+    private static string NoteOf(string letter) => Path.Combine(Folder, $"{letter[0]}.txt");
+
     /// <summary>Takes everything away (another source is opened, ThixRescue ends).</summary>
     internal static void UnmountAll()
     {
@@ -154,6 +195,8 @@ public static class MountService
             result = ProcessRunner.Run("net.exe", ["use", $"{letter}:", $@"\\{host}\{share}", server.Password, $"/user:{server.User}", $"/tcpport:{server.Port}", "/persistent:no"], Patience);
             if (result.Succeeded)
             {
+                Directory.CreateDirectory(Folder);
+                File.WriteAllText(NoteOf($"{letter}"), $@"\\{host}\{share}");
                 return $@"{letter}:\";
             }
         }
@@ -163,7 +206,7 @@ public static class MountService
 
     private static string ConnectMac(SmbServer server, string share)
     {
-        var folder = Path.Combine(AppPaths.DataDirectory, "mounts", share);
+        var folder = Path.Combine(Folder, share);
         Directory.CreateDirectory(folder);
         var result = ProcessRunner.Run("/sbin/mount_smbfs", ["-o", "rdonly", $"//{server.User}:{server.Password}@127.0.0.1:{server.Port}/{share}", folder], Patience);
         return result.Succeeded ? folder : throw Failed(result);
@@ -183,9 +226,32 @@ public static class MountService
         {
             Log.Warning($"{mounted.Path} could not be taken away: {result.Message}");
         }
+        else
+        {
+            Forget(mounted.Path);
+        }
 
         _server?.Remove(mounted.Share);
         _mounted = [.. _mounted.Where(other => other != mounted)];
+    }
+
+    private static void Forget(string path)
+    {
+        try
+        {
+            if (OperatingSystem.IsWindows())
+            {
+                File.Delete(NoteOf(path));
+            }
+            else
+            {
+                Directory.Delete(path); // only an empty one goes
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            Log.Warning($"{path} stays behind: {exception.Message}");
+        }
     }
 
     /// <summary>A name both systems take in an address: letters and digits, and none twice.</summary>
