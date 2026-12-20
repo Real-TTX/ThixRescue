@@ -121,12 +121,16 @@ disk. Never checked against real data: real controllers (DDF and Intel RST only 
 ## SMART
 
 - **Every disk is asked once, when it is connected** (`SmartService`), without rights and before anything reads it, each on a thread of its own: a dying one may not answer for minutes. Nothing asks again by itself, only the
-  person (and an examination). `DiskEntry.Smart` and `DiskEntry.Verdict` are what the pages show, also for a disk that is not examined yet.
+  person (and an examination), except once directly when it kept something back (below). `DiskEntry.Smart` and `DiskEntry.Verdict` are what the pages show, also for a disk that is not examined yet.
+- **The list of disks** shows the verdict and under it what matters most (`SmartTexts.Brief`: defects, the wear of an SSD, the running time); the tooltip has all of it and where it comes from. Disks are ticked
+  (`DataTable.HasCheckBoxes`: the box of a row is the selection of its row; Ctrl and Shift go on working).
 - The record of an examined disk keeps its last values and when they were read (`KnownDisk.HealthRead`). **Silence never replaces values:** the same disk in a dock tells nothing.
 - **The usual way needs no rights:** `IOCTL_STORAGE_PREDICT_FAILURE` (its answer carries the attribute table of a SATA disk) and the health log of NVMe. Disks behind USB docks and SAS controllers mostly stay silent,
   and the limits of the maker are not told.
-- **The direct way** (`SmartService.AskDirectlyAsync`, `SmartReader.ReadDirectly`) is ATA and SCSI pass-through in `SmartHost`: the ATA command as it is, then SAT in its long and short form, for SAS disks the log pages. Once the
-  person has wanted it, every disk that is connected later is asked that way, too. INQUIRY comes first: A1h, the short form, means "erase" to a drive for discs. A question without an answer in all its time
+- **The direct way** (`SmartService.AskDirectlyAsync`, `SmartReader.ReadDirectly`) is ATA and SCSI pass-through in `SmartHost`: the ATA command as it is, then SAT in its long and short form, for SAS disks the log pages. There is no
+  button for it: **once the window is on the screen** (`SmartService.AskWithRights`, never from a start into the tray) a disk that keeps something back starts `SmartHost` by itself, one UAC question, and from
+  then on every disk is asked that way, also after an examination. Said no: nothing asks by itself again, "SMART neu lesen" (`ReadAgainAsync`) does, and reads the usual way when the answer is no again. The
+  snapshots and the self test refuse the process (`SmartAccess.DeclineForTests`): they never start the real one. INQUIRY comes first: A1h, the short form, means "erase" to a drive for discs. A question without an answer in all its time
   (`IsStuck`) is the last one. **Never while anything reads from disks** (`IsReadingDisks`): Windows resets a dock that hangs, with every disk in it.
 - At its limit only a value with the pre-failure flag makes a disk bad; the others say that it is old or warm (190 of a Seagate at 55 °C).
 - `SmartTexts.WhyNone` tells the person why there are no values, and what helps.

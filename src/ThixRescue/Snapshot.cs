@@ -388,8 +388,10 @@ internal static class Snapshot
         SafeAttachService.ReadForTests = () => new SafeAttachService.State(3, false);
         ImagingService.SpaceForTests = _ => (1_400_000_000_000, "NTFS");
         ProcessRunner.ForTests = (_, _) => new ProcessResult(0, "", "");
+        Core.Reading.SmartAccess.DeclineForTests = () => true; // the window never starts the real process that asks the disks here
         return new Restore(() =>
         {
+            Core.Reading.SmartAccess.DeclineForTests = null;
             ProcessRunner.ForTests = null;
             DiskService.ListForTests = null;
             Core.Models.DiskImage.ExistsForTests = null;

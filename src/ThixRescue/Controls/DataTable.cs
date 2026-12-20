@@ -1,7 +1,9 @@
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
+using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
@@ -20,7 +22,7 @@ public sealed record TableGroup(string Key, string Title, string Detail, string 
 
 /// <summary>
 /// The table of every list page (UI rule: one code base for tables): a header row, the rows as cards in the theme's list, several selectable
-/// (Ctrl/Shift), Enter or a double click activates a row, an empty text, and the pagination below (<see cref="Pager"/>, only when there is
+/// (Ctrl/Shift, or with a box to tick in front of every row: <see cref="HasCheckBoxes"/>), Enter or a double click activates a row, an empty text, and the pagination below (<see cref="Pager"/>, only when there is
 /// more than one page). The rows are any objects; <see cref="KeyOf"/> keeps the selection when the list is shown again. Several tables on one
 /// page work.
 /// </summary>
@@ -28,6 +30,8 @@ public sealed class DataTable : Grid
 {
     private readonly IReadOnlyList<TableColumn> _columns;
     private readonly HashSet<TableColumn> _hidden = [];
+    private readonly CheckBox _checkAll = new() { VerticalAlignment = VerticalAlignment.Center, MinWidth = 0, Padding = new Thickness(0) };
+    private bool _hasCheckBoxes;
     private Grid _header;
     private readonly ListBox _list = new();
     private readonly TextBlock _empty = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(4, 18), HorizontalAlignment = HorizontalAlignment.Left };
@@ -50,10 +54,17 @@ public sealed class DataTable : Grid
         AutomationProperties.SetName(_list, name);
         _list.SelectionChanged += (_, _) =>
         {
+            ShowCheckAll();
             if (!_refilling)
             {
                 SelectionChanged?.Invoke(this, EventArgs.Empty);
             }
+        };
+        AutomationProperties.SetName(_checkAll, T("Alle auswählen", "Select all"));
+        _checkAll.Click += (_, _) =>
+        {
+            var rows = PageItems.Where(item => item is not TableGroup).ToList();
+            Select(SelectedItems.Count(item => item is not TableGroup) >= rows.Count ? [] : rows);
         };
         _list.DoubleTapped += (_, e) =>
         {
@@ -97,6 +108,24 @@ public sealed class DataTable : Grid
 
     /// <summary>What identifies a row over a refresh (an id); without it the objects themselves.</summary>
     public Func<object, object>? KeyOf { get; set; }
+
+    /// <summary>
+    /// A box to tick in front of every row, and one in the header for every row of the page: many rows are chosen with the mouse alone. A click on the box adds or removes its row; a click on the row
+    /// itself chooses only it, as always.
+    /// </summary>
+    public bool HasCheckBoxes
+    {
+        get => _hasCheckBoxes;
+        init
+        {
+            _hasCheckBoxes = value;
+            Children.Remove(_header);
+            Children.Insert(0, _header = Header());
+        }
+    }
+
+    /// <summary>The box in the header (tests).</summary>
+    public CheckBox CheckAll => _checkAll;
 
     /// <summary>The rows stand closer together: for lists in which many have to be seen at once.</summary>
     public bool IsDense
@@ -237,6 +266,7 @@ public sealed class DataTable : Grid
             _refilling = false;
         }
 
+        ShowCheckAll();
         SelectionChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -257,6 +287,11 @@ public sealed class DataTable : Grid
 
     private Grid Header()
     {
+        if (_checkAll.Parent is Panel old)
+        {
+            old.Children.Remove(_checkAll);
+        }
+
         var header = Row([.. Shown.Select(column => (Control)new TextBlock
         {
             Text = column.Header,
@@ -264,9 +299,18 @@ public sealed class DataTable : Grid
             FontWeight = FontWeight.SemiBold,
             HorizontalAlignment = column.Alignment,
             TextTrimming = TextTrimming.CharacterEllipsis,
-        }.Themed("MatText.Muted"))]);
+        }.Themed("MatText.Muted"))], _hasCheckBoxes ? _checkAll : null);
         header.Margin = new Thickness(MatTokens.Size.Space4 + 1, 0, MatTokens.Size.Space4 + 1, 6);
         return header;
+    }
+
+    /// <summary>The box in the header: ticked when every row of the page is chosen, half when some are.</summary>
+    private void ShowCheckAll()
+    {
+        var rows = PageItems.Count(item => item is not TableGroup);
+        var chosen = SelectedItems.Count(item => item is not TableGroup);
+        _checkAll.IsChecked = chosen == 0 ? false : chosen >= rows ? true : null;
+        _checkAll.IsEnabled = rows > 0;
     }
 
     private Control Build(object item)
@@ -288,12 +332,38 @@ public sealed class DataTable : Grid
             cell.VerticalAlignment = VerticalAlignment.Center;
             return cell;
         }).ToList();
-        return Row(cells);
+        return Row(cells, _hasCheckBoxes ? RowBox() : null);
     }
 
-    private Grid Row(IReadOnlyList<Control> cells)
+    /// <summary>The box of a row: it is the selection of its row, so Ctrl, Shift and the box always agree.</summary>
+    private static CheckBox RowBox()
+    {
+        var box = new CheckBox { VerticalAlignment = VerticalAlignment.Center, MinWidth = 0, Padding = new Thickness(0) };
+        box.Bind(ToggleButton.IsCheckedProperty, new Binding(nameof(ListBoxItem.IsSelected))
+        {
+            Mode = BindingMode.TwoWay,
+            RelativeSource = new RelativeSource(RelativeSourceMode.FindAncestor) { AncestorType = typeof(ListBoxItem) },
+        });
+        AutomationProperties.SetName(box, T("Auswählen", "Select"));
+        return box;
+    }
+
+    private Grid Row(IReadOnlyList<Control> cells, CheckBox? box = null)
     {
         var grid = new Grid { ColumnSpacing = 14 };
+        var first = 0;
+        if (box is not null)
+        {
+            grid.ColumnDefinitions.Add(new ColumnDefinition(new GridLength(CheckWidth)));
+            grid.Children.Add(box);
+            first = 1;
+        }
+        else if (_hasCheckBoxes)
+        {
+            grid.ColumnDefinitions.Add(new ColumnDefinition(new GridLength(CheckWidth)));
+            first = 1;
+        }
+
         foreach (var column in Shown)
         {
             grid.ColumnDefinitions.Add(new ColumnDefinition(column.Width));
@@ -301,12 +371,14 @@ public sealed class DataTable : Grid
 
         for (var index = 0; index < cells.Count; index++)
         {
-            SetColumn(cells[index], index);
+            SetColumn(cells[index], index + first);
             grid.Children.Add(cells[index]);
         }
 
         return grid;
     }
+
+    private const double CheckWidth = 20;
 
     // ---- Cells (the same look in every table) ---------------------------------------------------------------------------
 

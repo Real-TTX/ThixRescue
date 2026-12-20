@@ -192,7 +192,8 @@ nicht.
 
 **Nachtrag, direkt fragen (20.12.2026):** Für Platten hinter Docks und SAS-Controllern gibt es den direkten Weg (ATA- und SCSI-Pass-through), auf Knopfdruck. Windows verlangt dafür einen Zugriff mit
 Schreibrecht. Damit der Grundsatz aus Abschnitt 2 hält, übernimmt das ein eigener Prozess: Er kennt nur fest eingebaute Lesebefehle (die beiden SMART-Tabellen, Protokollseiten, die Zahl der ersetzten
-Sektoren, die Art des Geräts), und die App nennt ihm nur die Platte, nie einen Befehl. Der Leseprozess bleibt, wie er war.
+Sektoren, die Art des Geräts), und die App nennt ihm nur die Platte, nie einen Befehl. Der Leseprozess bleibt, wie er war. Seit dem Abend desselben Tages ohne Knopf: Der Prozess startet von selbst,
+sobald das Fenster offen ist und eine Platte über Windows etwas verschweigt (der Wunsch war, alle Werte zu sehen, egal woher).
 
 **Was beim Bauen von Etappe 6 dazukam:**
 

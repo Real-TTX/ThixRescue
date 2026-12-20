@@ -67,7 +67,7 @@ public sealed class SmartPanel : Grid
         _table.EmptyText = SmartTexts.WhyNone(entry);
         _table.ShowColumn(_limit, health.Values.Any(value => value.Threshold is not null));
         _table.Items = [.. health.Values.OrderByDescending(Weight)];
-        _read.Text = reading is null || health.IsSilent ? "" : string.Join(" · ", new[] { SmartTexts.Source(health.Source), F("Stand: {0}", "As of: {0}", Ui.FormatDateTime(reading.Read)) }.Where(part => part.Length > 0));
+        _read.Text = reading is null || health.IsSilent ? "" : string.Join(" · ", new[] { SmartTexts.Source(health.Source, reading.WasAskedDirectly), F("Stand: {0}", "As of: {0}", Ui.FormatDateTime(reading.Read)) }.Where(part => part.Length > 0));
         _read.IsVisible = _read.Text.Length > 0;
     }
 

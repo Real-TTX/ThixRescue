@@ -138,25 +138,29 @@ public sealed class UiTests
         page = (DiskPage)window.CurrentPage!;
         page.ShowSmart();
         Settle(window);
-        Assert.Contains(TextsOf(window), text => text.StartsWith("Über ein USB-Dock meldet Windows keine SMART-Werte. Klicke auf „Direkt fragen“", StringComparison.Ordinal));
+        // the window asked the disks directly by itself, and Windows said no (no test has the process): the page says what helps
+        WaitUntil(window, () => SmartService.IsDeclined);
+        page.Refresh();
+        Settle(window);
+        Assert.Contains(TextsOf(window), text => text.StartsWith("Über ein USB-Dock meldet Windows keine SMART-Werte. „SMART neu lesen“ fragt die Platte selbst", StringComparison.Ordinal));
         Save(window, "smart-silent");
 
-        // asked directly, the disk in the dock tells its values, and the button is no longer needed
+        // "SMART neu lesen" asks the disk in the dock directly, and it tells its values
         Core.Reading.SmartAccess.ConnectForTests = () => DirectSmartTests.Connect(() => DiskService.Connected, _ => SmartTests.Health(pending: 3));
+        Press(page.ReadAgainButton);
+        WaitUntil(window, () => page.Smart.HealthTile.Value == "Auffällig");
+        Assert.Contains(TextsOf(window), text => text.StartsWith("SMART-Tabelle der Platte, direkt gefragt", StringComparison.Ordinal));
+
+        // the list tells what matters of every disk, the boxes choose many
         window.ShowDisks();
+        window.DisksPage.Refresh();
         Settle(window);
-        Assert.True(window.DisksPage.DirectButton.IsVisible);
+        Assert.Contains(TextsOf(window), text => text.Contains("21.400 Std.", StringComparison.Ordinal));
+        Assert.Contains(TextsOf(window), text => text.StartsWith("3 Defekte", StringComparison.Ordinal));
+        window.DisksPage.Table.CheckAll.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Settle(window);
+        Assert.Equal(2, window.DisksPage.Table.SelectedItems.Count);
         Save(window, "smart-direct");
-        window.ShowDisk(dock);
-        page = (DiskPage)window.CurrentPage!;
-        page.ShowSmart();
-        Settle(window);
-        Press(page.DirectButton);
-        WaitUntil(window, () => page.Message.Text is { Length: > 0 });
-        Assert.Equal(("SMART-Werte von 2 Platten gelesen.", "Auffällig", false), (page.Message.Text, page.Smart.HealthTile.Value, page.DirectButton.IsVisible));
-        window.ShowDisks();
-        Settle(window);
-        Assert.False(window.DisksPage.DirectButton.IsVisible);
         window.Close();
     }
 

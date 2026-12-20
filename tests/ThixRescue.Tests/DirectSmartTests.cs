@@ -170,7 +170,7 @@ public sealed class DirectSmartTests
         SmartService.Start();
         await Until(() => DiskService.Entries().All(entry => entry.Smart is not null));
         Assert.True(SmartService.CanAskDirectly(first));
-        Assert.Contains("„Direkt fragen“", SmartTexts.WhyNone(DiskService.Entries()[0]), StringComparison.Ordinal);
+        Assert.Contains("„SMART neu lesen“", SmartTexts.WhyNone(DiskService.Entries()[0]), StringComparison.Ordinal);
 
         // without rights nothing changes
         SmartAccess.ConnectForTests = () => throw new BusinessException("declined");
@@ -207,6 +207,67 @@ public sealed class DirectSmartTests
     }
 
     [Fact]
+    public async Task Once_the_window_is_there_every_disk_that_keeps_something_back_is_asked_directly_without_a_button()
+    {
+        using var data = new TestData();
+        data.ReadSmart = _ => new HealthReport(); // nothing comes through the docks the usual way
+        var starts = 0;
+        SmartAccess.ConnectForTests = () =>
+        {
+            Interlocked.Increment(ref starts);
+            return Connect(() => DiskService.Connected, device => device.Serial == "DOCK-1" ? SmartTests.Health(pending: 148) : SmartTests.Health(pending: 0));
+        };
+        var first = data.Connect("DOCK-1", Arrays.Content(4 << 20, 1), bus: DiskBus.Usb);
+        SmartService.Start();
+        await Until(() => SmartService.Of(first) is not null);
+        await Task.Delay(100);
+        Assert.Equal((0, false), (starts, SmartService.Of(first)!.WasAskedDirectly)); // no question of Windows before the window is there
+
+        SmartService.AskWithRights(); // the window is on the screen
+        await Until(() => SmartService.Of(first) is { WasAskedDirectly: true });
+        Assert.Equal((1, DiskHealth.Bad), (starts, SmartService.Of(first)!.Health.Verdict));
+
+        // a disk that comes later is asked directly at once, without another question
+        var second = data.Connect("DOCK-2", new byte[1 << 20], bus: DiskBus.Usb);
+        await Until(() => SmartService.Of(second) is { WasAskedDirectly: true });
+        Assert.Equal((1, DiskHealth.Good), (starts, SmartService.Of(second)!.Health.Verdict));
+    }
+
+    [Fact]
+    public async Task A_person_who_says_no_is_asked_again_only_by_read_smart_again()
+    {
+        using var data = new TestData();
+        data.ReadSmart = _ => new HealthReport();
+        var questions = 0;
+        var mayStart = false;
+        SmartAccess.ConnectForTests = () =>
+        {
+            Interlocked.Increment(ref questions);
+            return Volatile.Read(ref mayStart) ? Connect(() => DiskService.Connected, _ => SmartTests.Health(pending: 3)) : throw new IOException("declined");
+        };
+        var dock = data.Connect("DOCK-1", Arrays.Content(4 << 20, 1), bus: DiskBus.Usb);
+        SmartService.Start();
+        SmartService.AskWithRights();
+        await Until(() => SmartService.IsDeclined && !SmartService.IsAskingWithRights);
+        Assert.Equal(1, questions);
+        Assert.Contains("„SMART neu lesen“ fragt die Platte selbst, mit Administratorrechten.", SmartTexts.WhyNone(DiskService.Entries()[0]), StringComparison.Ordinal);
+
+        // nothing asks by itself again: not a disk that comes, not the end of an examination
+        var second = data.Connect("DOCK-2", new byte[1 << 20], bus: DiskBus.Usb);
+        await Until(() => SmartService.Of(second) is not null);
+        await ExaminationService.RunAsync([second]);
+        await Task.Delay(100);
+        Assert.Equal(1, questions);
+
+        // "SMART neu lesen" asks: no again (the disk is asked the usual way), then yes
+        Assert.True((await SmartService.ReadAgainAsync(dock)).IsSilent);
+        Assert.Equal(2, questions);
+        Volatile.Write(ref mayStart, true);
+        Assert.Equal(DiskHealth.Watch, (await SmartService.ReadAgainAsync(dock)).Verdict);
+        Assert.Equal((3, true, false), (questions, SmartService.Of(dock)!.WasAskedDirectly, SmartService.IsDeclined));
+    }
+
+    [Fact]
     public async Task While_disks_are_read_nobody_is_asked_directly()
     {
         using var data = new TestData();
@@ -235,9 +296,12 @@ public sealed class DirectSmartTests
         await Until(() => SmartService.Of(second) is not null);
         Assert.Equal(["DOCK-1"], asked);
         Assert.StartsWith("ThixRescue liest gerade von Platten.", (await Assert.ThrowsAsync<BusinessException>(() => SmartService.AskDirectlyAsync())).Message, StringComparison.Ordinal);
+        SmartService.AskWithRights(); // the window: it waits for the end of the examination, too
+        await Task.Delay(100);
+        Assert.Equal(["DOCK-1"], asked);
         mayGoOn.Set();
         await examining;
-        Assert.Equal(new DirectOutcome(1, 0), await SmartService.AskDirectlyAsync());
+        await Until(() => SmartService.Of(second) is { WasAskedDirectly: true });
         Assert.Equal(["DOCK-1", "DOCK-2"], asked);
     }
 

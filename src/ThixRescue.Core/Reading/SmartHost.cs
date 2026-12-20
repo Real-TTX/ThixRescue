@@ -101,7 +101,7 @@ internal static class SmartHost
     }
 }
 
-/// <summary>The app's way to <see cref="SmartHost"/>: started by the person, then it serves every disk until ThixRescue ends.</summary>
+/// <summary>The app's way to <see cref="SmartHost"/>: started once the window is on the screen (or by "SMART neu lesen"), then it serves every disk until ThixRescue ends.</summary>
 internal static class SmartAccess
 {
     private static readonly SemaphoreSlim Gate = new(1, 1);
@@ -109,6 +109,9 @@ internal static class SmartAccess
 
     /// <summary>Tests: the pipe to a host of their own. No test starts the real one.</summary>
     internal static Func<Stream>? ConnectForTests { get; set; }
+
+    /// <summary>The snapshots and the self test: the person says no (true), and the real process never starts there.</summary>
+    internal static Func<bool>? DeclineForTests { get; set; }
 
     /// <summary>macOS has no such questions for a program.</summary>
     public static bool IsSupported => OperatingSystem.IsWindows() || ConnectForTests is not null;
@@ -121,6 +124,11 @@ internal static class SmartAccess
         await Gate.WaitAsync(cancellationToken);
         try
         {
+            if (DeclineForTests?.Invoke() == true)
+            {
+                throw new BusinessException(WithoutRights);
+            }
+
             if (!IsRunning)
             {
                 _client = new ReaderClient(ConnectForTests?.Invoke() ?? await DiskAccess.StartHelperAsync(SmartHost.Argument, "", WithoutRights, cancellationToken));

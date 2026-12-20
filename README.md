@@ -78,10 +78,11 @@ Der Plan mit allen Etappen steht in [docs/CONCEPT.md](docs/CONCEPT.md).
 Sobald eine Platte angeschlossen ist, fragt ThixRescue ihre SMART-Werte ab. In der Liste steht das Urteil: „Gut“, „Auffällig“ oder „Schlecht“. So siehst du vor dem Untersuchen, welche Platte du zuerst
 sichern solltest. Unter **Details › SMART** stehen alle Werte, Auffälliges zuerst und mit einer Erklärung.
 
+- **In der Liste** steht unter dem Zustand jeder Platte das Wichtigste: defekte Sektoren, die Abnutzung einer SSD und die Laufzeit. Mehrere Platten wählst du mit den Kästchen aus.
 - **SMART neu lesen** fragt noch einmal nach. Von selbst fragt ThixRescue danach nicht mehr, um eine sterbende Platte zu schonen.
 - Die Werte untersuchter Platten bleiben gemerkt, auch wenn die Platte nicht mehr angeschlossen ist. Darüber steht, von wann sie sind.
-- **USB-Docks und SAS-Controller:** Windows verschweigt hier die Werte. **SMART abfragen** unter der Liste (in den Details: **Direkt fragen**) fragt alle Platten selbst. Windows will dafür einmal
-  Administratorrechte. Danach antworten auch Platten, die du später ansteckst. Dabei kommen auch die Grenzwerte der Hersteller dazu.
+- **USB-Docks und SAS-Controller:** Windows verschweigt hier die Werte. Sobald das Fenster offen ist, fragt ThixRescue solche Platten von selbst direkt, einen Knopf gibt es dafür nicht. Windows will
+  dafür einmal Administratorrechte. Danach antworten auch Platten, die du später ansteckst, und die Grenzwerte der Hersteller kommen dazu. Sagst du Nein, fragt erst **SMART neu lesen** wieder.
 - Bleiben die Werte leer, steht dort der Grund.
 
 ### Eine kranke Platte sichern
@@ -204,8 +205,8 @@ und schreibt nichts auf die Platte.
 ## Sicher für deine Daten
 
 - **Untersuchen, Sichern, Suchen und Retten lesen nur.** Der Teil mit Administratorrechten öffnet Platten dafür ohne Schreibrecht und kennt keinen Befehl zum Schreiben.
-- **„SMART abfragen“ läuft in einem eigenen Prozess.** Windows gibt solche Fragen nur mit Schreibrecht an die Platte weiter. Der Prozess kennt deshalb nur fest eingebaute Lesebefehle und startet erst,
-  wenn du es willst.
+- **Das direkte Fragen nach SMART läuft in einem eigenen Prozess.** Windows gibt solche Fragen nur mit Schreibrecht an die Platte weiter. Der Prozess kennt deshalb nur fest eingebaute Lesebefehle und
+  startet erst, wenn das Fenster offen ist und eine Platte über Windows etwas verschweigt.
 - **Die einzige Ausnahme ist die Partitionstabelle**, und nur nach deinem Ja. Das macht ein eigenes Programm, das nur diese eine Änderung ausführt und nur den Anfang und das Ende
   der Platte beschreiben kann. Vorher liegen die alten Sektoren in einer Datei. Bei Platten aus einem Verbund, der Systemplatte und Images ist es gesperrt.
 - Alles Auswerten läuft ohne Administratorrechte.

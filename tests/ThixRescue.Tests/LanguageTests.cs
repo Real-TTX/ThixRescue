@@ -87,7 +87,7 @@ public sealed partial class LanguageTests : IDisposable
         SmartService.RefreshAsync(fresh).GetAwaiter().GetResult();
         foreach (var bus in new[] { DiskBus.Usb, DiskBus.Sas, DiskBus.Raid, DiskBus.Sata })
         {
-            if (SmartTexts.WhyNone(new DiskEntry(fresh with { Bus = bus }, null)) is var reason && (GermanWord().IsMatch(reason) || !reason.Contains("sk directly", StringComparison.Ordinal)))
+            if (SmartTexts.WhyNone(new DiskEntry(fresh with { Bus = bus }, null)) is var reason && (GermanWord().IsMatch(reason) || !reason.Contains("the disk itself", StringComparison.Ordinal)))
             {
                 found.Add($"Silent disk: {reason}");
             }
@@ -97,7 +97,6 @@ public sealed partial class LanguageTests : IDisposable
         LookAtTabs("Disk that is not examined");
         window.ShowDisks();
         Look(window, "Disks with one that keeps silent");
-        Assert.True(window.DisksPage.DirectButton.IsVisible);
         DiskService.ListForTests = () => SampleData.Connected;
         DiskService.Refresh();
 
@@ -191,10 +190,9 @@ public sealed partial class LanguageTests : IDisposable
             yield return $"{SmartTexts.WhyNone(entry)} {SmartTexts.Advice(entry)}";
         }
 
-        yield return SmartTexts.DirectHint;
-        foreach (var outcome in new DirectOutcome[] { new(0, 0), new(0, 1), new(2, 0), new(2, 3) })
+        foreach (var health in new[] { new HealthReport { PowerOnHours = 1, ReallocatedSectors = 0 }, new HealthReport { PowerOnHours = 1, PendingSectors = 3, WearPercent = 4 }, new HealthReport { Values = [new SmartValue(SmartId.NvmeMediaErrors, 2)] } })
         {
-            yield return SmartTexts.Asked(outcome);
+            yield return $"{SmartTexts.Brief(health)} {SmartTexts.Details(new SmartReading(health, DateTimeOffset.UnixEpoch, WasAskedDirectly: true))}";
         }
 
         foreach (var source in Enum.GetValues<SmartSource>())

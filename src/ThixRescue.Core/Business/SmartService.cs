@@ -11,7 +11,8 @@ public sealed record DirectOutcome(int Told, int Silent);
 /// <summary>
 /// The SMART values of the connected disks. Each one is asked once when it is connected – without any rights, before anything else reads it: the person sees which disk is dying before it is examined –
 /// and again when the person wants it. Nothing asks by itself after that: a failing disk is left alone. What an examined disk told stays in its record, also while it is unplugged.
-/// Disks behind docks and SAS controllers keep silent that way. The person may have them asked directly (<see cref="AskDirectlyAsync"/>); from then on every disk is, until ThixRescue ends.
+/// Disks behind docks and SAS controllers keep silent that way, and the limits of the maker are not told. Once the window is on the screen (<see cref="AskWithRights"/>), such a disk starts the
+/// process that asks them directly by itself (one question of Windows); from then on every disk is asked that way, until ThixRescue ends. Said no: nothing asks by itself again, only "SMART neu lesen".
 /// </summary>
 public static class SmartService
 {
@@ -19,12 +20,18 @@ public static class SmartService
     private static readonly Dictionary<string, SmartReading> Readings = [];
     private static readonly Dictionary<string, Task<HealthReport>> Running = [];
     private static bool _isStarted;
+    private static volatile bool _mayAskWithRights;
+    private static volatile bool _isDeclined;
+    private static int _isConnecting;
 
     /// <summary>The values of a disk are new, or it did not answer (any thread).</summary>
     public static event EventHandler? Changed;
 
     /// <summary>Tests and the demo answer for the disks.</summary>
     internal static Func<DiskDevice, HealthReport>? ReadForTests { get; set; }
+
+    /// <summary>ThixRescue reads from disks: nobody is asked directly now (<see cref="IsReadingDisks"/>).</summary>
+    public static bool IsBusyReading => IsReadingDisks;
 
     /// <summary>A dock that hangs at a question is reset by Windows, with every disk in it: nobody is asked directly while ThixRescue reads.</summary>
     private static bool IsReadingDisks => ExaminationService.IsBusy || ImagingService.IsBusy || SearchService.IsBusy || RescueService.IsBusy;
@@ -60,6 +67,7 @@ public static class SmartService
         }
 
         DiskService.Changed += OnDisksChanged;
+        ExaminationService.Finished += OnExaminationFinished;
         ReadNew();
     }
 
@@ -71,11 +79,47 @@ public static class SmartService
         }
 
         DiskService.Changed -= OnDisksChanged;
+        ExaminationService.Finished -= OnExaminationFinished;
     }
 
     /// <summary>The system keeps back what the disk could tell, and asking the disk itself may help.</summary>
     public static bool CanAskDirectly(DiskDevice device) =>
         SmartAccess.IsSupported && !AccessPolicy.IsReadingDisabled && SmartReader.MayAskDirectly(device) && Of(device) is { WasAskedDirectly: false, Health.Source: not SmartSource.Nvme };
+
+    /// <summary>The process that asks the disks directly is starting (Windows is asking the person).</summary>
+    public static bool IsAskingWithRights => Volatile.Read(ref _isConnecting) == 1;
+
+    /// <summary>The person did not give the rights: nothing asks for them again by itself, only "SMART neu lesen".</summary>
+    public static bool IsDeclined => _isDeclined;
+
+    /// <summary>
+    /// The window is on the screen: from now on a disk that keeps something back is asked directly, without a button. Before that (a start into the tray) no question of Windows comes out of nowhere.
+    /// </summary>
+    public static void AskWithRights()
+    {
+        _mayAskWithRights = true;
+        AskWhatIsKeptBack();
+    }
+
+    /// <summary>
+    /// "SMART neu lesen": asks the disk again, directly when it would tell more that way – also after the person said no once. Said no again, it is asked the usual way (<see cref="IsDeclined"/>).
+    /// </summary>
+    public static async Task<HealthReport> ReadAgainAsync(DiskDevice device)
+    {
+        if (CanAskDirectly(device) && !SmartAccess.IsRunning && !IsReadingDisks)
+        {
+            try
+            {
+                await ConnectAsync(CancellationToken.None).ConfigureAwait(false);
+            }
+            catch (BusinessException exception)
+            {
+                Log.Info($"The disk is asked the usual way: {exception.Message}");
+            }
+        }
+
+        return await RefreshAsync(device).ConfigureAwait(false);
+    }
 
     /// <summary>
     /// Asks every disk directly that allows it: past docks and controllers, also for the limits of the maker. This starts a process with administrator rights that only knows how to read SMART values
@@ -90,7 +134,7 @@ public static class SmartService
                 "ThixRescue is reading from disks. Ask them directly afterwards: a dock that hangs at the question loses all its disks for a moment."));
         }
 
-        await SmartAccess.ConnectAsync(cancellationToken).ConfigureAwait(false);
+        await ConnectAsync(cancellationToken).ConfigureAwait(false);
         var devices = DiskService.Connected.Where(CanAskDirectly).ToList();
         var told = await Task.WhenAll(devices.Select(async device =>
         {
@@ -122,10 +166,83 @@ public static class SmartService
         }
     }
 
+    /// <exception cref="BusinessException">The person did not give the rights.</exception>
+    private static async Task ConnectAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await SmartAccess.ConnectAsync(cancellationToken).ConfigureAwait(false);
+            _isDeclined = false;
+        }
+        catch (BusinessException)
+        {
+            _isDeclined = true;
+            Changed?.Invoke(null, EventArgs.Empty);
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// Disks that keep something back: the process that asks them directly starts (once; when the person says no, not again by itself), and they are asked. Called after every reading without it,
+    /// when the window comes and when an examination ends. Never while ThixRescue reads from disks.
+    /// </summary>
+    private static void AskWhatIsKeptBack()
+    {
+        if (!_mayAskWithRights || _isDeclined || IsReadingDisks || !DiskService.Connected.Any(CanAskDirectly))
+        {
+            return;
+        }
+
+        if (SmartAccess.IsRunning)
+        {
+            foreach (var device in DiskService.Connected.Where(CanAskDirectly))
+            {
+                _ = RefreshAsync(device);
+            }
+
+            return;
+        }
+
+        if (Interlocked.Exchange(ref _isConnecting, 1) == 1)
+        {
+            return;
+        }
+
+        Changed?.Invoke(null, EventArgs.Empty);
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await ConnectAsync(CancellationToken.None).ConfigureAwait(false);
+            }
+            catch (BusinessException exception)
+            {
+                Log.Info($"The disks are not asked directly: {exception.Message}");
+                return;
+            }
+            finally
+            {
+                Volatile.Write(ref _isConnecting, 0);
+                Changed?.Invoke(null, EventArgs.Empty);
+            }
+
+            // a disk that is being asked the usual way right now asks once more by itself when it is done
+            foreach (var device in DiskService.Connected.Where(CanAskDirectly))
+            {
+                _ = RefreshAsync(device);
+            }
+        });
+    }
+
+    private static void OnExaminationFinished(object? sender, ExaminationResult result) => AskWhatIsKeptBack();
+
     /// <summary>Tests: nothing of the last test stays, and nothing it began goes on.</summary>
     internal static void Reset()
     {
         Stop();
+        _mayAskWithRights = false;
+        _isDeclined = false;
+        Volatile.Write(ref _isConnecting, 0);
         SmartAccess.Close();
         Task[] running;
         lock (Gate)
@@ -169,7 +286,8 @@ public static class SmartService
     {
         // a test that lists invented disks never asks the real ones behind their names
         var health = Try(device, () => ReadForTests is { } read ? read(device) : DiskService.ListForTests is not null ? new HealthReport() : SystemDisks.ReadHealth(device.Id)) ?? new HealthReport();
-        var direct = SmartAccess.IsRunning && !IsReadingDisks && SmartReader.MayAskDirectly(device) && health.Source != SmartSource.Nvme ? Try(device, () => SmartAccess.Ask(device)) : null;
+        var mayAskDirectly = SmartAccess.IsRunning && !IsReadingDisks;
+        var direct = mayAskDirectly && SmartReader.MayAskDirectly(device) && health.Source != SmartSource.Nvme ? Try(device, () => SmartAccess.Ask(device)) : null;
         if (direct is { IsSilent: false })
         {
             health = (direct with { PredictsFailure = direct.PredictsFailure || health.PredictsFailure }).Judge();
@@ -193,6 +311,20 @@ public static class SmartService
         }
 
         Changed?.Invoke(null, EventArgs.Empty);
+
+        // asked the usual way only: the process came meanwhile, or may be started for it (never twice for one reading: a process that does not answer would be asked for ever)
+        if (isThere && !mayAskDirectly && CanAskDirectly(device))
+        {
+            if (SmartAccess.IsRunning && !IsReadingDisks)
+            {
+                _ = RefreshAsync(device);
+            }
+            else
+            {
+                AskWhatIsKeptBack();
+            }
+        }
+
         return health;
     }
 

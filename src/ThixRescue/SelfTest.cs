@@ -287,6 +287,7 @@ internal static class SelfTest
 
         await Check("windows and bindings", async () =>
         {
+            Core.Reading.SmartAccess.DeclineForTests = () => true; // the window never starts the real process that asks the disks in the self test
             var window = new MainWindow();
             window.ShowFromTray();
             await Settle();

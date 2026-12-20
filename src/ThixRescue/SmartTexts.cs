@@ -85,8 +85,86 @@ internal static class SmartTexts
     public static string Years(long hours) => hours < 24 * 60 ? T("fast neu", "nearly new") : hours < 24 * 365 ? F("{0} Monate am Stück", "{0} months in a row", (hours / 730).ToString(Culture))
         : F("{0} Jahre am Stück", "{0} years in a row", (hours / 8766.0).ToString("0.#", Culture));
 
-    public static string Source(SmartSource source) => source switch
+    /// <summary>
+    /// The line under the verdict in the list of disks: what matters most, two things at most – defects first, then the wear of an SSD, the running time, and that there are no defects.
+    /// Empty: the disk told none of it.
+    /// </summary>
+    public static string Brief(HealthReport health)
     {
+        var defects = Defects(health);
+        var parts = new List<string>();
+        if (defects > 0)
+        {
+            parts.Add(F("{0} Defekte", "{0} defects", Ui.FormatCount(defects.Value)));
+        }
+
+        if (health.Values.FirstOrDefault(value => value.Id == SmartId.NvmeMediaErrors) is { Raw: > 0 } errors)
+        {
+            parts.Add(F("{0} Medienfehler", "{0} media errors", Ui.FormatCount(errors.Raw)));
+        }
+
+        if (health.WearPercent is { } wear)
+        {
+            parts.Add(F("{0} % abgenutzt", "{0} % worn", wear));
+        }
+
+        if (health.PowerOnHours is { } hours)
+        {
+            parts.Add(Hours(hours));
+        }
+
+        if (defects == 0)
+        {
+            parts.Add(T("keine Defekte", "no defects"));
+        }
+
+        return string.Join(" · ", parts.Take(2));
+    }
+
+    /// <summary>Everything of <see cref="Brief"/> and where it comes from, one line each (the tooltip in the list of disks).</summary>
+    public static string Details(SmartReading reading)
+    {
+        var health = reading.Health;
+        var lines = new List<string>();
+        if (health.PowerOnHours is { } hours)
+        {
+            lines.Add($"{T("Laufzeit", "Running time")}: {Hours(hours)} ({Years(hours)})");
+        }
+
+        void Add(string name, long? count)
+        {
+            if (count is { } number)
+            {
+                lines.Add($"{name}: {Ui.FormatCount(number)}");
+            }
+        }
+
+        Add(T("Ersetzte Sektoren", "Reallocated sectors"), health.ReallocatedSectors);
+        Add(T("Wartende Sektoren", "Pending sectors"), health.PendingSectors);
+        Add(T("Unkorrigierbare Sektoren", "Uncorrectable sectors"), health.UncorrectableSectors);
+        Add(T("Medienfehler", "Media errors"), health.Values.FirstOrDefault(value => value.Id == SmartId.NvmeMediaErrors)?.Raw);
+        if (health.WearPercent is { } wear)
+        {
+            lines.Add($"{T("Abnutzung", "Wear")}: {wear} %");
+        }
+
+        if (!health.IsSilent)
+        {
+            lines.Add(string.Join(" · ", new[] { Source(health.Source, reading.WasAskedDirectly), F("Stand: {0}", "As of: {0}", Ui.FormatDateTime(reading.Read)) }.Where(part => part.Length > 0)));
+        }
+
+        return string.Join("\n", lines);
+    }
+
+    /// <summary>The sectors the disk counts as bad: replaced, waiting and uncorrectable; null when it counts none of them.</summary>
+    public static long? Defects(HealthReport health) => health is { ReallocatedSectors: null, PendingSectors: null, UncorrectableSectors: null } ? null
+        : (health.ReallocatedSectors ?? 0) + (health.PendingSectors ?? 0) + (health.UncorrectableSectors ?? 0);
+
+    /// <summary>Where the values come from; <paramref name="isDirect"/>: asked directly or the usual way, null: not said.</summary>
+    public static string Source(SmartSource source, bool? isDirect = null) => source switch
+    {
+        SmartSource.Ata when isDirect == true => T("SMART-Tabelle der Platte, direkt gefragt", "SMART table of the disk, asked directly"),
+        SmartSource.Ata when isDirect == false && OperatingSystem.IsWindows() => T("SMART-Tabelle der Platte, über Windows", "SMART table of the disk, through Windows"),
         SmartSource.Ata => T("SMART-Tabelle der Platte", "SMART table of the disk"),
         SmartSource.Nvme => T("Protokoll der NVMe-SSD", "Log of the NVMe SSD"),
         SmartSource.Scsi => T("Protokollseiten der SAS-Platte", "Log pages of the SAS disk"),
@@ -107,19 +185,6 @@ internal static class SmartTexts
                 _ => T("verrät nichts", "keeps silent"),
             };
     }
-
-    /// <summary>What asking the disks directly brought.</summary>
-    public static string Asked(DirectOutcome outcome) => (outcome.Told, outcome.Silent) switch
-    {
-        (0, 0) => T("Keine angeschlossene Platte lässt sich direkt fragen.", "No connected disk can be asked directly."),
-        (0, _) => F("{0} gefragt, keine hat geantwortet. Oft lässt das Dock oder der Controller solche Fragen nicht durch.", "{0} asked, none answered. Often the dock or the controller does not pass such questions on.", Texts.Disks(outcome.Silent)),
-        (_, 0) => F("SMART-Werte von {0} gelesen.", "SMART values of {0} read.", Texts.Disks(outcome.Told)),
-        _ => F("SMART-Werte von {0} gelesen, ohne Antwort: {1}.", "SMART values of {0} read, without an answer: {1}.", Texts.Disks(outcome.Told), Texts.Disks(outcome.Silent)),
-    };
-
-    /// <summary>What happens when the disks are asked directly, for the tip of the button.</summary>
-    public static string DirectHint => T("Fragt alle Platten selbst, auch hinter USB-Docks und SAS-Controllern. Windows fragt dafür einmal nach Administratorrechten. Gelesen werden nur SMART-Werte.",
-        "Asks all disks themselves, also behind USB docks and SAS controllers. Windows asks for administrator rights once. Only SMART values are read.");
 
     /// <summary>Why there are no single values to see, and what helps.</summary>
     public static string WhyNone(DiskEntry entry)
@@ -148,15 +213,18 @@ internal static class SmartTexts
 
         if (SmartService.CanAskDirectly(device))
         {
-            return device.Bus switch
+            var why = device.Bus switch
             {
-                DiskBus.Usb => T("Über ein USB-Dock meldet Windows keine SMART-Werte. Klicke auf „Direkt fragen“: Viele Docks geben sie dann heraus.", "Windows reports no SMART values through a USB dock. Click “Ask directly”: many docks give them out then."),
-                DiskBus.Sas => T("Über einen SAS-Controller meldet Windows keine SMART-Werte. Klicke auf „Direkt fragen“, um die Platte selbst zu fragen.",
-                    "Windows reports no SMART values through a SAS controller. Click “Ask directly” to ask the disk itself."),
-                DiskBus.Raid => T("Über einen RAID-Controller meldet Windows keine SMART-Werte. „Direkt fragen“ hilft, wenn er die Platten einzeln durchreicht.",
-                    "Windows reports no SMART values through a RAID controller. “Ask directly” helps when it passes the disks on one by one."),
-                _ => T("Windows meldet für diese Platte keine SMART-Werte. Klicke auf „Direkt fragen“, um sie selbst zu fragen.", "Windows reports no SMART values for this disk. Click “Ask directly” to ask the disk itself."),
+                DiskBus.Usb => T("Über ein USB-Dock meldet Windows keine SMART-Werte.", "Windows reports no SMART values through a USB dock."),
+                DiskBus.Sas => T("Über einen SAS-Controller meldet Windows keine SMART-Werte.", "Windows reports no SMART values through a SAS controller."),
+                DiskBus.Raid => T("Über einen RAID-Controller meldet Windows keine SMART-Werte; direkt gefragt nur, wenn er die Platten einzeln durchreicht.",
+                    "Windows reports no SMART values through a RAID controller; asked directly only when it passes the disks on one by one."),
+                _ => T("Windows meldet für diese Platte keine SMART-Werte.", "Windows reports no SMART values for this disk."),
             };
+            return why + " " + (SmartService.IsAskingWithRights ? T("ThixRescue fragt die Platte gleich selbst, Windows will dafür Administratorrechte …", "ThixRescue is about to ask the disk itself; Windows wants administrator rights for it …")
+                : SmartService.IsDeclined ? T("„SMART neu lesen“ fragt die Platte selbst, mit Administratorrechten.", "“Read SMART again” asks the disk itself, with administrator rights.")
+                : SmartService.IsBusyReading ? T("ThixRescue fragt die Platte selbst, sobald es nicht mehr von Platten liest.", "ThixRescue asks the disk itself as soon as it no longer reads from disks.")
+                : T("„SMART neu lesen“ fragt die Platte selbst.", "“Read SMART again” asks the disk itself."));
         }
 
         return device.Bus switch

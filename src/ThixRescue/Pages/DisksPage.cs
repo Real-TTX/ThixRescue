@@ -29,10 +29,8 @@ public sealed class DisksPage : UserControl, IRescuePage
     private readonly Button _details = PageLayout.Button("info", "Details");
     private readonly Button _save = PageLayout.Button("archive", T("Sichern", "Back up"));
     private readonly Button _image = PageLayout.Button("folder-open", T("Image öffnen …", "Open image …"));
-    private readonly Button _direct = PageLayout.Button("activity", T("SMART abfragen", "Ask for SMART"));
     private readonly Button _forget = PageLayout.Delete(T("Vergessen", "Forget"));
     private bool _isFilling;
-    private bool _isAsking;
 
     public DisksPage()
     {
@@ -40,12 +38,12 @@ public sealed class DisksPage : UserControl, IRescuePage
         _table = new DataTable(
         [
             new TableColumn(T("Platte", "Disk"), new GridLength(1, GridUnitType.Star), row => Look.DiskName(((DiskEntry)row).Model, ((DiskEntry)row).Serial, ((DiskEntry)row).IsConnected)),
-            new TableColumn(T("Zustand", "Health"), new GridLength(108), row => (DiskEntry)row is var entry && (entry.Known is not null || entry.Verdict != DiskHealth.Unknown) ? Look.State(entry.Verdict, Texts.Health(entry.Verdict)) : DataTable.Text("–", muted: true)),
+            new TableColumn(T("Zustand", "Health"), new GridLength(150), row => HealthOf((DiskEntry)row)),
             new TableColumn(T("Größe", "Size"), new GridLength(64), row => DataTable.Text(Texts.DiskSize(((DiskEntry)row).Size)), HorizontalAlignment.Right),
-            new TableColumn(T("Anschluss", "Connection"), new GridLength(118), row => DataTable.Text(Texts.Link((DiskEntry)row), muted: true)),
-            new TableColumn(T("Darauf", "Contents"), new GridLength(132), row => DataTable.Text(Texts.OnDisk((DiskEntry)row), muted: true)),
+            new TableColumn(T("Anschluss", "Connection"), new GridLength(106), row => DataTable.Text(Texts.Link((DiskEntry)row), muted: true)),
+            new TableColumn(T("Darauf", "Contents"), new GridLength(120), row => DataTable.Text(Texts.OnDisk((DiskEntry)row), muted: true)),
             new TableColumn(T("Gehört zu", "Belongs to"), new GridLength(140), row => Belongs((DiskEntry)row)),
-        ], T("Platten", "Disks")) { KeyOf = row => ((DiskEntry)row).Key, EmptyText = T("Keine Platte gefunden.", "No disk found.") };
+        ], T("Platten", "Disks")) { HasCheckBoxes = true, KeyOf = row => ((DiskEntry)row).Key, EmptyText = T("Keine Platte gefunden.", "No disk found.") };
         ToolTip.SetTip(_safe, OperatingSystem.IsMacOS()
             ? T("Solange ThixRescue läuft, hängt macOS neu angesteckte Platten nicht ein.", "While ThixRescue runs, macOS does not mount newly connected disks.")
             : T("Windows lässt neu angesteckte Platten offline und hängt sie nicht ein. Gilt für den ganzen Computer, bis du es ausschaltest.",
@@ -60,13 +58,11 @@ public sealed class DisksPage : UserControl, IRescuePage
         _details.Click += (_, _) => OpenDetails();
         _save.Click += (_, _) => (Ui.WindowOf(this) as MainWindow)?.ShowImages(Selected() is [{ Device: { } device }] ? device.Id : null);
         _image.Click += async (_, _) => await ChooseImageAsync();
-        ToolTip.SetTip(_direct, SmartTexts.DirectHint);
-        _direct.Click += async (_, _) => await AskDirectlyAsync();
         _forget.Click += async (_, _) => await ForgetAsync();
         Content = PageLayout.List(T("Platten", "Disks"),
             T("Platten anstecken, auch nacheinander: ThixRescue merkt sich jede und sortiert sie nach ihren Verbünden. Dabei wird nur gelesen.",
                 "Connect disks, also one after the other: ThixRescue remembers each one and sorts them into their arrays. This only reads."),
-            _toolbar, _message, _table, new ActionBar { Children = { _examine, _details, _save, _direct, _image, _forget } }, _count, _running);
+            _toolbar, _message, _table, new ActionBar { Children = { _examine, _details, _save, _image, _forget } }, _count, _running);
         DiskService.Changed += (_, _) => Ui.Post(Show);
         SmartService.Changed += (_, _) => Ui.Post(Show);
         SettingsService.Changed += (_, _) => Ui.Post(ShowSafeAttach);
@@ -86,8 +82,6 @@ public sealed class DisksPage : UserControl, IRescuePage
     public Button ExamineButton => _examine;
 
     public Button DetailsButton => _details;
-
-    public Button DirectButton => _direct;
 
     public CheckBox SafeCheck => _safe;
 
@@ -206,28 +200,6 @@ public sealed class DisksPage : UserControl, IRescuePage
         }
     }
 
-    /// <summary>Disks behind docks and controllers tell their SMART values only when they are asked directly.</summary>
-    private async Task AskDirectlyAsync()
-    {
-        _isAsking = true;
-        _message.Hide();
-        UpdateActions();
-        try
-        {
-            var outcome = await SmartService.AskDirectlyAsync();
-            _message.Show(SmartTexts.Asked(outcome), outcome.Told > 0 ? InfoSeverity.Success : InfoSeverity.Info);
-        }
-        catch (BusinessException exception)
-        {
-            _message.Show(exception.Message, InfoSeverity.Error);
-        }
-        finally
-        {
-            _isAsking = false;
-            UpdateActions();
-        }
-    }
-
     private async Task ChangeSafeAttachAsync()
     {
         if (_isFilling)
@@ -317,10 +289,33 @@ public sealed class DisksPage : UserControl, IRescuePage
         _examine.IsEnabled = !ExaminationService.IsBusy && !AccessPolicy.IsReadingDisabled && (chosen.Count == 0 ? connected : chosen.Any(entry => entry.Source is not null));
         _save.IsEnabled = !AccessPolicy.IsReadingDisabled && (chosen.Count == 0 || chosen is [{ Device: { IsFile: false, IsSystem: false } }]);
         _details.IsEnabled = chosen is [{ Known: not null }] or [{ Device.IsFile: false }];
-        _direct.IsVisible = _isAsking || DiskService.Entries().Any(entry => entry.Device is { } device && entry.Smart is { Health.IsSilent: true } && SmartService.CanAskDirectly(device));
-        _direct.IsEnabled = !_isAsking;
         _image.IsEnabled = !ExaminationService.IsBusy && !AccessPolicy.IsReadingDisabled;
         _forget.IsEnabled = !ExaminationService.IsBusy && chosen.Any(entry => entry.Known is not null || entry.Device is { IsFile: true });
+    }
+
+    /// <summary>The verdict, and under it what matters most (<see cref="SmartTexts.Brief"/>); the tooltip has all of it.</summary>
+    private static Control HealthOf(DiskEntry entry)
+    {
+        var reading = entry.Smart;
+        var brief = reading is null ? "" : SmartTexts.Brief(reading.Health);
+        if (brief.Length == 0 && reading is { Health.IsSilent: true } && entry.Device is { IsFile: false } device)
+        {
+            brief = !SmartService.CanAskDirectly(device) ? T("verrät nichts", "tells nothing")
+                : SmartService.IsAskingWithRights ? T("fragt mit Rechten …", "asking with rights …")
+                : T("nur direkt gefragt", "only when asked directly");
+        }
+
+        Control top = entry.Known is not null || entry.Verdict != DiskHealth.Unknown ? Look.State(entry.Verdict, Texts.Health(entry.Verdict))
+            : DataTable.Text(reading is null && entry.Device is { IsFile: false } ? "…" : "–", muted: true);
+        if (brief.Length == 0)
+        {
+            return top;
+        }
+
+        var cell = new StackPanel { Spacing = 1, Children = { top, Look.Muted(brief, MatTokens.Type.FsXs, wrap: false) } };
+        var details = reading is null ? "" : SmartTexts.Details(reading);
+        ToolTip.SetTip(cell, details.Length > 0 ? details : null);
+        return cell;
     }
 
     private static Control Belongs(DiskEntry entry)
