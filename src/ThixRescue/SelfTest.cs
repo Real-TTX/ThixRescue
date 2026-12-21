@@ -291,7 +291,7 @@ internal static class SelfTest
             var window = new MainWindow();
             window.ShowFromTray();
             await Settle();
-            Ensure(window.DisksPage.Table.Items.Count == 14, "disks not listed");
+            Ensure(window.DisksPage.Table.Items.OfType<DiskEntry>().Count() == 14, "disks not listed");
             window.ShowArrays();
             await Settle();
             Ensure(window.ArraysPage.List.ItemCount == 4, "arrays not listed");
