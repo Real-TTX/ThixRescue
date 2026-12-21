@@ -231,7 +231,7 @@ public sealed class UiTests
         // the disk is now read from its image
         window.ShowDisks();
         Settle(window);
-        Assert.Contains("SATA, Image", TextsOf(window));
+        Assert.Contains(TextsOf(window), text => text.EndsWith(" · Image", StringComparison.Ordinal));
         window.Close();
     }
 
@@ -281,11 +281,20 @@ public sealed class UiTests
         Press(page.FilesButton);
         WaitUntil(window, () => window.RescuePage.Table.Items.Count > 0);
         var rescue = Assert.IsType<RescuePage>(window.CurrentPage);
-        Assert.StartsWith("Verbund A · RAID 5", rescue.SourceChoice.SelectedItem as string, StringComparison.Ordinal);
+        Assert.StartsWith("Verbund A · RAID 5", rescue.SourceName, StringComparison.Ordinal);
+        Assert.Contains(rescue.Tree.Lines, line => line.Volume is not null && line.Path.Count == 0); // the volumes stand in the tree below their array
         Wait(window, rescue.EnterAsync(["Ordner mit Leerzeichen", "Übung"]));
         Assert.Equal(["volume_1", "Ordner mit Leerzeichen", "Übung"], rescue.PathNames);
         Assert.Equal(["tief"], rescue.Table.Items.Select(entry => ((Core.FileSystems.FileEntry)entry).Name));
+        Assert.Equal("Übung", rescue.Tree.Selected?.Name); // the tree went down with it
         Save(window, "rescue");
+
+        // up, back and forward, as in a file manager
+        Press(rescue.UpButton);
+        WaitUntil(window, () => rescue.PathNames.Count == 2);
+        Press(rescue.BackButton);
+        WaitUntil(window, () => rescue.PathNames.Count == 3);
+        Assert.Equal("1 Eintrag", rescue.CountText);
 
         var target = Path.Combine(data.Folder, "Gerettet");
         Directory.CreateDirectory(target);
@@ -336,7 +345,7 @@ public sealed class UiTests
 
         Wait(window, page.SearchDeepAsync(choice));
         Assert.Equal("378 Dateien mit altem Namen gefunden.", page.Message.Text);
-        Assert.Equal((true, 2, 0), (page.CurrentVolume!.IsFound, page.Volumes.ItemCount, page.Toolbar.FilterIndex));
+        Assert.Equal((true, 2, 0), (page.CurrentVolume!.IsFound, page.VolumeList.Count, page.Toolbar.FilterIndex));
         Assert.Equal("Tiefensuche „NEU“", Texts.VolumeName(page.CurrentVolume));
         Assert.StartsWith("378 Dateien · ", Texts.VolumeLine(page.CurrentVolume), StringComparison.Ordinal);
         Assert.Equal((false, false), (page.DeletedButton.IsVisible, page.EnterButton.IsVisible));
@@ -412,7 +421,7 @@ public sealed class UiTests
         Assert.Contains("noch kein Image", Texts.Question(plan), StringComparison.Ordinal);
         Wait(window, page.WriteAsync(plan));
         Assert.StartsWith("Die Partition steht wieder in der Tabelle", page.Message.Text, StringComparison.Ordinal);
-        Assert.Equal(2, page.Volumes.ItemCount);
+        Assert.Equal(2, page.VolumeList.Count);
         Assert.False(page.EnterButton.IsVisible);
 
         window.ShowDisk(DiskService.Known.Single().Id);
@@ -456,7 +465,7 @@ public sealed class UiTests
             WaitUntil(window, () => page.Table.Items.Count > 0);
             Assert.Null(page.Unlocking);
             Assert.StartsWith("Der Schlüssel passt.", page.Message.Text, StringComparison.Ordinal);
-            Assert.Contains(TextsOf(window), text => text.StartsWith("Entschlüsselt · NTFS", StringComparison.Ordinal));
+            Assert.Contains(TextsOf(window), text => text.Contains("Entschlüsselt · NTFS", StringComparison.Ordinal)); // the line below the files
             Assert.Equal((true, true), (page.MountButton.IsVisible, page.ImageButton.IsVisible));
 
             // a drive of the system: the other disk is only opened when it is taken away
@@ -505,7 +514,7 @@ public sealed class UiTests
         window.ShowRescue();
         var page = window.RescuePage;
         Wait(window, page.OpenAsync(RescueService.Sources()[0].Key));
-        page.Volumes.SelectedItem = RescueService.Current!.Volumes.Single(volume => volume.Kind == ContentKind.Zfs);
+        Wait(window, page.ChooseVolumeAsync(RescueService.Current!.Volumes.Single(volume => volume.Kind == ContentKind.Zfs)));
         WaitUntil(window, () => page.Table.Items.Count > 0);
         Assert.Equal((false, true, "VM-Festplatte speichern …"), (page.ImageButton.IsVisible, page.DisksButton.IsVisible, ((IconLabel)page.DisksButton.Content!).Text));
         Save(window, "rescue-machines");
@@ -515,8 +524,7 @@ public sealed class UiTests
         Assert.Equal("vm.img", Path.GetFileName(Assert.Single(Directory.GetFiles(target))));
 
         // a volume that fills its disk has the button for the volume only
-        page.Volumes.SelectedItem = RescueService.Current!.Volumes.Single(volume => volume.Name == "vm");
-        Settle(window);
+        Wait(window, page.ChooseVolumeAsync(RescueService.Current!.Volumes.Single(volume => volume.Name == "vm")));
         Assert.Equal((true, false), (page.ImageButton.IsVisible, page.DisksButton.IsVisible));
         window.Close();
     }
@@ -606,6 +614,53 @@ public sealed class UiTests
     }
 
     [AvaloniaFact]
+    public async Task A_disk_Windows_holds_back_shows_a_lock_and_is_released_only_when_asked()
+    {
+        using var data = new TestData();
+        var held = data.Connect("SN-1", new byte[1 << 20]);
+        data.Disks[0] = held = held with { IsHeldBack = true };
+        var free = data.Connect("SN-2", new byte[1 << 20]);
+        await ExaminationService.RunAsync([free]);
+        data.Disconnect(free);
+        DiskService.Refresh();
+        var window = Open();
+        var page = window.DisksPage;
+        Assert.Contains("Platte 1", TextsOf(window));
+        Assert.Contains("Steckplatz 1", TextsOf(window));
+        Assert.Contains("Nicht angeschlossen", TextsOf(window)); // the heading of the disks that are away
+        Assert.True(page.GuardButton is { IsVisible: true, IsEnabled: false });
+        Save(window, "disks-held-back");
+
+        // a click on the heading folds them
+        var away = page.Table.Items.OfType<TableGroup>().Single(group => group.Title == "Nicht angeschlossen");
+        page.Table.Select([away]);
+        Settle(window);
+        Assert.True(SettingsService.Get().HidesRemembered);
+        Assert.DoesNotContain(page.Table.Items, row => row is DiskEntry { IsConnected: false });
+
+        page.Table.Select([page.Table.Items.OfType<DiskEntry>().Single()]);
+        Settle(window);
+        Assert.True(page.GuardButton.IsEnabled);
+        Assert.Contains("Schreibschutz aufheben …", TextsOf(window));
+        Wait(window, page.SetGuardAsync([held], isHeldBack: false));
+        Assert.Equal([(held.Id, false)], data.Guarded);
+        Assert.StartsWith("Schreibschutz von 1 Platte aufgehoben", page.Message.Text, StringComparison.Ordinal);
+        Assert.Contains("Schreibschutz setzen", TextsOf(window));
+        Assert.Contains("Platte 1 · Steckplatz 1 · Testplatte · SN-1", Texts.ReleaseQuestion([held]), StringComparison.Ordinal);
+
+        // not while disks are read: a dock that is reset loses every disk in it
+        using var hold = new ManualResetEventSlim();
+        data.BeforeRead = (_, _) => hold.Wait(TimeSpan.FromSeconds(20));
+        var running = ExaminationService.RunAsync([DiskService.Connected[0]]);
+        WaitUntil(window, () => ExaminationService.IsBusy);
+        await Assert.ThrowsAsync<BusinessException>(() => GuardService.SetAsync([DiskService.Connected[0]], isHeldBack: true));
+        hold.Set();
+        await running;
+        Assert.Single(data.Guarded);
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void Every_page_renders_in_light_and_dark_and_the_keys_switch_the_sections()
     {
         using var data = new TestData();
@@ -629,7 +684,8 @@ public sealed class UiTests
                 Save(window, $"{name}-{theme}");
             }
 
-            Assert.Equal(14, window.DisksPage.Table.Items.Count);
+            Assert.Equal(14, window.DisksPage.Table.Items.OfType<DiskEntry>().Count());
+            Assert.Equal(["Angeschlossen", "Nicht angeschlossen"], window.DisksPage.Table.Items.OfType<TableGroup>().Select(group => group.Title));
             Assert.Equal(4, window.ArraysPage.List.ItemCount);
             window.KeyPressQwerty(PhysicalKey.B, CommandModifier);
             Settle(window);

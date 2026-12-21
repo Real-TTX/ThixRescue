@@ -80,6 +80,10 @@ public static class SmartId
 /// <param name="IsPrefailure">At its limit the disk is about to fail; otherwise it is only old, or too warm.</param>
 public sealed record SmartValue(int Id, long Raw, int? Current = null, int? Worst = null, int? Threshold = null, bool IsPrefailure = false)
 {
+    /// <summary>There is a mark and a limit to compare it with (the same as in ThixShred). 0, 254 and 255 are no marks of a SATA disk; the spare of an NVMe disk is a percentage.</summary>
+    [JsonIgnore]
+    public bool IsRated => Threshold is > 0 && (Id == SmartId.NvmeSpare ? Current is not null : Current is >= 1 and <= 253);
+
     /// <summary>The mark of a SATA disk has come down to the limit of the maker.</summary>
     [JsonIgnore]
     public bool HasReachedLimit => Id < 256 && Threshold is > 0 && Current is >= 1 and <= 253 && Current <= Threshold;

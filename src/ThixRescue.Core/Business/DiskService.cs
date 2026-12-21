@@ -27,6 +27,9 @@ public sealed record DiskEntry(DiskDevice? Device, KnownDisk? Known, DiskImage? 
 
     public DiskBus Bus => Device?.Bus ?? Known!.Bus;
 
+    /// <summary>Without moving parts; null: it did not tell.</summary>
+    public bool? IsSolidState => Device is { IsFile: false } device ? device.IsSolidState ?? Known?.IsSolidState : Known?.IsSolidState;
+
     /// <summary>What SMART says: of an examined disk as it is remembered, else as it told when it was connected. Null: it has not answered yet.</summary>
     public SmartReading? Smart => Known?.Smart ?? (Device is { IsFile: false } device ? SmartService.Of(device) : null);
 
@@ -105,7 +108,7 @@ public static class DiskService
     {
         var images = RescueStore.LoadImages().Where(image => image.IsThere).ToList();
         var devices = ListAll(images);
-        var signature = string.Join("|", devices.Select(device => $"{device.Id};{device.Serial};{device.Size};{device.MountPoints}"))
+        var signature = string.Join("|", devices.Select(device => $"{device.Id};{device.Serial};{device.Size};{device.MountPoints};{device.IsHeldBack};{device.Slot}"))
                         + string.Join("|", images.Select(image => $"{image.Path};{image.State};{image.DiskId:N}"));
         lock (Gate)
         {
@@ -308,6 +311,7 @@ public static class DiskService
                 Size = device.Size,
                 SectorSize = device.SectorSize,
                 Bus = isCopy ? before?.Bus ?? DiskBus.Unknown : device.Bus,
+                IsSolidState = isCopy ? before?.IsSolidState : device.IsSolidState ?? before?.IsSolidState,
                 ImagePath = device.IsFile && !isCopy ? device.Id : "",
                 FirstSeen = before?.FirstSeen ?? AppClock.UtcNow,
                 Examined = AppClock.UtcNow,

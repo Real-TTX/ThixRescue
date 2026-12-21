@@ -257,8 +257,8 @@ internal static class Snapshot
                          Settle(window);
                          var page = window.RescuePage;
                          page.Toolbar.FilterIndex = 0;
-                         page.Volumes.SelectedItem = found;
-                         Settle(window);
+                         _ = page.ChooseVolumeAsync(found);
+                         Settle(window, waitLonger: true);
                          _ = page.EnterAsync(SampleFiles.FoundFolders);
                          Settle(window, waitLonger: true);
                          page.Table.Select([page.Table.Items[0]]);

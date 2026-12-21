@@ -1,7 +1,7 @@
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
-using Avalonia.Controls.Templates;
+using Avalonia.Controls.Shapes;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
@@ -19,40 +19,51 @@ using ThixRescue.Core.Volumes;
 namespace ThixRescue.Pages;
 
 /// <summary>
-/// "Retten": an array or disk is opened, its volumes stand side by side, the files of the chosen one below, with a preview. "Speichern nach …" saves the chosen files – or
-/// everything – to another drive, or the whole volume as an image. An encrypted one is opened with its key; an opened one can be shown by the system as a drive of its own. Lost partitions and
-/// deleted files are searched from here; a found partition can be entered into the table of its disk again.
+/// "Retten", as a file manager: at the left every array and disk that can be opened, below the opened one its volumes and their folders, below the tree the preview of the chosen file; at the right
+/// the way to the folder, its files in close rows and a line that says how many. "Speichern nach …" saves the chosen files – or everything – to another drive, or the whole volume as an image. An
+/// encrypted one is opened with its key; an opened one can be shown by the system as a drive of its own. Lost partitions and deleted files are searched from here; a found partition can be entered into
+/// the table of its disk again.
 /// </summary>
 public sealed class RescuePage : UserControl, IRescuePage
 {
     private const int MaximumPicture = 40 * 1024 * 1024;
     private const int OnlyDeleted = 3;
     private const double SearchSpeed = 150e6;
+    private const double TreeWidth = 236;
 
     private static readonly string[] Pictures = [".jpg", ".jpeg", ".png", ".gif", ".bmp", ".webp", ".heic", ".avif", ".tif", ".tiff", ".psd", ".cr2", ".cr3", ".nef", ".arw", ".dng", ".orf", ".raf", ".pef", ".mp4", ".mov", ".avi", ".mkv", ".webm", ".m4v", ".mts", ".m2ts", ".ts", ".mpg", ".wmv", ".flv", ".3gp"];
     private static readonly string[] Shown = [".jpg", ".jpeg", ".png", ".gif", ".bmp", ".webp"];
     private static readonly string[] Documents = [".pdf", ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx", ".odt", ".ods", ".odp", ".txt", ".rtf", ".csv", ".md", ".html", ".xml", ".epub", ".eml", ".msg", ".vcf", ".ics"];
 
-    private readonly ComboBox _source = new() { MinWidth = 420, HorizontalAlignment = HorizontalAlignment.Left, PlaceholderText = T("Verbund oder Platte wählen", "Choose an array or disk") };
-    private readonly Button _reopen = PageLayout.Button("refresh", T("Neu öffnen", "Open again"));
-    private readonly Button _search = PageLayout.Button("search", T("Partitionen suchen", "Search partitions"));
-    private readonly ListBox _volumes;
-    private readonly WrapPanel _path = new() { Orientation = Orientation.Horizontal };
+    private readonly FolderTree _tree = new();
+    private readonly Button _back = Bar("back", T("Zurück (Alt+Links)", "Back (Alt+Left)"));
+    private readonly Button _forward = Bar("arrow-right", T("Vor (Alt+Rechts)", "Forward (Alt+Right)"));
+    private readonly Button _up = Bar("arrow-up", T("Eine Ebene höher (Rücktaste)", "Up one level (Backspace)"));
+    private readonly Button _reopen = Bar("refresh", T("Neu öffnen (F5)", "Open again (F5)"));
+    private readonly StackPanel _path = new() { Orientation = Orientation.Horizontal, Spacing = 0, VerticalAlignment = VerticalAlignment.Center };
+    private readonly ScrollViewer _pathScroll = new() { HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Hidden, VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
+    private readonly Border _pathBox;
     private readonly ListToolbar _toolbar = new(T("In diesem Ordner suchen", "Search in this folder"),
-        [T("Alle Dateien", "All files"), T("Bilder und Videos", "Pictures and videos"), T("Dokumente", "Documents"), T("Gelöschte und gefundene", "Deleted and found")],
-        [T("Nach Name", "By name"), T("Nach Größe", "By size"), T("Nach Datum", "By date")]);
+        [T("Alle Dateien", "All files"), T("Bilder und Videos", "Pictures and videos"), T("Dokumente", "Documents"), T("Gelöschte und gefundene", "Deleted and found")]);
     private readonly InfoBar _message = new();
     private readonly InfoBar _notes = new();
     private readonly DataTable _table;
-    private readonly TableColumn _state = new(T("Zustand", "State"), new GridLength(140), row => Texts.Condition(((FileEntry)row).Condition) is var (state, left) && state.Length > 0 ? DataTable.TwoLines(state, left) : new Panel());
-    private readonly TextBlock _count = new();
+    private readonly TableColumn _name;
+    private readonly TableColumn _kind;
+    private readonly TableColumn _folder;
+    private readonly TableColumn _size;
+    private readonly TableColumn _modified;
+    private readonly TableColumn _state = new(T("Zustand", "State"), new GridLength(92), row => Texts.Condition(((FileEntry)row).Condition) is var (state, _) && state.Length > 0 ? OneLine(state) : new Panel());
+    private readonly TextBlock _count = new() { VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _where = new() { VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly ContentControl _job = new() { IsVisible = false };
-    private readonly ContentControl _unlock = new() { IsVisible = false };
+    private readonly ContentControl _unlock = new() { IsVisible = false, Margin = new Thickness(12) };
     private readonly Border _preview;
-    private readonly Image _picture = new() { MaxHeight = 220, Stretch = Stretch.Uniform };
-    private readonly TextBlock _name = Look.Strong("");
+    private readonly Image _picture = new() { MaxHeight = 150, Stretch = Stretch.Uniform };
+    private readonly TextBlock _name2 = Look.Strong("", MatTokens.Type.FsSm);
     private readonly TextBlock _facts = Look.Muted("", MatTokens.Type.FsXs);
     private readonly Button _save = PageLayout.Primary("save", T("Alles speichern nach …", "Save everything to …"));
+    private readonly Button _search = PageLayout.Button("search", T("Partitionen suchen", "Search partitions"));
     private readonly Button _mount = PageLayout.Button("monitor", T("Als Laufwerk einhängen", "Mount as a drive"));
     private readonly Button _image = PageLayout.Button("archive", T("Als Image speichern …", "Save as an image …"));
     private readonly Button _disks = PageLayout.Button("server", T("VM-Festplatte speichern …", "Save the VM disk …"));
@@ -61,12 +72,18 @@ public sealed class RescuePage : UserControl, IRescuePage
     private readonly Button _enter = PageLayout.Button("hard-drive", T("In Tabelle eintragen …", "Enter into the table …"));
     private readonly Button _build = PageLayout.Button("layers", T("Aufbau", "Build"));
 
+    private readonly Stack<Place> _backward = new();
+    private readonly Stack<Place> _onward = new();
+    private readonly Dictionary<(Volume Volume, string Path), IReadOnlyList<FileEntry>> _read = [];
     private IReadOnlyList<RescueSource> _sources = [];
     private RescueSource? _extra;
-    private readonly List<FileEntry> _folders = [];
+    private Volume? _volume;
+    private List<FileEntry> _folders = [];
     private IReadOnlyList<FileEntry> _entries = [];
-    private bool _isFilling;
+    private TableColumn? _sortColumn;
+    private bool _isDescending;
     private bool _isMounting;
+    private bool _isOpening;
     private int _previewNumber;
     private string? _lastTarget;
     private OpenedSource? _opened;
@@ -74,43 +91,20 @@ public sealed class RescuePage : UserControl, IRescuePage
     public RescuePage()
     {
         this.Use(BackgroundProperty, "Mat.Surface");
-        AutomationProperties.SetName(_source, T("Quelle", "Source"));
-        _source.SelectionChanged += async (_, _) =>
+        _name = new TableColumn(T("Name", "Name"), new GridLength(1, GridUnitType.Star), row => NameCell((FileEntry)row), CanSort: true);
+        _kind = new TableColumn(T("Typ", "Type"), new GridLength(104), row => OneLine(KindOf((FileEntry)row)), CanSort: true);
+        _folder = new TableColumn(T("Ordner", "Folder"), new GridLength(150), row => OneLine(FolderOf((FileEntry)row)));
+        _size = new TableColumn(T("Größe", "Size"), new GridLength(70), row => OneLine(((FileEntry)row).Kind == FileKind.File ? Ui.FormatSize(((FileEntry)row).Size) : ""), HorizontalAlignment.Right, CanSort: true);
+        _modified = new TableColumn(T("Geändert", "Modified"), new GridLength(116), row => OneLine(((FileEntry)row).Modified is { } time ? Ui.FormatDateTime(time) : ""), CanSort: true);
+        _table = new DataTable([_name, _state, _folder, _kind, _size, _modified], T("Dateien", "Files"), pageSize: 100_000) { IsPlain = true, KeyOf = row => ((FileEntry)row).Path };
+        _table.ShowColumn(_state, false);
+        _table.ShowColumn(_folder, false);
+        _table.HeaderClicked += (_, column) =>
         {
-            if (!_isFilling && _source.SelectedIndex >= 0)
-            {
-                await OpenAsync(_sources[_source.SelectedIndex]);
-            }
+            (_sortColumn, _isDescending) = (column, column == _sortColumn && !_isDescending);
+            _table.ShowSort(_sortColumn, _isDescending);
+            ShowEntries();
         };
-        _reopen.Click += async (_, _) =>
-        {
-            if (_source.SelectedIndex >= 0)
-            {
-                await OpenAsync(_sources[_source.SelectedIndex]);
-            }
-        };
-        _search.Click += async (_, _) => await SearchPartitionsAsync(isThorough: false);
-        _deleted.Click += async (_, _) => await SearchDeletedAsync();
-        _deep.Click += async (_, _) => await AskDeepAsync();
-        _enter.Click += async (_, _) => await EnterIntoTableAsync();
-        _volumes = new ListBox { ItemContainerTheme = Ui.Theme("MatChoiceRow"), IsVisible = false, ItemsPanel = new FuncTemplate<Panel?>(() => new WrapPanel { Orientation = Orientation.Horizontal, ItemSpacing = 8, LineSpacing = 8 }) }.Themed("MatList");
-        AutomationProperties.SetName(_volumes, T("Laufwerke", "Volumes"));
-        _volumes.ItemTemplate = new FuncDataTemplate<Volume>((volume, _) => volume is null ? null : Tile(volume));
-        _volumes.SelectionChanged += async (_, _) =>
-        {
-            if (!_isFilling)
-            {
-                await ShowVolumeAsync();
-            }
-        };
-
-        _table = new DataTable(
-        [
-            new TableColumn(T("Name", "Name"), new GridLength(1, GridUnitType.Star), row => DataTable.TwoLines(((FileEntry)row).Name, DetailOf((FileEntry)row), IconOf((FileEntry)row))),
-            _state,
-            new TableColumn(T("Größe", "Size"), new GridLength(80), row => DataTable.Text(((FileEntry)row).Kind == FileKind.File ? Ui.FormatSize(((FileEntry)row).Size) : ""), HorizontalAlignment.Right),
-            new TableColumn(T("Geändert", "Modified"), new GridLength(136), row => DataTable.Text(((FileEntry)row).Modified is { } time ? Ui.FormatDateTime(time) : "", muted: true)),
-        ], T("Dateien", "Files")) { KeyOf = row => ((FileEntry)row).Path };
         _table.SelectionChanged += async (_, _) =>
         {
             UpdateActions();
@@ -118,31 +112,56 @@ public sealed class RescuePage : UserControl, IRescuePage
         };
         _table.RowActivated += async (_, row) =>
         {
-            if (row is FileEntry { IsFolder: true } folder)
+            if (row is FileEntry { IsFolder: true } folder && _volume is { } volume)
             {
-                await EnterAsync(folder);
+                await GoAsync(volume, [.. _folders, folder]);
             }
         };
-        _table.ShowColumn(_state, false);
+
+        _tree.LoadFolders = ListAsync;
+        _tree.Activated += async (_, node) => await OnTreeAsync(node);
+        _back.Click += async (_, _) => await StepAsync(_backward, _onward);
+        _forward.Click += async (_, _) => await StepAsync(_onward, _backward);
+        _up.Click += async (_, _) => await UpAsync();
+        _reopen.Click += async (_, _) => await ReopenAsync();
+        _search.Click += async (_, _) => await SearchPartitionsAsync(isThorough: false);
+        _deleted.Click += async (_, _) => await SearchDeletedAsync();
+        _deep.Click += async (_, _) => await AskDeepAsync();
+        _enter.Click += async (_, _) => await EnterIntoTableAsync();
         _toolbar.Changed += (_, _) => ShowEntries();
         _save.Click += async (_, _) => await SaveAsync(isImage: false);
         _image.Click += async (_, _) => await SaveAsync(isImage: true);
         _disks.Click += async (_, _) => await SaveAsync(isImage: true, isDisk: true);
         _mount.Click += async (_, _) => await (MountService.Of(CurrentVolume) is { } mounted ? UnmountAsync(mounted) : MountAsync());
-        _build.Click += (_, _) => (Ui.WindowOf(this) as MainWindow)?.ShowArray(_sources[_source.SelectedIndex].Array!.Letter, showBuild: true);
+        _build.Click += (_, _) => (Ui.WindowOf(this) as MainWindow)?.ShowArray(_opened!.Source.Array!.Letter, showBuild: true);
         AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Bubble);
 
-        _preview = Look.Card(new StackPanel { Spacing = 8, Children = { _picture, _name, _facts } }, 12);
-        _preview.VerticalAlignment = VerticalAlignment.Top;
-        _preview.Margin = new Thickness(14, 26, 0, 0);
-        _preview.IsVisible = false;
-        _name.TextWrapping = TextWrapping.Wrap;
-        Grid.SetColumn(_preview, 1);
-        var body = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { _table, _preview } };
-        var top = new StackPanel { Spacing = 12, Children = { _job, Look.Line(8, _source, _reopen, _search), _notes, _volumes, _unlock, _path } };
-        Content = PageLayout.List(T("Retten", "Rescue"), T("Dateien ansehen und auf ein anderes Laufwerk kopieren. Auf die Platte selbst kommt höchstens ihre Partitionstabelle, und nur, wenn du es sagst.",
-                "Look at the files and copy them to another drive. Nothing goes to the disk itself but its partition table, and only when you say so."),
-            _toolbar, _message, body, new ActionBar { Children = { _save, _enter, _deleted, _deep, _mount, _image, _disks, _build } }, _count, top);
+        // the toolbar of the lists, made small for the bar of the explorer
+        _toolbar.Margin = new Thickness(0);
+        foreach (var child in _toolbar.Children)
+        {
+            child.Margin = new Thickness(6, 0, 0, 0);
+        }
+
+        _toolbar.Search.Width = 160;
+        _toolbar.Filter!.MinWidth = 0;
+        _toolbar.Filter.Width = 142;
+        _toolbar.VerticalAlignment = VerticalAlignment.Center;
+
+        _pathScroll.Content = _path;
+        _pathBox = new Border { Child = _pathScroll, Padding = new Thickness(6, 0), Height = 32, ClipToBounds = true, BorderThickness = new Thickness(1) };
+        _pathBox.Use(Border.BackgroundProperty, "Mat.Surface");
+        _pathBox.Use(Border.BorderBrushProperty, "Mat.Border");
+        _pathBox.Use(Border.CornerRadiusProperty, "Mat.Radius");
+        AutomationProperties.SetName(_pathBox, T("Pfad", "Path"));
+
+        _preview = new Border { Child = new StackPanel { Spacing = 6, Children = { _picture, _name2, _facts } }, Padding = new Thickness(12), Margin = new Thickness(8, 0, 8, 8), BorderThickness = new Thickness(1), IsVisible = false };
+        _preview.Use(Border.BackgroundProperty, "Mat.Surface2");
+        _preview.Use(Border.BorderBrushProperty, "Mat.Border");
+        _preview.Use(Border.CornerRadiusProperty, "Mat.Radius");
+        _name2.TextWrapping = TextWrapping.Wrap;
+
+        Content = Layout();
         DiskService.Changed += (_, _) => Ui.Post(RefreshSources);
         RescueService.Changed += (_, _) => Ui.Post(ShowJob);
         RescueService.ProgressChanged += (_, _) => Ui.Post(() => (_job.Content as CopyCard)?.Refresh());
@@ -153,9 +172,16 @@ public sealed class RescuePage : UserControl, IRescuePage
         Refresh();
     }
 
-    public ComboBox SourceChoice => _source;
+    /// <summary>A place to go back to: a volume and the folders down to where the person was.</summary>
+    private sealed record Place(Volume Volume, IReadOnlyList<FileEntry> Folders);
 
-    public ListBox Volumes => _volumes;
+    public FolderTree Tree => _tree;
+
+    /// <summary>The name of what is open ("Verbund A · RAID 5 · …"); empty for nothing.</summary>
+    public string SourceName => _opened is null ? "" : Texts.Source(_opened.Source);
+
+    /// <summary>The volumes of what is open.</summary>
+    public IReadOnlyList<Volume> VolumeList => _opened?.Volumes ?? [];
 
     public DataTable Table => _table;
 
@@ -181,6 +207,10 @@ public sealed class RescuePage : UserControl, IRescuePage
 
     public Button EnterButton => _enter;
 
+    public Button UpButton => _up;
+
+    public Button BackButton => _back;
+
     public ListToolbar Toolbar => _toolbar;
 
     internal CopyCard? Card => _job.Content as CopyCard;
@@ -190,11 +220,112 @@ public sealed class RescuePage : UserControl, IRescuePage
     /// <summary>The field for the key of an encrypted volume.</summary>
     internal UnlockCard? Unlocking => _unlock.IsVisible ? _unlock.Content as UnlockCard : null;
 
-    /// <summary>The names in the path line ("Daten", "Fotos").</summary>
+    /// <summary>The names in the path line ("volume_1", "Fotos").</summary>
     public IReadOnlyList<string> PathNames => [.. _path.Children.OfType<Button>().Select(button => button.Content as string ?? "")];
 
     /// <summary>The volume whose files are shown.</summary>
-    public Volume? CurrentVolume => _volumes.SelectedItem as Volume;
+    public Volume? CurrentVolume => _volume;
+
+    /// <summary>What the line below the files says (tests).</summary>
+    public string CountText => _count.Text ?? "";
+
+    private Grid Layout()
+    {
+        var bar = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,Auto,Auto,Auto,*,Auto"), ColumnSpacing = 2, Margin = new Thickness(8, 8, 8, 6) };
+        Place(bar, _back, 0);
+        Place(bar, _forward, 1);
+        Place(bar, _up, 2);
+        Place(bar, _reopen, 3);
+        _pathBox.Margin = new Thickness(6, 0, 0, 0);
+        Place(bar, _pathBox, 4);
+        Place(bar, _toolbar, 5);
+
+        var status = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 16, Margin = new Thickness(14, 5, 14, 7) };
+        _count.Themed("MatText.Muted");
+        _count.FontSize = MatTokens.Type.FsXs;
+        _where.Themed("MatText.Muted");
+        _where.FontSize = MatTokens.Type.FsXs;
+        _where.HorizontalAlignment = HorizontalAlignment.Right;
+        Place(status, _count, 0);
+        Place(status, _where, 1);
+
+        _table.Margin = new Thickness(6, 4, 6, 0);
+        var files = new Grid { Children = { _table, _unlock } };
+        var right = new Grid { RowDefinitions = new RowDefinitions("Auto,Auto,*,Auto") };
+        right.Children.Add(bar);
+        var under = Line(horizontal: true);
+        Grid.SetRow(under, 1);
+        right.Children.Add(under);
+        Grid.SetRow(files, 2);
+        right.Children.Add(files);
+        var above = Line(horizontal: true);
+        above.VerticalAlignment = VerticalAlignment.Top;
+        Grid.SetRow(above, 3);
+        right.Children.Add(above);
+        Grid.SetRow(status, 3);
+        right.Children.Add(status);
+
+        _tree.Margin = new Thickness(6, 8, 6, 8);
+        var left = new Grid { RowDefinitions = new RowDefinitions("*,Auto"), Width = TreeWidth, Children = { _tree } };
+        Grid.SetRow(_preview, 1);
+        left.Children.Add(_preview);
+        left.Use(Panel.BackgroundProperty, "Mat.Surface2");
+
+        var divider = Line(horizontal: false);
+        Grid.SetColumn(divider, 1);
+        Grid.SetColumn(right, 2);
+        var explorer = new Border
+        {
+            BorderThickness = new Thickness(1), ClipToBounds = true,
+            Child = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,Auto,*"), Children = { left, divider, right } },
+        };
+        explorer.Use(Border.BorderBrushProperty, "Mat.Border");
+        explorer.Use(Border.CornerRadiusProperty, "Mat.RadiusLg");
+        explorer.Use(Border.BackgroundProperty, "Mat.Surface");
+
+        var page = new Grid { RowDefinitions = new RowDefinitions("Auto,Auto,Auto,*,Auto"), Margin = PageLayout.PageMargin };
+        page.Children.Add(new TextBlock { Text = T("Retten", "Rescue"), Margin = new Thickness(0, 0, 0, 4) }.Themed("MatText.PageTitle"));
+        var intro = new TextBlock
+        {
+            Text = T("Dateien ansehen und auf ein anderes Laufwerk kopieren. Auf die Platte selbst kommt höchstens ihre Partitionstabelle, und nur, wenn du es sagst.",
+                "Look at the files and copy them to another drive. Nothing goes to the disk itself but its partition table, and only when you say so."),
+            TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 12),
+        }.Themed("MatText.Muted");
+        Grid.SetRow(intro, 1);
+        page.Children.Add(intro);
+        var top = new StackPanel { Spacing = 10, Children = { _job, _notes, _message } };
+        _notes.Margin = _message.Margin = new Thickness(0);
+        top.Margin = new Thickness(0, 0, 0, 10);
+        Grid.SetRow(top, 2);
+        page.Children.Add(top);
+        Grid.SetRow(explorer, 3);
+        page.Children.Add(explorer);
+        var actions = new ActionBar { Children = { _save, _search, _enter, _deleted, _deep, _mount, _image, _disks, _build }, Margin = new Thickness(0, 12, 0, 0) };
+        Grid.SetRow(actions, 4);
+        page.Children.Add(actions);
+        return page;
+
+        static void Place(Grid grid, Control control, int column)
+        {
+            Grid.SetColumn(control, column);
+            grid.Children.Add(control);
+        }
+    }
+
+    private static Rectangle Line(bool horizontal)
+    {
+        var line = new Rectangle { Height = horizontal ? 1 : double.NaN, Width = horizontal ? double.NaN : 1 };
+        line.Use(Shape.FillProperty, "Mat.Border");
+        return line;
+    }
+
+    private static Button Bar(string icon, string tip)
+    {
+        var button = new Button { Content = new MatIcon { Icon = icon, Size = 16 }, Width = 32, Height = 32, Padding = new Thickness(0), MinHeight = 0 }.Themed("MatButton.Ghost");
+        ToolTip.SetTip(button, tip);
+        AutomationProperties.SetName(button, tip);
+        return button;
+    }
 
     public void Refresh()
     {
@@ -203,7 +334,6 @@ public sealed class RescuePage : UserControl, IRescuePage
         if (RescueService.Current != _opened)
         {
             ShowOpened(RescueService.Current);
-            Select(RescueService.Current?.Source.Key);
             _ = ShowVolumeAsync();
         }
     }
@@ -224,19 +354,37 @@ public sealed class RescuePage : UserControl, IRescuePage
         }
     }
 
+    private async Task OnTreeAsync(FolderNode node)
+    {
+        if (node.Source is { } source)
+        {
+            if (_opened?.Source.Key != source.Key && !_isOpening)
+            {
+                await OpenAsync(source);
+            }
+
+            return;
+        }
+
+        if (node.Volume is { } volume)
+        {
+            await GoAsync(volume, node.Path);
+        }
+    }
+
     private async Task OpenAsync(RescueSource source)
     {
-        if ((RescueService.IsBusy || SearchService.IsBusy) && _opened is { } busy)
+        if ((RescueService.IsBusy || SearchService.IsBusy) && _opened is not null)
         {
-            Select(busy.Source.Key);
+            ShowTree();
             _message.Show(T("Hier wird noch gelesen. Warte, bis das fertig ist, oder brich es ab.", "Something is still being read here. Wait until that is finished, or cancel it."), InfoSeverity.Info);
             return;
         }
 
-        if (MountService.Mounted.Count > 0 && _opened is { } shown)
+        if (MountService.Mounted.Count > 0 && _opened is not null)
         {
             // it stays in sight, with the button that takes the drive away
-            Select(shown.Source.Key);
+            ShowTree();
             _message.Show(F("{0} ist noch im System eingehängt. Beim Öffnen einer anderen Quelle verschwindet das Laufwerk, auch für Programme, die gerade daraus lesen.", "{0} is still mounted in the system. Opening another source takes the drive away, also from programs that are reading from it.",
                 string.Join(", ", MountService.Mounted.Select(Texts.MountPath))), InfoSeverity.Warning);
             _message.ShowAction(T("Trennen und öffnen", "Unmount and open"), async () =>
@@ -251,11 +399,10 @@ public sealed class RescuePage : UserControl, IRescuePage
             return;
         }
 
-        Select(source.Key);
         _message.Hide();
-        _source.IsEnabled = _reopen.IsEnabled = _search.IsEnabled = false;
+        _isOpening = true;
         ShowOpened(null);
-        _notes.Show(T("Wird geöffnet …", "Opening …"), InfoSeverity.Info);
+        _notes.Show(F("{0} wird geöffnet …", "Opening {0} …", Texts.SourceName(source)), InfoSeverity.Info);
         try
         {
             ShowOpened(await RescueService.OpenAsync(source));
@@ -265,11 +412,15 @@ public sealed class RescuePage : UserControl, IRescuePage
         {
             _notes.Hide();
             _message.Show(exception.Message, exception.Field == "Build" ? InfoSeverity.Info : InfoSeverity.Error);
-            Select(source.Key);
+            if (exception.Field == "Build" && source.Array is { } array)
+            {
+                _message.ShowAction(T("Zum Aufbau", "To the build"), () => (Ui.WindowOf(this) as MainWindow)?.ShowArray(array.Letter, showBuild: true));
+            }
         }
         finally
         {
-            _source.IsEnabled = true;
+            _isOpening = false;
+            ShowTree();
             UpdateActions();
         }
     }
@@ -278,13 +429,12 @@ public sealed class RescuePage : UserControl, IRescuePage
     private void ShowOpened(OpenedSource? opened)
     {
         _opened = opened;
-        _isFilling = true;
-        _volumes.ItemsSource = opened?.Volumes;
-        _volumes.IsVisible = opened?.Volumes.Count > 0;
-        _volumes.SelectedIndex = opened?.Volumes.Count > 0 ? 0 : -1;
-        _isFilling = false;
-        _folders.Clear();
+        _volume = opened?.Volumes.FirstOrDefault();
+        _folders = [];
         _entries = [];
+        _read.Clear();
+        _backward.Clear();
+        _onward.Clear();
         ShowPath();
         ShowEntries();
         var notes = opened is null ? null : Texts.Notes(opened);
@@ -292,18 +442,22 @@ public sealed class RescuePage : UserControl, IRescuePage
         {
             _notes.Show(note.Text, note.IsWarning ? InfoSeverity.Warning : InfoSeverity.Info);
         }
-        else
+        else if (opened is not null || !_isOpening)
         {
             _notes.Hide();
         }
 
+        ShowTree();
         UpdateActions();
     }
+
+    /// <summary>Shows another volume (tests and the snapshots; the person clicks it in the tree).</summary>
+    public Task ChooseVolumeAsync(Volume volume) => GoAsync(volume, []);
 
     /// <summary>The root of the chosen volume, or why it has none.</summary>
     public async Task ShowVolumeAsync()
     {
-        _folders.Clear();
+        _folders = [];
         _message.Hide();
         ShowUnlock();
         if (_toolbar.FilterIndex == OnlyDeleted && CurrentVolume?.DeletedFiles is null)
@@ -313,6 +467,8 @@ public sealed class RescuePage : UserControl, IRescuePage
 
         if (CurrentVolume is not { } volume)
         {
+            ShowPath();
+            ShowEntries();
             if (_opened is not null && SearchService.CanSearchPartitions(_opened))
             {
                 // the deep search stands in the bar below
@@ -320,6 +476,7 @@ public sealed class RescuePage : UserControl, IRescuePage
                 _message.ShowAction(T("Partitionen suchen", "Search partitions"), async () => await SearchPartitionsAsync(isThorough: false));
             }
 
+            ShowTree();
             return;
         }
 
@@ -338,6 +495,7 @@ public sealed class RescuePage : UserControl, IRescuePage
                 _message.ShowAction(T("Tiefensuche …", "Deep search …"), async () => await AskDeepAsync());
             }
 
+            ShowTree();
             return;
         }
 
@@ -369,10 +527,7 @@ public sealed class RescuePage : UserControl, IRescuePage
             return;
         }
 
-        _isFilling = true;
-        _volumes.ItemsSource = opened.Volumes;
-        _volumes.SelectedItem = inside.FirstOrDefault(volume => volume.HasFiles) ?? inside.FirstOrDefault() ?? opened.Volumes.FirstOrDefault();
-        _isFilling = false;
+        _volume = inside.FirstOrDefault(volume => volume.HasFiles) ?? inside.FirstOrDefault() ?? opened.Volumes.FirstOrDefault();
         await ShowVolumeAsync();
         if (inside.Any(volume => volume.HasFiles))
         {
@@ -424,29 +579,82 @@ public sealed class RescuePage : UserControl, IRescuePage
 
     // ---- Folders ---------------------------------------------------------------------------------------------------------------------------
 
-    private async Task EnterAsync(FileEntry folder)
-    {
-        _folders.Add(folder);
-        _toolbar.Search.Text = "";
-        await LoadAsync(CurrentVolume!);
-    }
-
     /// <summary>Goes down through these folders from where the page is.</summary>
     public async Task EnterAsync(IEnumerable<string> names)
     {
         foreach (var name in names)
         {
-            if (_entries.FirstOrDefault(entry => entry.IsFolder && entry.Name == name) is { } folder)
+            if (_volume is { } volume && _entries.FirstOrDefault(entry => entry.IsFolder && entry.Name == name) is { } folder)
             {
-                await EnterAsync(folder);
+                await GoAsync(volume, [.. _folders, folder]);
             }
         }
     }
 
-    private async Task GoToAsync(int depth)
+    /// <summary>Shows a folder (or the root) of a volume; where the person was can be gone back to.</summary>
+    private async Task GoAsync(Volume volume, IReadOnlyList<FileEntry> folders, bool isRemembered = true)
     {
-        _folders.RemoveRange(depth, _folders.Count - depth);
-        await LoadAsync(CurrentVolume!);
+        if (volume == _volume && folders.Select(folder => folder.Path).SequenceEqual(_folders.Select(folder => folder.Path)) && _toolbar.FilterIndex != OnlyDeleted)
+        {
+            return;
+        }
+
+        if (isRemembered && _volume is { } before)
+        {
+            _backward.Push(new Place(before, [.. _folders]));
+            _onward.Clear();
+        }
+
+        _toolbar.Search.Text = "";
+        if (volume != _volume)
+        {
+            _volume = volume;
+            await ShowVolumeAsync();
+            if (folders.Count == 0 || !volume.HasFiles)
+            {
+                return;
+            }
+        }
+
+        if (_toolbar.FilterIndex == OnlyDeleted)
+        {
+            _toolbar.FilterIndex = 0; // a folder shows its files, the deleted ones among them
+        }
+
+        _folders = [.. folders];
+        await LoadAsync(volume);
+    }
+
+    private async Task StepAsync(Stack<Place> from, Stack<Place> to)
+    {
+        if (from.Count == 0 || _volume is not { } volume)
+        {
+            return;
+        }
+
+        to.Push(new Place(volume, [.. _folders]));
+        var place = from.Pop();
+        await GoAsync(place.Volume, place.Folders, isRemembered: false);
+    }
+
+    private async Task UpAsync()
+    {
+        if (_volume is { } volume && _folders.Count > 0)
+        {
+            await GoAsync(volume, _folders[..^1]);
+        }
+    }
+
+    private async Task<IReadOnlyList<FileEntry>> ListAsync(Volume volume, FileEntry? folder)
+    {
+        var key = (volume, folder?.Path ?? "");
+        if (!_read.TryGetValue(key, out var entries))
+        {
+            entries = await RescueService.ListAsync(volume, folder);
+            _read[key] = entries;
+        }
+
+        return entries;
     }
 
     private async Task LoadAsync(Volume volume)
@@ -456,7 +664,7 @@ public sealed class RescuePage : UserControl, IRescuePage
         ShowPath();
         try
         {
-            var entries = await RescueService.ListAsync(volume, folder);
+            var entries = await ListAsync(volume, folder);
             if (CurrentVolume != volume || _folders.LastOrDefault() != folder)
             {
                 return; // the person went on meanwhile
@@ -471,6 +679,7 @@ public sealed class RescuePage : UserControl, IRescuePage
         }
 
         ShowEntries();
+        ShowTree();
     }
 
     private void ShowEntries()
@@ -478,24 +687,45 @@ public sealed class RescuePage : UserControl, IRescuePage
         var volume = CurrentVolume;
         var isDeleted = _toolbar.FilterIndex == OnlyDeleted;
         _table.ShowColumn(_state, volume?.DeletedFiles is not null);
-        _path.IsVisible = volume is { HasFiles: true } && !isDeleted; // the deleted files come from the whole volume
+        _table.ShowColumn(_folder, isDeleted);
+        _table.ShowColumn(_kind, !isDeleted);
+        _pathBox.IsVisible = volume is { HasFiles: true } && !isDeleted; // the deleted files come from the whole volume
         var entries = isDeleted ? volume?.DeletedFiles ?? [] : _entries;
         var shown = entries.Where(entry => _toolbar.Matches(entry.Name)).Where(entry => _toolbar.FilterIndex switch { 1 => entry.IsFolder || Pictures.Contains(ExtensionOf(entry)), 2 => entry.IsFolder || Documents.Contains(ExtensionOf(entry)), _ => true });
-        shown = _toolbar.SortIndex switch
-        {
-            1 => shown.OrderByDescending(entry => entry.IsFolder).ThenByDescending(entry => entry.Size),
-            2 => shown.OrderByDescending(entry => entry.IsFolder).ThenByDescending(entry => entry.Modified),
-            _ => isDeleted ? shown.OrderBy(entry => entry.Path, StringComparer.CurrentCultureIgnoreCase) : shown,
-        };
+        shown = _sortColumn is null ? isDeleted ? shown.OrderBy(entry => entry.Path, StringComparer.CurrentCultureIgnoreCase) : shown : Sorted(shown);
         _table.Items = [.. shown.Cast<object>()];
-        _table.EmptyText = volume is not { HasFiles: true } ? _opened is null ? T("Noch nichts geöffnet.", "Nothing open yet.") : ""
+        _table.EmptyText = volume is not { HasFiles: true } ? _opened is null ? T("Links einen Verbund oder eine Platte anklicken, dann erscheinen hier die Dateien.", "Click an array or disk at the left, and its files appear here.") : ""
             : isDeleted && volume.DeletedFiles is null ? SearchService.CanSearchDeleted(volume) ? T("Noch nicht gesucht. „Gelöschte suchen“ findet sie.", "Not searched yet. “Search deleted files” finds them.")
                 : F("Auf {0} kann ThixRescue noch keine gelöschten Dateien suchen.", "ThixRescue cannot search for deleted files on {0} yet.", Texts.Content(volume.Kind))
             : entries.Count == 0 && isDeleted ? T("Keine gelöschten Dateien gefunden.", "No deleted files were found.") : entries.Count == 0 ? T("Dieser Ordner ist leer.", "This folder is empty.") : T("Nichts passt zur Suche.", "Nothing fits the search.");
-        _count.Text = Texts.Count(_table.Items.Count, T("Eintrag", "entry"), T("Einträge", "entries"));
-        _count.IsVisible = _table.Items.Count > 0;
         _toolbar.IsVisible = volume is { HasFiles: true };
+        ShowCount();
         UpdateActions();
+    }
+
+    /// <summary>Folders first, then by the column that was clicked.</summary>
+    private IEnumerable<FileEntry> Sorted(IEnumerable<FileEntry> entries)
+    {
+        var folders = entries.OrderByDescending(entry => entry.IsFolder);
+        return (_sortColumn, _isDescending) switch
+        {
+            var (column, down) when column == _size => down ? folders.ThenByDescending(entry => entry.Size) : folders.ThenBy(entry => entry.Size),
+            var (column, down) when column == _modified => down ? folders.ThenByDescending(entry => entry.Modified) : folders.ThenBy(entry => entry.Modified),
+            var (column, down) when column == _kind => down ? folders.ThenByDescending(KindOf, StringComparer.CurrentCultureIgnoreCase) : folders.ThenBy(KindOf, StringComparer.CurrentCultureIgnoreCase),
+            (_, true) => folders.ThenByDescending(entry => entry.Name, StringComparer.CurrentCultureIgnoreCase),
+            _ => folders.ThenBy(entry => entry.Name, StringComparer.CurrentCultureIgnoreCase),
+        };
+    }
+
+    /// <summary>"7 Einträge", or what is chosen of them; at the right where they lie.</summary>
+    private void ShowCount()
+    {
+        var chosen = _table.SelectedItems.OfType<FileEntry>().ToList();
+        var count = Texts.Count(_table.Items.Count, T("Eintrag", "entry"), T("Einträge", "entries"));
+        var bytes = chosen.Where(entry => entry.Kind == FileKind.File).Sum(entry => entry.Size);
+        _count.Text = chosen.Count == 0 ? count : F("{0} von {1} ausgewählt", "{0} of {1} selected", chosen.Count, count) + (bytes > 0 ? $", {Ui.FormatSize(bytes)}" : "");
+        _count.IsVisible = _table.Items.Count > 0;
+        _where.Text = CurrentVolume is { } volume ? $"{Texts.VolumeName(volume)} · {Texts.VolumeLine(volume)}" : _opened is null ? "" : Texts.Source(_opened.Source);
     }
 
     // ---- The path ----------------------------------------------------------------------------------------------------------------------
@@ -503,39 +733,59 @@ public sealed class RescuePage : UserControl, IRescuePage
     private void ShowPath()
     {
         _path.Children.Clear();
-        _path.IsVisible = CurrentVolume is { HasFiles: true };
+        _pathBox.IsVisible = CurrentVolume is { HasFiles: true };
         if (CurrentVolume is not { } volume)
         {
             return;
         }
 
-        _path.Children.Add(new MatIcon { Icon = "folder-open", Size = 16, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 4, 0) }.Use(MatIcon.ForegroundProperty, "Mat.AccentText"));
+        _path.Children.Add(new MatIcon { Icon = "hard-drive", Size = 14, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(2, 0, 2, 0) }.Use(MatIcon.ForegroundProperty, "Mat.TextMuted"));
         Add(Texts.VolumeName(volume), 0);
         for (var index = 0; index < _folders.Count; index++)
         {
-            _path.Children.Add(new MatIcon { Icon = "chevron-right", Size = 14, VerticalAlignment = VerticalAlignment.Center }.Use(MatIcon.ForegroundProperty, "Mat.TextMuted"));
+            _path.Children.Add(new MatIcon { Icon = "chevron-right", Size = 12, VerticalAlignment = VerticalAlignment.Center }.Use(MatIcon.ForegroundProperty, "Mat.TextMuted"));
             Add(_folders[index].Name, index + 1);
         }
 
+        // a long way shows its end, where the person is
+        Avalonia.Threading.Dispatcher.UIThread.Post(() => _pathScroll.ScrollToEnd(), Avalonia.Threading.DispatcherPriority.Loaded);
+
         void Add(string name, int depth)
         {
-            var part = new Button { Content = name, Padding = new Thickness(8, 4) }.Themed("MatButton.Ghost");
-            part.Click += async (_, _) => await GoToAsync(depth);
+            var part = new Button { Content = name, Padding = new Thickness(6, 2), MinHeight = 0, VerticalAlignment = VerticalAlignment.Center }.Themed("MatButton.Ghost");
+            part.Click += async (_, _) => await GoAsync(volume, _folders[..depth]);
             _path.Children.Add(part);
         }
     }
 
+    private void ShowTree() => _ = _tree.Show(_sources, _opened, _volume, _folders);
+
     private async void OnKeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.Source is TextBox || CurrentVolume is not { HasFiles: true })
+        if (e.Source is TextBox)
         {
             return;
         }
 
-        if (e.Key == Key.Back && _folders.Count > 0)
+        if (e.Key == Key.F5 && _opened is not null)
         {
             e.Handled = true;
-            await GoToAsync(_folders.Count - 1);
+            await ReopenAsync();
+        }
+        else if (e.Key == Key.Back && _folders.Count > 0 || e.Key == Key.Up && e.KeyModifiers == KeyModifiers.Alt)
+        {
+            e.Handled = true;
+            await UpAsync();
+        }
+        else if (e.Key == Key.Left && e.KeyModifiers == KeyModifiers.Alt)
+        {
+            e.Handled = true;
+            await StepAsync(_backward, _onward);
+        }
+        else if (e.Key == Key.Right && e.KeyModifiers == KeyModifiers.Alt)
+        {
+            e.Handled = true;
+            await StepAsync(_onward, _backward);
         }
     }
 
@@ -543,6 +793,7 @@ public sealed class RescuePage : UserControl, IRescuePage
 
     private async Task ShowPreviewAsync()
     {
+        ShowCount();
         var number = ++_previewNumber;
         var entry = _table.SelectedItems.Count == 1 ? _table.SelectedItem as FileEntry : null;
         _preview.IsVisible = entry is not null;
@@ -553,11 +804,10 @@ public sealed class RescuePage : UserControl, IRescuePage
             return;
         }
 
-        _preview.Width = 244;
-        _name.Text = entry.Name;
+        _name2.Text = entry.Name;
         _facts.Text = string.Join("\n", new[]
         {
-            entry.Kind == FileKind.File ? Ui.FormatSize(entry.Size) : "", entry.Modified is { } time ? Ui.FormatDateTime(time) : "", entry.Kind == FileKind.Link ? F("Verweis auf {0}", "Link to {0}", entry.Target) : "",
+            KindOf(entry), entry.Kind == FileKind.File ? Ui.FormatSize(entry.Size) : "", entry.Modified is { } time ? Ui.FormatDateTime(time) : "", entry.Kind == FileKind.Link ? F("Verweis auf {0}", "Link to {0}", entry.Target) : "",
             Texts.ConditionHint(entry.Condition),
         }.Where(line => line.Length > 0));
         if (entry.Kind != FileKind.File || !Shown.Contains(ExtensionOf(entry)))
@@ -660,22 +910,17 @@ public sealed class RescuePage : UserControl, IRescuePage
 
     // ---- Searching ------------------------------------------------------------------------------------------------------------------------
 
-    /// <summary>Looks for partitions that are in no table; without anything open the chosen source is opened first.</summary>
+    /// <summary>Looks for partitions that are in no table in what is open.</summary>
     public async Task SearchPartitionsAsync(bool isThorough)
     {
         _message.Hide();
-        if (RescueService.Current is null && _source.SelectedIndex >= 0)
-        {
-            await OpenAsync(_sources[_source.SelectedIndex]);
-        }
-
         try
         {
             var before = _opened?.Volumes.Count ?? 0;
             var outcome = await SearchService.SearchPartitionsAsync(isThorough);
             if (_opened is { } opened && opened.Volumes.Count > before)
             {
-                await ShowFoundAsync(opened);
+                await ShowFoundAsync(opened, before);
             }
 
             var (text, hasFound) = Texts.Found(outcome);
@@ -706,14 +951,9 @@ public sealed class RescuePage : UserControl, IRescuePage
     }
 
     /// <summary>The volumes with the new ones; the first of them is shown.</summary>
-    private async Task ShowFoundAsync(OpenedSource opened)
+    private async Task ShowFoundAsync(OpenedSource opened, int before)
     {
-        var known = (_volumes.ItemsSource as IEnumerable<Volume> ?? []).ToHashSet();
-        _isFilling = true;
-        _volumes.ItemsSource = opened.Volumes;
-        _volumes.IsVisible = true;
-        _volumes.SelectedItem = opened.Volumes.First(volume => !known.Contains(volume));
-        _isFilling = false;
+        _volume = opened.Volumes[before];
         await ShowVolumeAsync();
     }
 
@@ -731,8 +971,9 @@ public sealed class RescuePage : UserControl, IRescuePage
             var outcome = await SearchService.SearchDeletedAsync(volume);
             if (CurrentVolume == volume)
             {
+                _read.Clear(); // the folders show them, too
                 _toolbar.FilterIndex = outcome.Found > 0 ? OnlyDeleted : _toolbar.FilterIndex;
-                await LoadAsync(volume); // the folders show them, too
+                await LoadAsync(volume);
                 _message.Show(Texts.Found(outcome, volume), outcome.Found > 0 ? InfoSeverity.Success : InfoSeverity.Info);
                 _message.ShowAction(T("Tiefensuche …", "Deep search …"), async () => await AskDeepAsync());
             }
@@ -765,12 +1006,8 @@ public sealed class RescuePage : UserControl, IRescuePage
             var outcome = await SearchService.SearchDeepAsync(choice.Place, choice.IsOnlyFree, choice.IsGoingOn);
             if (_opened is { } opened && outcome.Volume is { } found && opened.Volumes.Contains(found))
             {
-                _isFilling = true;
-                _volumes.ItemsSource = opened.Volumes;
-                _volumes.IsVisible = true;
-                _volumes.SelectedItem = found;
                 _toolbar.FilterIndex = 0;
-                _isFilling = false;
+                _volume = found;
                 await ShowVolumeAsync();
             }
 
@@ -843,21 +1080,10 @@ public sealed class RescuePage : UserControl, IRescuePage
 
     private void RefreshSources()
     {
-        var key = _source.SelectedIndex >= 0 && _source.SelectedIndex < _sources.Count ? _sources[_source.SelectedIndex].Key : RescueService.Current?.Source.Key;
         _sources = RescueService.Sources();
         _sources = _extra is null || _sources.Any(source => source.Key == _extra.Key) ? _sources : [.. _sources, _extra];
-        _isFilling = true;
-        _source.ItemsSource = _sources.Select(Texts.Source).ToList();
-        _isFilling = false;
-        Select(key);
+        ShowTree();
         UpdateActions();
-    }
-
-    private void Select(string? key)
-    {
-        _isFilling = true;
-        _source.SelectedIndex = _sources.ToList().FindIndex(source => source.Key == key);
-        _isFilling = false;
     }
 
     private void UpdateActions()
@@ -867,8 +1093,12 @@ public sealed class RescuePage : UserControl, IRescuePage
         var canSave = CurrentVolume is { HasFiles: true } && (isDeleted ? _table.Items.Count : _entries.Count) > 0 && isFree;
         _save.IsEnabled = canSave;
         _save.Content = new IconLabel { Icon = "save", Text = _table.SelectedItems.Count == 0 ? isDeleted ? T("Alle gelöschten speichern nach …", "Save all deleted files to …") : T("Alles speichern nach …", "Save everything to …") : T("Auswahl speichern nach …", "Save selection to …") };
-        _reopen.IsEnabled = _source.SelectedIndex >= 0 && isFree;
-        _search.IsEnabled = _source.SelectedIndex >= 0 && isFree && (_opened is null || SearchService.CanSearchPartitions(_opened));
+        _reopen.IsEnabled = _opened is not null && isFree;
+        _back.IsEnabled = _backward.Count > 0;
+        _forward.IsEnabled = _onward.Count > 0;
+        _up.IsEnabled = _folders.Count > 0 && !isDeleted;
+        _search.IsVisible = _opened is not null;
+        _search.IsEnabled = isFree && _opened is not null && SearchService.CanSearchPartitions(_opened);
         var mounted = MountService.Of(CurrentVolume);
         _mount.IsVisible = mounted is not null || MountService.CanMount(CurrentVolume);
         _mount.IsEnabled = !_isMounting && !AccessPolicy.IsReadingDisabled;
@@ -884,20 +1114,35 @@ public sealed class RescuePage : UserControl, IRescuePage
         _deep.IsEnabled = isFree;
         _enter.IsVisible = CurrentVolume is { } volume && TableService.CanEnter(volume);
         _enter.IsEnabled = isFree;
-        _build.IsVisible = _source.SelectedIndex >= 0 && _source.SelectedIndex < _sources.Count && _sources[_source.SelectedIndex].Array is not null;
+        _build.IsVisible = _opened?.Source.Array is not null;
     }
 
-    private static StackPanel Tile(Volume volume) => new()
+    /// <summary>One line: the icon of its kind, the name.</summary>
+    private static Grid NameCell(FileEntry entry)
     {
-        Spacing = 1,
-        Margin = new Thickness(0, 6),
-        MinWidth = 150,
-        MaxWidth = 320,
-        Children = { Look.Strong(Texts.VolumeName(volume), MatTokens.Type.FsSm), Look.Muted(Texts.VolumeLine(volume), MatTokens.Type.FsXs, wrap: false) },
-    };
+        var (icon, colour) = IconOf(entry);
+        var mark = new MatIcon { Icon = icon, Size = 15, VerticalAlignment = VerticalAlignment.Center }.Use(MatIcon.ForegroundProperty, colour);
+        var name = new TextBlock { Text = entry.Name, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
+        if (entry.Condition is not FileCondition.Present)
+        {
+            name.FontStyle = FontStyle.Italic;
+        }
 
-    /// <summary>The kind of a file; for one from the list of the deleted ones the folder it was in.</summary>
-    private string DetailOf(FileEntry entry) => _toolbar.FilterIndex == OnlyDeleted && entry.Path.LastIndexOf('/') is > 0 and var slash ? entry.Path[..slash] : KindOf(entry);
+        ToolTip.SetTip(name, entry.Name.Length > 40 ? entry.Name : null);
+        Grid.SetColumn(name, 1);
+        return new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 8, Children = { mark, name } };
+    }
+
+    /// <summary>The folder a file of the list of the deleted ones was in.</summary>
+    private static string FolderOf(FileEntry entry) => entry.Path.LastIndexOf('/') is > 0 and var slash ? entry.Path[..slash] : "";
+
+    /// <summary>A muted text that never wraps: a row stays one line high.</summary>
+    private static TextBlock OneLine(string text)
+    {
+        var block = DataTable.Text(text, muted: true);
+        block.TextWrapping = TextWrapping.NoWrap;
+        return block;
+    }
 
     private static string KindOf(FileEntry entry) => entry.Kind switch
     {
@@ -907,12 +1152,12 @@ public sealed class RescuePage : UserControl, IRescuePage
         _ => ExtensionOf(entry) is { Length: > 1 } extension ? F("{0}-Datei", "{0} file", extension[1..].ToUpperInvariant()) : T("Datei", "File"),
     };
 
-    private static string IconOf(FileEntry entry) => entry.Kind switch
+    private static (string Icon, string Colour) IconOf(FileEntry entry) => entry.Kind switch
     {
-        FileKind.Folder => "folder",
-        FileKind.Link => "link",
-        _ => Shown.Contains(ExtensionOf(entry)) ? "image" : Pictures.Contains(ExtensionOf(entry)) ? "play" : Documents.Contains(ExtensionOf(entry)) ? "file-text" : "file",
+        FileKind.Folder => ("folder", "Mat.AccentText"),
+        FileKind.Link => ("link", "Mat.TextMuted"),
+        _ => Shown.Contains(ExtensionOf(entry)) ? ("image", "Mat.TextMuted") : Pictures.Contains(ExtensionOf(entry)) ? ("play", "Mat.TextMuted") : Documents.Contains(ExtensionOf(entry)) ? ("file-text", "Mat.TextMuted") : ("file", "Mat.TextMuted"),
     };
 
-    private static string ExtensionOf(FileEntry entry) => Path.GetExtension(entry.Name).ToLowerInvariant();
+    private static string ExtensionOf(FileEntry entry) => System.IO.Path.GetExtension(entry.Name).ToLowerInvariant();
 }

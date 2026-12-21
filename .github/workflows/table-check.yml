@@ -33,7 +33,7 @@ jobs:
           function Invoke-Writer([string]$Step) {
             $env:THIXRESCUE_VIRTUAL_DISK = "\\.\PhysicalDrive$number"
             $env:THIXRESCUE_VIRTUAL_DISK_STEP = $Step
-            dotnet test tests/ThixRescue.Tests --no-build --nologo --filter "FullyQualifiedName~VirtualDiskTests" --logger "console;verbosity=detailed" | Where-Object { $_ -match 'partitions|found|Passed|Failed|Error|Expected|Actual|copy' } | Write-Host
+            dotnet test tests/ThixRescue.Tests --no-build --nologo --filter "FullyQualifiedName~VirtualDiskTests" --logger "console;verbosity=detailed" | Where-Object { $_ -match 'partitions|found|guard:|Passed|Failed|Error|Expected|Actual|copy' } | Write-Host
             if ($LASTEXITCODE -ne 0) { throw "The writer failed ($Step)." }
             Start-Sleep 3
           }
@@ -65,7 +65,10 @@ jobs:
           Assert-Partitions 1
           Set-Disk -Number $number -IsReadOnly $true # as "Sicher anschließen" leaves a disk
           Invoke-Writer protected
-          Set-Disk -Number $number -IsReadOnly $false
+          # ThixRescue takes the protection away itself ("Schreibschutz aufheben"), after it has set it whole once
+          Invoke-Writer guard
+          $state = Get-Disk -Number $number
+          if ($state.IsReadOnly -or $state.IsOffline) { throw "Windows still holds the disk back: read-only $($state.IsReadOnly), offline $($state.IsOffline)." }
           Assert-Partitions 1
           Invoke-Writer enter
           Assert-Partitions 2

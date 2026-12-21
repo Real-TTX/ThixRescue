@@ -26,6 +26,7 @@ internal static class TestSandbox
         AppPaths.UseDirectoryForTests(Outside);
         TableService.ConnectForTests = () => throw new IOException("No test writes a partition table."); // unless it brings a disk in memory
         SmartAccess.ConnectForTests = () => throw new IOException("No test asks a disk directly."); // unless it answers itself
+        GuardService.SetForTests = (_, _) => throw new IOException("No test changes the protection of a real disk.");
         AppDomain.CurrentDomain.ProcessExit += (_, _) =>
         {
             try
@@ -66,6 +67,13 @@ internal sealed class TestData : IDisposable
             SafeAttach = state;
             return true;
         };
+        GuardService.SetForTests = (device, isHeldBack) =>
+        {
+            var index = Disks.FindIndex(disk => disk.Id == device.Id);
+            Disks[index] = Disks[index] with { IsHeldBack = isHeldBack };
+            Guarded.Add((device.Id, isHeldBack));
+            return true;
+        };
         SmartService.Reset();
         SmartService.ReadForTests = device => ReadSmart?.Invoke(device) ?? (_contents.TryGetValue(device.Id, out var content) ? content.Health : new HealthReport());
         DiskService.Reset();
@@ -88,6 +96,9 @@ internal sealed class TestData : IDisposable
     /// <summary>How the system treats new disks in this test.</summary>
     public SafeAttachService.State SafeAttach { get; set; } = new(1, true);
 
+    /// <summary>The disks Windows was told to hold back (true) or to let go (false).</summary>
+    public List<(string Id, bool IsHeldBack)> Guarded { get; } = [];
+
     /// <summary>What the system would have done (open, reveal, trash, delete) with which path.</summary>
     public List<(string Action, string Path)> Actions { get; } = [];
 
@@ -103,7 +114,7 @@ internal sealed class TestData : IDisposable
         var device = new DiskDevice
         {
             Id = $@"\\.\PhysicalDrive{number}", Number = number, Model = model, Serial = serial, Size = data.Length, Bus = bus,
-            SectorSize = data.SectorSize, Volumes = mountPoint is null ? [] : [new DiskVolume(mountPoint, "", "NTFS", data.Length)],
+            SectorSize = data.SectorSize, Volumes = mountPoint is null ? [] : [new DiskVolume(mountPoint, "", "NTFS", data.Length)], Port = new DiskPort(1, number, 0, 0),
         };
         Disks.Add(device);
         _contents[device.Id] = (data, health ?? new HealthReport { PowerOnHours = 100, ReallocatedSectors = 0 }.Judge());
@@ -134,6 +145,7 @@ internal sealed class TestData : IDisposable
         DiskImage.ExistsForTests = null;
         SafeAttachService.ReadForTests = null;
         SafeAttachService.ApplyForTests = null;
+        GuardService.SetForTests = (_, _) => throw new IOException("No test changes the protection of a real disk.");
         ProcessRunner.ForTests = null;
         RescueStore.Close();
         Ui.OpenExternalForTests = null;

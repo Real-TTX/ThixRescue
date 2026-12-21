@@ -25,12 +25,14 @@ to MatCloud yet (planned app id `rescue`).
   writes, reads again, and takes everything back when that differs. `TableBuilder.IsTableArea` (the first and last 64 KiB) is checked in the writer and once more in `TableDisk`. Never widen it, never give
   the writer another job. `TableService.Plan` refuses members of arrays, the system disk, images and partitions whose beginning is damaged; the person is always asked.
 - **An image is never overwritten, and never mixed from two disks:** `ImagingService.Validate` refuses an existing file, `EnsureSameDisk` compares the disk with what is in the image before it goes on.
+- **`GuardService` only sets or takes away the write protection of Windows** ("offline" and "read-only", kept in the registry, not on the disk): a process of its own ("--disk-guard"), one UAC question, after it
+  checked every disk by its size and serial number and refused the system; never while anything reads from disks. Taking it away asks the person first. Never let it do anything else.
 - **Nothing is ever saved onto a disk that is being rescued:** every file the app writes to a place the person chooses goes through `ArrayService.EnsureNoSource`.
 - **Saving files never overwrites:** `CopyJob` writes to a `.part` file, gives a new name when something else is there, and names every file that is not whole.
 - **A key of the person is used once and kept nowhere:** not in the store, not in a log, not in a message. A key is tried, never guessed: no loop over passwords, ever.
 - **A mounted volume is read-only and for this computer alone:** `SmbServer` refuses every address but the loopback, has one user with a password made anew every time, signs every answer, and has no code that
   writes (`SmbConnection` answers "write protected"). The elevated reader stays where it is: the server reads through it like everything else.
-- **Tests and agents never open a real disk, never run diskpart and never change the treatment of new disks:** `DiskService.ListForTests`, `DiskAccess.OpenForTests`,
+- **Tests and agents never open a real disk, never run diskpart and never change the treatment of new disks:** `DiskService.ListForTests`, `DiskAccess.OpenForTests`, `GuardService.SetForTests`,
   `SmartService.ReadForTests`, `SmartAccess.ConnectForTests`, `SafeAttachService.ReadForTests` / `ApplyForTests`, `ProcessRunner.ForTests`, `TableService.ConnectForTests`. The one exception, `VirtualDiskTests`, only does something on a runner of GitHub with the virtual disk of
   `table-check.yml`. No test connects a drive letter or mounts anything on a computer of ours either: `MountTests.The_system_itself_reads_the_files` only does something in `mount-check.yml`.
 - Input is damaged or hostile by nature: every length and offset is checked, a detector never throws for bad content, loops are bounded.
@@ -88,15 +90,15 @@ src/ThixRescue.Core     (no UI)
   Reading/              ReaderProtocol (frames), ReaderHost ("--disk-reader <pipe>", elevated, read-only), ReaderClient, DiskAccess (file, in process, or the elevated reader –
                         started once, one UAC question, until the app ends); TableWriterHost ("--table-writer <pipe>", elevated, one change, then gone); SmartHost + SmartAccess ("--smart-reader <pipe>", elevated,
                         only when the person asks for it, then until the app ends)
-  Business/             static classes: DiskService (watcher, known disks, recognising, images, Assign), SmartService (asks every disk once when it is connected), ExaminationService (16 disks at once), ImagingService (jobs, the checks of the form, going on,
+  Business/             static classes: DiskService (watcher, known disks, recognising, images, Assign), GuardService (the write protection of Windows for single disks), SmartService (asks every disk once when it is connected), ExaminationService (16 disks at once), ImagingService (jobs, the checks of the form, going on,
                         comparing), ArrayService (letters, manual assignment, EnsureNoSource), LayoutService (the build of an array: metadata, search, by hand, saved),
                         RescueService (the one opened source) + CopyJob (saving files), SearchService (lost partitions, deleted files, the deep search; one search at a time), TableService (plan, write, undo), MountService (a volume as a drive: net use /
                         mount_smbfs; CleanUp after a crash), ReportService, SafeAttachService, SettingsService, AccessPolicy, SampleData, setup/update/autostart from the scaffolding
-  Infrastructure/       Disks/ (WindowsDisks, WindowsHealth = how to ask for SMART, SmartReader + SasReader = what the answers mean, SmartCommand + WindowsSmartPort = asking a disk directly, MacDisks, DeviceSource, TableDisk, SystemDisks), RescueStore (SQLite rescue.db: Disk, DiskImage, ArrayLabel, ArrayBuild, RescueRun = what was saved, without names of files), DeepSearchStore (searches/: how far a deep search came), …
+  Infrastructure/       Disks/ (WindowsDisks, WindowsGuard = offline, read-only and the address of a disk, WindowsHealth = how to ask for SMART, SmartReader + SasReader = what the answers mean, SmartCommand + WindowsSmartPort = asking a disk directly, MacDisks, DeviceSource, TableDisk, SystemDisks), RescueStore (SQLite rescue.db: Disk, DiskImage, ArrayLabel, ArrayBuild, RescueRun = what was saved, without names of files), DeepSearchStore (searches/: how far a deep search came), …
   Platform/             KeepAwake (while an image is made), Mac/MacMountGuard (refuses mounts through the disk arbitration)
 src/ThixRescue          pages DisksPage, DiskPage, ArraysPage, ArrayPage, LabelsPage, RescuePage, ImagesPage (+ ImageForm), ReportPage, SettingsPage, AboutPage; Labels/LabelSheet (PDF with Skia);
                         Reports/PaperPages (A4 pages for PDF and preview alike) + ReportSheet (the words of the report); Controls/Look,
-                        SmartPanel, ExaminationPanel, BuildPanel, StripeMap, CopyCard, SearchCard, ImagingCard, SectorMap, UnlockCard;
+                        FolderTree (the left side of "Retten"), SmartPanel, ExaminationPanel, BuildPanel, StripeMap, CopyCard, SearchCard, ImagingCard, SectorMap, UnlockCard;
                         Texts = the words of every model value, SmartTexts = those of the SMART values (names as in ThixShred)
 ```
 
@@ -117,6 +119,13 @@ src/ThixRescue          pages DisksPage, DiskPage, ArraysPage, ArrayPage, Labels
 Known gaps: a RAID 10 without metadata (it shows as its mirrored pairs unless a file system on it leaves traces), members whose data begins at different places and without metadata, two mirrored disks without metadata in a dock
 that reports one serial number, a foreign image of a mirrored disk without metadata (it looks like one more disk), a stale signature of an old controller that hides a newer LVM, ZFS or Btrfs on the same
 disk. Never checked against real data: real controllers (DDF and Intel RST only as mdadm writes them), dynamic disks, Storage Spaces, and the old controllers beyond one RAID 0 sample each.
+
+## The list of disks and the page "Retten"
+
+- **The list of disks looks like the one of ThixShred** (the person asked for it): the number of the system and the slot as the controller counts it (`DiskDevice.Port`, `Slot`), size and kind in one cell, the
+  same verdicts and words. A change of one of them: change the other, too. Disks that are away stand in a group of their own below, paler; a click on its heading folds it (`AppSettings.HidesRemembered`).
+- **"Retten" is a file manager** (the person asked for it): `FolderTree` at the left with every source, the volumes of the opened one and their folders (read when they open, `RescuePage.ListAsync` keeps them),
+  the preview below it; at the right the path with back, forward and up, the files in plain rows (`DataTable.IsPlain`, sorted by a click on a header), and a line with the count. Only one source is open.
 
 ## SMART
 

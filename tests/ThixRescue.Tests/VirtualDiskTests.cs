@@ -17,10 +17,30 @@ public sealed class VirtualDiskTests(Xunit.Abstractions.ITestOutputHelper output
 {
     private static string? Variable(string name) => Environment.GetEnvironmentVariable(name);
 
+    /// <summary>The workflow left the disk read-only, as "Sicher anschließen" does: the protection of Windows is set whole and taken away again, and nothing on the disk changes.</summary>
+    [Fact]
+    public void Windows_holds_a_virtual_disk_back_and_lets_it_go()
+    {
+        if (Variable("GITHUB_ACTIONS") != "true" || !OperatingSystem.IsWindows() || Variable("THIXRESCUE_VIRTUAL_DISK") is not { Length: > 0 } id || Variable("THIXRESCUE_VIRTUAL_DISK_STEP") != "guard")
+        {
+            return;
+        }
+
+        DiskDevice Disk() => SystemDisks.List().Single(disk => disk.Id == id);
+        var device = Disk();
+        output.WriteLine($"guard: held back {device.IsHeldBack}, port {device.Port}, slot {device.Slot}, solid state {device.IsSolidState}");
+        Assert.True(device is { Bus: DiskBus.Virtual, IsSystem: false, IsHeldBack: true });
+        Assert.False(WindowsDisks.SetHeldBack(id, device.Size + 512, device.Serial, isHeldBack: false)); // another size: another disk
+        Assert.True(WindowsDisks.SetHeldBack(id, device.Size, device.Serial, isHeldBack: true));
+        Assert.True(Disk().IsHeldBack);
+        Assert.True(WindowsDisks.SetHeldBack(id, device.Size, device.Serial, isHeldBack: false));
+        Assert.False(Disk().IsHeldBack);
+    }
+
     [Fact]
     public async Task Lost_partitions_are_entered_on_a_virtual_disk_of_the_system()
     {
-        if (Variable("GITHUB_ACTIONS") != "true" || Variable("THIXRESCUE_VIRTUAL_DISK") is not { Length: > 0 } id || Variable("THIXRESCUE_VIRTUAL_DISK_STEP") is not { } step)
+        if (Variable("GITHUB_ACTIONS") != "true" || Variable("THIXRESCUE_VIRTUAL_DISK") is not { Length: > 0 } id || Variable("THIXRESCUE_VIRTUAL_DISK_STEP") is not { } step || step == "guard")
         {
             return;
         }

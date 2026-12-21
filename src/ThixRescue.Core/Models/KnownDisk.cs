@@ -94,6 +94,9 @@ public sealed record KnownDisk
 
     public DiskBus Bus { get; init; }
 
+    /// <summary>The disk has no moving parts; null when it did not tell (and in older records).</summary>
+    public bool? IsSolidState { get; init; }
+
     /// <summary>The path of an image file; empty for a real disk.</summary>
     public string ImagePath { get; init; } = "";
 

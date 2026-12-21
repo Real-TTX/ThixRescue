@@ -77,6 +77,7 @@ internal static class WindowsDisks
         }
 
         var model = string.Join(' ', new[] { vendor, product }.Where(part => part.Length > 0));
+        var (isOffline, isReadOnly) = WindowsGuard.Read(handle);
         return new DiskDevice
         {
             Id = DevicePrefix + number,
@@ -87,9 +88,36 @@ internal static class WindowsDisks
             SectorSize = sectorSize is 512 or 4096 ? sectorSize : 512,
             Bus = bus,
             IsRemovable = removable,
+            IsSolidState = bus == DiskBus.Nvme ? true : IsSolidState(handle),
+            IsHeldBack = isOffline || isReadOnly,
+            Port = WindowsGuard.PortOf(handle),
             IsSystem = isSystem,
             Volumes = volumes,
         };
+    }
+
+    /// <summary>Whether the disk has no moving parts (it says that seeking costs nothing); null: it does not tell.</summary>
+    private static bool? IsSolidState(SafeFileHandle handle)
+    {
+        // STORAGE_PROPERTY_QUERY { StorageDeviceSeekPenaltyProperty = 7, PropertyStandardQuery } → DEVICE_SEEK_PENALTY_DESCRIPTOR { Version, Size, IncursSeekPenalty }
+        var query = new byte[12];
+        query[0] = 7;
+        return WindowsNative.Query(handle, WindowsNative.IoctlStorageQueryProperty, 12, query) is { Length: >= 9 } answer ? answer[8] == 0 : null;
+    }
+
+    /// <summary>
+    /// For <see cref="Business.GuardService"/> only, in its elevated process: makes Windows hold the disk back (offline, read-only) or lets it go. The disk is asked who it is through the very handle that
+    /// changes it; not a byte is written to it.
+    /// </summary>
+    public static bool SetHeldBack(string id, long size, string serial, bool isHeldBack)
+    {
+        if (!IsDevice(id) || List().FirstOrDefault(drive => drive.Id.Equals(id, StringComparison.OrdinalIgnoreCase)) is not { IsSystem: false })
+        {
+            return false;
+        }
+
+        using var handle = WindowsNative.CreateFileW(id, WindowsNative.GenericRead | WindowsNative.GenericWrite, WindowsNative.FileShareRead | WindowsNative.FileShareWrite, IntPtr.Zero, WindowsNative.OpenExisting, 0, IntPtr.Zero);
+        return !handle.IsInvalid && Describe(handle, NumberOf(id), [], isSystem: false) is { } found && found.Size == size && found.Serial == serial && WindowsGuard.Set(handle, isHeldBack);
     }
 
     /// <summary>The mounted volumes per disk number, and the disks that hold Windows, its boot volume or a page file.</summary>

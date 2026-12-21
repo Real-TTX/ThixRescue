@@ -66,4 +66,7 @@ public sealed record AppSettings
 
     /// <summary>How the system treated new disks before "Sicher anschließen" was turned on (null: it is off); turning it off puts this back.</summary>
     public string? SafeAttachBefore { get; init; }
+
+    /// <summary>The list of disks folds those that are not connected.</summary>
+    public bool HidesRemembered { get; init; }
 }

@@ -31,7 +31,7 @@ public sealed class SmartPanel : Grid
             new TableColumn(T("Note", "Mark"), new GridLength(48), row => DataTable.Text(Mark(((SmartValue)row).Current)), HorizontalAlignment.Right),
             new TableColumn(T("Tiefste", "Worst"), new GridLength(54), row => DataTable.Text(Mark(((SmartValue)row).Worst), muted: true), HorizontalAlignment.Right),
             _limit,
-            new TableColumn(T("Urteil", "Verdict"), new GridLength(110), row => ((SmartValue)row).Verdict is var verdict and not DiskHealth.Unknown ? Look.State(verdict, Texts.Health(verdict)) : DataTable.Text("–", muted: true)),
+            new TableColumn(T("Urteil", "Verdict"), new GridLength(110), row => Verdict((SmartValue)row)),
         ], T("SMART-Werte", "SMART values"), pageSize: 100) { IsDense = true, KeyOf = row => ((SmartValue)row).Id };
         RowDefinitions = new RowDefinitions("Auto,*");
         Margin = new Thickness(0, 12, 0, 0);
@@ -70,6 +70,10 @@ public sealed class SmartPanel : Grid
         _read.Text = reading is null || health.IsSilent ? "" : string.Join(" · ", new[] { SmartTexts.Source(health.Source, reading.WasAskedDirectly), F("Stand: {0}", "As of: {0}", Ui.FormatDateTime(reading.Read)) }.Where(part => part.Length > 0));
         _read.IsVisible = _read.Text.Length > 0;
     }
+
+    /// <summary>A value with a mark above its limit is good, as in ThixShred; one without a mark says nothing.</summary>
+    private static Control Verdict(SmartValue value) => value.Verdict is var verdict and not DiskHealth.Unknown ? Look.State(verdict, Texts.Health(verdict))
+        : value.IsRated ? Look.State(DiskHealth.Good, Texts.Health(DiskHealth.Good)) : DataTable.Text("–", muted: true);
 
     private static int Weight(SmartValue value) => value.Verdict switch { DiskHealth.Bad => 2, DiskHealth.Watch => 1, _ => 0 };
 

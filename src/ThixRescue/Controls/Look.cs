@@ -66,10 +66,24 @@ internal static class Look
         };
     }
 
-    /// <summary>A disk with its serial number; the icon is faint for a disk that is only remembered.</summary>
-    public static Control DiskName(string model, string serial, bool isConnected)
+    /// <summary>A line and a smaller one below it (the number and the slot of a disk, its size and kind); the tooltip explains them.</summary>
+    public static Control DiskNumber(string number, string slot, string hint)
     {
-        var icon = new MatIcon { Icon = "hard-drive", Size = 15, VerticalAlignment = VerticalAlignment.Center }.Use(MatIcon.ForegroundProperty, isConnected ? "Mat.AccentText" : "Mat.TextFaint");
+        var cell = new StackPanel { Spacing = 1, Children = { new TextBlock { Text = number, TextTrimming = TextTrimming.CharacterEllipsis } } };
+        if (slot.Length > 0)
+        {
+            cell.Children.Add(Muted(slot, MatTokens.Type.FsXs, wrap: false));
+        }
+
+        ToolTip.SetTip(cell, hint.Length > 0 ? hint : null);
+        return cell;
+    }
+
+    /// <summary>A disk with its serial number; the icon is faint for a disk that is only remembered, a lock for one that Windows holds back.</summary>
+    public static Control DiskName(string model, string serial, bool isConnected, bool isHeldBack = false)
+    {
+        var icon = new MatIcon { Icon = isHeldBack ? "lock" : "hard-drive", Size = 15, VerticalAlignment = VerticalAlignment.Center }.Use(MatIcon.ForegroundProperty, isConnected ? "Mat.AccentText" : "Mat.TextFaint");
+        ToolTip.SetTip(icon, isHeldBack ? T("Windows hält die Platte offline und schreibgeschützt („Sicher anschließen“).", "Windows keeps the disk offline and read-only (“Connect safely”).") : null);
         var name = Strong(model.Length > 0 ? model : T("Platte ohne Namen", "Disk without a name"));
         ToolTip.SetTip(name, model);
         Grid.SetColumn(name, 1);

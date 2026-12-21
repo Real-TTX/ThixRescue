@@ -26,6 +26,9 @@ public enum DiskBus
 /// <summary>A mounted volume of a disk: its drive letter or mount point, its name and file system.</summary>
 public sealed record DiskVolume(string MountPoint, string Label, string FileSystem, long Size);
 
+/// <summary>The address a controller gives a disk (SCSI_ADDRESS of Windows). USB docks and NVMe SSDs are a controller of their own each.</summary>
+public sealed record DiskPort(int Controller, int Path, int Target, int Lun);
+
 /// <summary>
 /// A disk that is connected right now, as the system describes it (no rights needed). <see cref="Id"/> is the device of the system
 /// (<c>\\.\PhysicalDrive3</c>, <c>/dev/disk4</c>) or the path of an image file. It changes from one day to the next; a disk is known again by its
@@ -51,6 +54,23 @@ public sealed record DiskDevice
     public DiskBus Bus { get; init; }
 
     public bool IsRemovable { get; init; }
+
+    /// <summary>The disk has no moving parts; null when it does not tell.</summary>
+    public bool? IsSolidState { get; init; }
+
+    /// <summary>
+    /// Windows keeps the disk offline and read-only ("Sicher anschließen", or Windows Server with SAS disks). Nothing stands on the disk about that; <see cref="Business.GuardService"/> changes it.
+    /// </summary>
+    public bool IsHeldBack { get; init; }
+
+    /// <summary>Where the disk hangs; null when the system does not tell (macOS).</summary>
+    public DiskPort? Port { get; init; }
+
+    /// <summary>
+    /// The slot as the controller counts it: the port of a SATA controller, the place at a SAS or RAID controller. The case may be labelled differently. Null where the number says nothing (USB, NVMe).
+    /// </summary>
+    public string? Slot => Port is not { } port || Bus is not (DiskBus.Sata or DiskBus.Sas or DiskBus.Raid or DiskBus.Other) ? null
+        : (Bus == DiskBus.Sata && port.Target == 0 ? $"{port.Path}" : port.Path == 0 ? $"{port.Target}" : $"{port.Path}.{port.Target}") + (port.Lun == 0 ? "" : $"/{port.Lun}");
 
     /// <summary>Holds the running system.</summary>
     public bool IsSystem { get; init; }

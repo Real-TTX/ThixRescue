@@ -127,7 +127,8 @@ public sealed class DiskPage : UserControl, IRescuePage
         }
 
         _title.Text = entry.Model.Length > 0 ? entry.Model : T("Platte ohne Namen", "Disk without a name");
-        _subtitle.Text = string.Join(" · ", new[] { entry.Serial, Texts.DiskSize(entry.Size), Texts.Link(entry) }.Where(part => part.Length > 0));
+        // the same line as in ThixShred: size, kind, serial number, number and slot
+        _subtitle.Text = string.Join(" · ", new[] { Texts.DiskSize(entry.Size), Texts.Kind(entry), entry.Serial, Texts.Number(entry), Texts.Slot(entry), entry.Image is null ? "" : Texts.Link(entry) }.Where(part => part.Length > 0).Distinct());
         _metadataTab.IsVisible = _assignTab.IsVisible = _open.IsVisible = _labels.IsVisible = entry.Known is not null;
         if (entry.Known is { } disk)
         {

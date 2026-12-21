@@ -14,8 +14,8 @@ using MatDesktop;
 
 namespace ThixRescue.Controls;
 
-/// <summary>A column of a <see cref="DataTable"/>: its header, its width and how a row shows its cell.</summary>
-public sealed record TableColumn(string Header, GridLength Width, Func<object, Control> Cell, HorizontalAlignment Alignment = HorizontalAlignment.Left);
+/// <summary>A column of a <see cref="DataTable"/>: its header, its width and how a row shows its cell; <see cref="CanSort"/>: a click on the header sorts (<see cref="DataTable.HeaderClicked"/>).</summary>
+public sealed record TableColumn(string Header, GridLength Width, Func<object, Control> Cell, HorizontalAlignment Alignment = HorizontalAlignment.Left, bool CanSort = false);
 
 /// <summary>A heading between the rows of a table (a group above its rows); it can be selected like a row.</summary>
 public sealed record TableGroup(string Key, string Title, string Detail, string Icon = "layers");
@@ -32,6 +32,9 @@ public sealed class DataTable : Grid
     private readonly HashSet<TableColumn> _hidden = [];
     private readonly CheckBox _checkAll = new() { VerticalAlignment = VerticalAlignment.Center, MinWidth = 0, Padding = new Thickness(0) };
     private bool _hasCheckBoxes;
+    private bool _isPlain;
+    private TableColumn? _sortColumn;
+    private bool _isDescending;
     private Grid _header;
     private readonly ListBox _list = new();
     private readonly TextBlock _empty = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(4, 18), HorizontalAlignment = HorizontalAlignment.Left };
@@ -133,6 +136,32 @@ public sealed class DataTable : Grid
         init => _list.ItemContainerTheme = value ? DenseRow() : Ui.Theme("MatCardRow");
     }
 
+    /// <summary>
+    /// Flat rows, one close under the other, as a file manager shows its files: for long lists of the same things. The card rows of the other tables stay for lists in which every row is a thing of
+    /// its own.
+    /// </summary>
+    public bool IsPlain
+    {
+        init
+        {
+            _isPlain = value;
+            _list.ItemContainerTheme = value ? PlainRow() : Ui.Theme("MatCardRow");
+            Children.Remove(_header);
+            Children.Insert(0, _header = Header());
+        }
+    }
+
+    /// <summary>A header of a column that can sort was clicked.</summary>
+    public event EventHandler<TableColumn>? HeaderClicked;
+
+    /// <summary>Shows by which column the rows are sorted (an arrow at its header); null: by none.</summary>
+    public void ShowSort(TableColumn? column, bool isDescending)
+    {
+        (_sortColumn, _isDescending) = (column, isDescending);
+        Children.Remove(_header);
+        Children.Insert(0, _header = Header());
+    }
+
     /// <summary>The text while there are no rows ("Noch keine Profile").</summary>
     public string EmptyText
     {
@@ -183,6 +212,14 @@ public sealed class DataTable : Grid
     {
         BasedOn = Ui.Theme("MatCardRow"),
         Setters = { new Setter(ListBoxItem.PaddingProperty, new Thickness(14, 6)), new Setter(MarginProperty, new Thickness(0, 0, 0, 4)) },
+    };
+
+    /// <summary>The rows of a short choice of the theme, closer together, and a chosen one not in bold: a file manager.</summary>
+    private static ControlTheme PlainRow() => new(typeof(ListBoxItem))
+    {
+        BasedOn = Ui.Theme("MatChoiceRow"),
+        Setters = { new Setter(ListBoxItem.PaddingProperty, new Thickness(10, 3)), new Setter(MarginProperty, new Thickness(0)), new Setter(MinHeightProperty, 28d) },
+        Children = { new Style(style => style.Nesting().Class(":selected")) { Setters = { new Setter(ListBoxItem.FontWeightProperty, FontWeight.Normal) } } },
     };
 
     private object KeyFor(object item) => KeyOf?.Invoke(item) ?? item;
@@ -292,16 +329,30 @@ public sealed class DataTable : Grid
             old.Children.Remove(_checkAll);
         }
 
-        var header = Row([.. Shown.Select(column => (Control)new TextBlock
-        {
-            Text = column.Header,
-            FontSize = MatTokens.Type.FsXs,
-            FontWeight = FontWeight.SemiBold,
-            HorizontalAlignment = column.Alignment,
-            TextTrimming = TextTrimming.CharacterEllipsis,
-        }.Themed("MatText.Muted"))], _hasCheckBoxes ? _checkAll : null);
-        header.Margin = new Thickness(MatTokens.Size.Space4 + 1, 0, MatTokens.Size.Space4 + 1, 6);
+        var header = Row([.. Shown.Select(HeaderCell)], _hasCheckBoxes ? _checkAll : null);
+        header.Margin = _isPlain ? new Thickness(11, 0, 11, 4) : new Thickness(MatTokens.Size.Space4 + 1, 0, MatTokens.Size.Space4 + 1, 6);
         return header;
+    }
+
+    private Control HeaderCell(TableColumn column)
+    {
+        var text = new TextBlock { Text = column.Header, FontSize = MatTokens.Type.FsXs, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center }.Themed("MatText.Muted");
+        if (!column.CanSort)
+        {
+            text.HorizontalAlignment = column.Alignment;
+            return text;
+        }
+
+        var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 3, Children = { text } };
+        if (column == _sortColumn)
+        {
+            content.Children.Add(new MatIcon { Icon = _isDescending ? "chevron-down" : "chevron-up", Size = 12, VerticalAlignment = VerticalAlignment.Center }.Use(MatIcon.ForegroundProperty, "Mat.TextMuted"));
+        }
+
+        var button = new Button { Content = content, Padding = new Thickness(3, 1), Margin = new Thickness(-3, -1), MinHeight = 0, HorizontalAlignment = column.Alignment }.Themed("MatButton.Ghost");
+        AutomationProperties.SetName(button, F("Nach {0} sortieren", "Sort by {0}", column.Header));
+        button.Click += (_, _) => HeaderClicked?.Invoke(this, column);
+        return button;
     }
 
     /// <summary>The box in the header: ticked when every row of the page is chosen, half when some are.</summary>

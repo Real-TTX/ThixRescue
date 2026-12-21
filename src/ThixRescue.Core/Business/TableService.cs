@@ -132,8 +132,8 @@ public static class TableService
         TableProblem.Occupied => T("Auf der Platte beginnt ein Dateisystem gleich im ersten Sektor. Dort ist kein Platz für eine Tabelle.", "A file system begins in the very first sector of the disk. There is no room for a table."),
         TableProblem.SectorSize => T("Die Tabelle zählt in anderen Sektoren als die Platte jetzt. Bitte an dem Gehäuse oder Anschluss versuchen, an dem sie früher war.",
             "The table counts in other sectors than the disk does now. Please try the enclosure or port it was connected to before."),
-        TableProblem.ReadOnly => T("Windows hält die Platte schreibgeschützt, es wurde nichts geändert. Das macht „Sicher anschließen“: Schalte die Platte in der Datenträgerverwaltung online und versuche es noch einmal.",
-            "Windows keeps the disk read-only, nothing was changed. That is what “Connect safely” does: bring the disk online in Disk Management and try again."),
+        TableProblem.ReadOnly => T("Windows hält die Platte schreibgeschützt, es wurde nichts geändert. Das macht „Sicher anschließen“: Heb den Schutz unter „Platten“ mit „Schreibschutz aufheben“ auf und versuche es noch einmal.",
+            "Windows keeps the disk read-only, nothing was changed. That is what “Connect safely” does: remove it under “Disks” with “Remove write protection” and try again."),
         TableProblem.Kind => T("Diese Art von Partition trägt ThixRescue nicht ein.", "ThixRescue does not enter this kind of partition."),
         _ => T("Die Tabelle auf der Platte ist beschädigt. ThixRescue ändert sie nicht.", "The table on the disk is damaged. ThixRescue does not change it."),
     };

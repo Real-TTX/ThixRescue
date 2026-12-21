@@ -73,6 +73,12 @@ Der Plan mit allen Etappen steht in [docs/CONCEPT.md](docs/CONCEPT.md).
 4. Unter **Verbünde** steht, was zusammengehört und warum. Stimmt etwas nicht, ordnest du eine Platte in ihren Details von Hand zu.
 5. **Plattenkarte** drucken und die Platten beschriften.
 
+Die Liste zeigt jede Platte mit ihrer Nummer (wie in der Datenträgerverwaltung) und ihrem **Steckplatz**, so wie der Controller zählt, dazu Größe, Art, Zustand und Temperatur, genau wie in
+ThixShred. Platten, die gerade nicht angeschlossen sind, stehen blass in einer eigenen Gruppe darunter; ein Klick auf ihre Überschrift blendet sie aus.
+
+**Schreibschutz:** Was mit „Sicher anschließen“ kam, hält Windows offline und schreibgeschützt (ein Schloss vor dem Namen). Bist du mit einer Platte fertig, hebt **„Schreibschutz aufheben …“**
+das auf, nach einer Rückfrage; umgekehrt schützt **„Schreibschutz setzen“** eine Platte, die schon vorher dran war. Auf die Platte selbst wird dabei nichts geschrieben, Windows merkt es sich.
+
 ### Wie es einer Platte geht
 
 Sobald eine Platte angeschlossen ist, fragt ThixRescue ihre SMART-Werte ab. In der Liste steht das Urteil: „Gut“, „Auffällig“ oder „Schlecht“. So siehst du vor dem Untersuchen, welche Platte du zuerst
@@ -108,7 +114,8 @@ Unter **Verbünde** den Verbund wählen und auf **Dateien ansehen** klicken.
    Platten. Was fehlt oder veraltet ist, rechnet ThixRescue aus den anderen.
 2. **Aufbau:** Haben die Platten Metadaten, öffnet sich der Verbund sofort. Sonst auf **Aufbau suchen** klicken. Die Suche liest einige hundert MB von jeder Platte
    und schlägt den Aufbau vor. Du kannst jeden Wert auch von Hand setzen und prüfen.
-3. **Ansehen:** Unter **Retten** stehen die Laufwerke des Verbunds mit ihren Ordnern. Öffne ein paar Bilder: Stimmen sie, stimmt der Aufbau.
+3. **Ansehen:** **Retten** sieht aus wie ein Dateimanager: links alle Verbünde und Platten, unter dem geöffneten seine Laufwerke und Ordner, rechts die Dateien mit Pfad, Zurück, Vor und
+   Suche, unten links die Vorschau. Öffne ein paar Bilder: Stimmen sie, stimmt der Aufbau.
 4. **Speichern nach …:** Markierte Dateien oder alles auf ein anderes Laufwerk kopieren. Vorhandenes wird nie überschrieben. Nach einem Abbruch noch einmal in denselben
    Ordner speichern, dann geht es dort weiter.
 
@@ -229,7 +236,7 @@ und schreibt nichts auf die Platte.
   bei verschlüsselten Laufwerken gar nicht.
 - **Gelöschte Dateien:** Auf ext3 und ext4 hilft nur das Journal, also nur für die letzten Löschungen; auf ext2, Btrfs, XFS, ZFS und HFS+ geht es noch nicht. FAT vergisst, wo die Teile einer
   zerstückelten Datei lagen, und den ersten Buchstaben kurzer Namen.
-- **Partitionen eintragen** geht nach „Sicher anschließen“ erst, wenn die Platte in der Datenträgerverwaltung online ist. Es geht nicht bei logischen Laufwerken in einer erweiterten Partition und nicht, wenn der Anfang der Partition beschädigt ist. Die Dateien lassen sich trotzdem retten.
+- **Partitionen eintragen** geht nach „Sicher anschließen“ erst, wenn der Schreibschutz der Platte aufgehoben ist. Es geht nicht bei logischen Laufwerken in einer erweiterten Partition und nicht, wenn der Anfang der Partition beschädigt ist. Die Dateien lassen sich trotzdem retten.
 - **Tiefensuche:** Reine Textdateien haben keinen erkennbaren Anfang, sie kommen nur mit ihrem alten Namen zurück. Alte Namen gibt es nicht bei ext, Btrfs, XFS, ZFS und HFS+. Was ein Dateisystem
   gepackt ablegt (ZFS packt von Haus aus), erkennt die Suche nach Inhalt nicht.
 - **Geklonte virtuelle Maschinen** haben dieselben Kennungen. ThixRescue trennt sie am Namen ihrer Festplatten, wie Proxmox sie vergibt (`vm-100-disk-0`). Heißen sie anders und liegt eine Volume-Gruppe
@@ -246,8 +253,9 @@ und schreibt nichts auf die Platte.
 - **Verweise** (symbolische Links) und Zugriffsrechte werden nicht mit gespeichert.
 - **SMART:** Nicht jedes Dock lässt die direkte Frage durch, und hinter einem RAID-Controller sind die einzelnen Platten meist nicht zu sehen. NVMe-SSDs in USB-Gehäusen antworten nicht. Während ThixRescue
   von Platten liest, fragt es nicht direkt: Hängt ein Dock bei der Frage, verliert es kurz alle seine Platten. macOS meldet nur „gut“ oder „schlecht“.
-- **„Sicher anschließen“ unter Windows** gilt für den ganzen Computer, bis du es ausschaltest. Platten, die inzwischen dran waren, bleiben offline, bis du sie in
-  der Datenträgerverwaltung online schaltest.
+- **„Sicher anschließen“ unter Windows** gilt für den ganzen Computer, bis du es ausschaltest. Platten, die inzwischen dran waren, bleiben offline und schreibgeschützt, bis du unter
+  **Platten** „Schreibschutz aufheben …“ wählst (oder sie in der Datenträgerverwaltung online schaltest). Auch ThixShred kann sie freigeben.
+- **Steckplatz:** So zählt der Controller (der Anschluss am SATA-Controller, der Platz am SAS- oder RAID-Controller). Am Gehäuse kann eine andere Nummer stehen. USB-Docks und NVMe-SSDs haben keinen.
 
 ## Installation
 

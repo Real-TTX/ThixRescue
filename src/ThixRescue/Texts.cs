@@ -49,6 +49,42 @@ internal static class Texts
         _ => T("Intern", "Internal"),
     };
 
+    /// <summary>"Platte 3": the number the system gives the disk today (Disk Management shows the same).</summary>
+    public static string Number(DiskDevice device) => F("Platte {0}", "Disk {0}", device.Number);
+
+    /// <summary>"Platte 3" for a disk at hand, the image, or since when it is away.</summary>
+    public static string Number(DiskEntry entry) => entry.Device is { IsFile: false } device ? Number(device) : entry.Device is not null || entry.Image is not null ? "Image" : T("Nicht da", "Not here");
+
+    /// <summary>The slot of a disk at hand; of one that is away when it was examined last.</summary>
+    public static string Slot(DiskEntry entry) => entry.Device is { IsFile: false } device ? Slot(device) : entry.Device is not null || entry.Known is null ? ""
+        : entry.Image is not null ? T("Platte nicht da", "disk not here") : F("zuletzt {0}", "last {0}", entry.Known.Examined.ToLocalTime().ToString(IsGerman ? "dd.MM." : "MMM d", Culture));
+
+    public static string NumberHint(DiskEntry entry) => entry.Device is { IsFile: false } device ? NumberHint(device) : entry.Device is not null ? entry.Device.Id : T("Die Platte ist gerade nicht angeschlossen. ThixRescue hat sich gemerkt, was sie bei der letzten Untersuchung gezeigt hat.", "The disk is not connected right now. ThixRescue remembers what it showed when it was examined last.");
+
+    /// <summary>"Steckplatz 5", with the controller before it when there are several ("Steckplatz 1:5"); empty where no controller counts.</summary>
+    public static string Slot(DiskDevice device) => device.Slot is not { } slot ? ""
+        : F("Steckplatz {0}", "Slot {0}", DiskService.Connected.Where(other => other.Slot is not null).Select(other => other.Port!.Controller).Distinct().Count() > 1 ? $"{device.Port!.Controller}:{slot}" : slot);
+
+    /// <summary>What the two numbers mean.</summary>
+    public static string NumberHint(DiskDevice device) => OperatingSystem.IsMacOS() ? F("Im Terminal heißt sie /dev/disk{0}. Die Nummer kann sich beim nächsten Anstecken ändern.", "In the Terminal it is /dev/disk{0}. The number may change the next time it is plugged in.", device.Number) : F("Platte {0} heißt sie auch in der Datenträgerverwaltung. Die Nummer kann sich beim nächsten Anstecken ändern.", "It is called disk {0} in Disk Management, too. The number may change the next time it is plugged in.", device.Number)
+        + (device is { Slot: { } slot, Port: { } port } ? "\n" + F("Steckplatz {0} am Controller {1}, so wie der Controller zählt. Am Gehäuse kann eine andere Nummer stehen.", "Slot {0} at controller {1}, as the controller counts. The case may show another number.", slot, port.Controller) : "");
+
+    /// <summary>"HDD, SATA", "SSD, NVMe", "Image".</summary>
+    public static string Kind(DiskEntry entry) => entry.Bus == DiskBus.File ? "Image" : entry.IsSolidState switch { true => "SSD, ", false => "HDD, ", _ => "" } + Bus(entry.Bus);
+
+    /// <summary>Which disks lose the protection of Windows, where it came from, and what that means.</summary>
+    public static string ReleaseQuestion(IReadOnlyList<DiskDevice> held) =>
+        string.Join("\n", held.Take(8).Select(device => string.Join(" · ", new[] { Number(device), Slot(device), device.Model, device.Serial, DiskSize(device.Size) }.Where(part => part.Length > 0))))
+        + (held.Count > 8 ? "\n" + F("und {0} weitere", "and {0} more", held.Count - 8) : "") + "\n\n"
+        + T("Windows hält diese Platten offline und schreibgeschützt, weil „Sicher anschließen“ an war, als sie kamen. Danach bindet Windows sie ein und darf auf sie schreiben, auch in ihre Verbünde. Heb den Schutz erst auf, wenn du von ihnen nichts mehr retten willst.",
+            "Windows keeps these disks offline and read-only because “Connect safely” was on when they came. Afterwards Windows mounts them and may write to them, also into their arrays. Only remove the protection when you do not want to rescue anything from them any more.");
+
+    /// <summary>"WD-WCC7K4TN90LA · Image": the serial number, and whether the disk is read from its image.</summary>
+    public static string SerialAndImage(DiskEntry entry) => string.Join(" · ", new[]
+    {
+        entry.Serial, entry.Image is null || entry.Device is { IsFile: true } ? "" : entry.Image.State == Core.Models.ImageState.Complete ? "Image" : T("Teil-Image", "Partial image"),
+    }.Where(part => part.Length > 0));
+
     /// <summary>Where the disk hangs, or when it was last examined.</summary>
     public static string Link(DiskEntry entry)
     {
@@ -157,6 +193,15 @@ internal static class Texts
     public static string Source(RescueSource source) => source.Array is { } array
         ? string.Join(" · ", new[] { ArrayName(array), Level(array), array.Name, array.Size > 0 ? DiskSize(array.Size) : "" }.Where(part => part.Length > 0))
         : string.Join(" · ", new[] { source.Disk!.Model, source.Disk.Serial, DiskSize(source.Disk.Size) }.Where(part => part.Length > 0));
+
+    /// <summary>"Verbund A · RAID 5" or the model of a disk: the name in the tree.</summary>
+    public static string SourceName(RescueSource source) => source.Array is { } array ? string.Join(" · ", new[] { ArrayName(array), Level(array) }.Where(part => part.Length > 0)) : source.Disk!.Model;
+
+    /// <summary>What else the tree tells of a source in its tooltip.</summary>
+    public static string SourceLine(RescueSource source) => source.Array is { } array ? string.Join(" · ", new[] { array.Name, array.Size > 0 ? DiskSize(array.Size) : "" }.Where(part => part.Length > 0))
+        : string.Join(" · ", new[] { source.Disk!.Serial, DiskSize(source.Disk.Size) }.Where(part => part.Length > 0));
+
+    public static long SizeOf(RescueSource source) => source.Array?.Size ?? source.Disk!.Size;
 
     public static string VolumeName(Volume volume) => volume.IsFound ? volume.Label.Length > 0 ? F("Tiefensuche „{0}“", "Deep search “{0}”", volume.Label) : T("Tiefensuche", "Deep search") : new[]
     {

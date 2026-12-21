@@ -32,6 +32,11 @@ internal static class Program
             return ThixRescue.Core.Reading.TableWriterHost.Run(tablePipe);
         }
 
+        if (args is [ThixRescue.Core.Business.GuardService.Argument, .. var guarded] && OperatingSystem.IsWindows())
+        {
+            return ThixRescue.Core.Business.GuardService.RunElevated(guarded);
+        }
+
         if (args is [ThixRescue.Core.Business.SafeAttachService.Argument, var policy, var automount] && OperatingSystem.IsWindows())
         {
             return ThixRescue.Core.Business.SafeAttachService.RunElevated(policy, automount);

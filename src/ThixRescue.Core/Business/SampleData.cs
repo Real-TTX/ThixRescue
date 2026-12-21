@@ -126,6 +126,9 @@ internal static class SampleData
         Connected = [.. disks.Where(disk => now - disk.Examined < TimeSpan.FromHours(1)).Select((disk, index) => new DiskDevice
         {
             Id = OperatingSystem.IsMacOS() ? $"/dev/disk{index + 4}" : $@"\\.\PhysicalDrive{index + 1}", Number = index + 1, Model = disk.Model, Serial = disk.Serial, Size = disk.Size, Bus = disk.Bus,
+            IsSolidState = disk.Model.Contains("SSD", StringComparison.Ordinal), Port = new DiskPort(1, index + 1, 0, 0),
+            // they came while "Sicher anschließen" was on: Windows holds them back
+            IsHeldBack = disk.Model.StartsWith("WDC", StringComparison.Ordinal),
         })];
         DiskService.Reset();
     }
