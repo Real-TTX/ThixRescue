@@ -1,9 +1,9 @@
-// MatDesktop 0.6.1 – a copy from MatDesign, do not edit here
+// MatDesktop 0.6.2 – a copy from MatDesign, do not edit here
 namespace MatDesktop;
 
 /// <summary>The version of this copy of MatDesktop (semantic versioning; the same as <c>MatDesktopVersion</c> in MatDesign's <c>src/MatDesktop/MatDesktop.csproj</c>).</summary>
 public static class MatDesktopInfo
 {
     /// <summary>The version.</summary>
-    public const string Version = "0.6.1";
+    public const string Version = "0.6.2";
 }

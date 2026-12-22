@@ -3,6 +3,7 @@
 # Read inside Linux containers / on macOS: keep LF
 Dockerfile text eol=lf
 *.sh text eol=lf
+*.pl text eol=lf
 
 *.br binary
 *.gz binary

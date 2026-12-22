@@ -1,4 +1,4 @@
-// MatDesktop 0.6.1 – a copy from MatDesign, do not edit here
+// MatDesktop 0.6.2 – a copy from MatDesign, do not edit here
 // Plain C#, only System (and the registry of Windows): a WinForms setup can take it too.
 using System.Diagnostics;
 using System.Globalization;
