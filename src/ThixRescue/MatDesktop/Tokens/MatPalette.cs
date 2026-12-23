@@ -1,4 +1,4 @@
-// MatDesktop 0.6.2 – a copy from MatDesign, do not edit here
+// MatDesktop 0.6.3 – a copy from MatDesign, do not edit here
 // Plain C#, only System: a WinForms tray copies it together with MatTokens.g.cs and MatColor.cs (AGENT-05, tools/matdesktop-copy.js --tokens-only).
 namespace MatDesktop;
 

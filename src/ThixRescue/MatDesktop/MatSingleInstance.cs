@@ -1,4 +1,4 @@
-// MatDesktop 0.6.2 – a copy from MatDesign, do not edit here
+// MatDesktop 0.6.3 – a copy from MatDesign, do not edit here
 // Plain C#, only System: a WinForms tray can take it too.
 using System.IO.Pipes;
 using System.Net.Sockets;
