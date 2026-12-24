@@ -1,4 +1,4 @@
-// MatDesktop 0.6.3 – a copy from MatDesign, do not edit here
+// MatDesktop 0.6.4 – a copy from MatDesign, do not edit here
 // Plain C#, only System (and the registry of Windows): a WinForms setup can take it too.
 using System.Diagnostics;
 using System.Globalization;
@@ -322,7 +322,7 @@ public sealed class MatLegacyInstall
         var script = Path.Combine(scriptFolder, "rename-app.sh");
         File.WriteAllText(script, RenameScript(Environment.ProcessId, oldBundle, RenamedBundle(oldBundle), logFile, arguments));
         _log($"Moving {oldBundle} to {RenamedBundle(oldBundle)} after the exit of process {Environment.ProcessId}");
-        Process.Start(new ProcessStartInfo("/bin/sh") { ArgumentList = { script }, UseShellExecute = false })?.Dispose();
+        MatDetached.Start("/bin/sh", script);
     }
 
     /// <summary>The script of <see cref="StartRename"/>. Paths are single-quoted shell words.</summary>
