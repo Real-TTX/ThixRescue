@@ -1,4 +1,4 @@
-// MatDesktop 0.6.4 – a copy from MatDesign, do not edit here
+// MatDesktop 0.6.5 – a copy from MatDesign, do not edit here
 using System.Reflection;
 using System.Runtime.InteropServices;
 using Avalonia.Controls;
