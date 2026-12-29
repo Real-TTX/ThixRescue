@@ -4,7 +4,7 @@ Guidance for working in this repository. Keep it in sync with the code: update i
 
 ## What ThixRescue is
 
-**Which disk belongs to which RAID** – and later a whole data recovery like ReclaiMe Pro – for Windows and macOS. The plan with its seven stages is
+**Which disk belongs to which RAID** – and later a whole data recovery like ReclaiMe Pro – for Windows, macOS and Linux. The plan with its seven stages is
 [docs/CONCEPT.md](docs/CONCEPT.md) (German); **built so far: stage 0 (scaffolding), stage 1 (sorting disks into arrays), stage 2 (images), stage 3 (opening arrays, saving
 files), stage 4 (lost partitions, deleted files, writing the partition table), stage 5 (the deep search, ZFS, APFS) and stage 6 (BitLocker and LUKS, a volume as a drive of the system, the report)**. `mockup/` is the plan
 as it was approved, the built pages have gone past it; its page "Fälle" was never built.
@@ -63,6 +63,11 @@ to MatCloud yet (planned app id `rescue`).
 - **After a change in `Encryption/`: run `crypt-check.yml`** (or push to the branch `crypt-check`): disks too large to keep, and the images cryptsetup tests its own reader with, by their checksums.
 - Snapshots: `dotnet run --project src/ThixRescue -- --snapshot docs/images [--language en]` (SampleData, pinned clock). A new page: add it to `Snapshot.cs` and look at it.
 - `ThixRescue.exe --self-test <report>` checks the published, trimmed program; CI runs it.
+- **Linux** (x86-64): `scripts/package-linux.sh` builds `ThixRescue-linux-x64.tar.gz` with its `install.sh` (no root,
+  `~/.local/opt/ThixRescue`; the app's own values in `scripts/linux-app.conf`), `scripts/smoke-linux.sh` installs and starts it on
+  an empty desktop in the CI job `linux`. `LinuxReading` reads disks with the rights of `pkexec`. Mounting a result is not there.
+  The three scripts and `LinuxApp.cs`, `LinuxDisks.cs` are COPIES from MatLauncher (`tools/linux`; package, places and limits: its
+  docs/LINUX.md): never edit them here, change them there and run `node tools/linux/copy.mjs ../ThixRescue`.
 - `THIXRESCUE_DATA_DIR=<folder>` runs an instance of its own. Icons: `node tools/render-icon.mjs` (needs ../Matthix.Apps).
 - MatDesktop (`src/ThixRescue/MatDesktop`) is a COPY from MatDesign: never edit it here (`UiTests.The_copy_of_MatDesktop_is_unchanged`).
 
@@ -235,7 +240,7 @@ disk. Never checked against real data: real controllers (DDF and Intel RST only 
 ## Versioning, branches, CI
 
 - `main` = release, `dev` = nightly; `Directory.Build.props` holds major/minor. **Commits are authored by Matthias Schmoldt only – no co-author trailers, no "generated with" lines.**
-- `.github/workflows/desktop.yml`: Windows (test, publish, self test), macOS on the Mac mini (pull requests on GitHub's), publish (update manifest, rolling releases). The update check of an
+- `.github/workflows/desktop.yml`: Windows (test, publish, self test), macOS on the Mac mini (pull requests on GitHub's), Linux (test, publish linux-x64, `package-linux.sh` → tar.gz, `smoke-linux.sh`), publish (update manifest, rolling releases). The update check of an
   installed app reads the releases anonymously: it only works while the repository is public.
 
 ## Never verified here
