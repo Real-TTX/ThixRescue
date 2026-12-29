@@ -16,7 +16,7 @@
                 <TextBlock FontSize="{DynamicResource Mat.FontSize2xl}" FontWeight="SemiBold">
                   <Run Text="Thix" /><Run Text="Rescue" Foreground="{DynamicResource Mat.AccentText}" />
                 </TextBlock>
-                <TextBlock Text="{mat:T RAID-Finder und Datenrettung für Windows und macOS, RAID finder and data recovery for Windows and macOS}" Theme="{StaticResource MatText.Muted}" />
+                <TextBlock Text="{mat:T 'RAID-Finder und Datenrettung für Windows, macOS und Linux', 'RAID finder and data recovery for Windows, macOS and Linux'}" Theme="{StaticResource MatText.Muted}" />
                 <SelectableTextBlock x:Name="VersionText" FontSize="{DynamicResource Mat.FontSizeSm}" />
               </StackPanel>
             </StackPanel>
