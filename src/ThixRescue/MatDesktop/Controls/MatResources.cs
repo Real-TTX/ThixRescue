@@ -1,4 +1,4 @@
-// MatDesktop 0.6.7 – a copy from MatDesign, do not edit here
+// MatDesktop 0.6.8 – a copy from MatDesign, do not edit here
 using Avalonia;
 using Avalonia.Controls;
 
