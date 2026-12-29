@@ -2,7 +2,7 @@
 
 # ThixRescue
 
-Herausfinden, welche Platte zu welchem RAID gehört, kranke Platten als Image sichern und die Dateien retten, für Windows und macOS (C#, Avalonia mit MatDesktop). Platten anstecken, auch nacheinander: ThixRescue
+Herausfinden, welche Platte zu welchem RAID gehört, kranke Platten als Image sichern und die Dateien retten, für Windows, macOS und Linux (C#, Avalonia mit MatDesktop). Platten anstecken, auch nacheinander: ThixRescue
 merkt sich jede und sortiert sie in ihre Verbünde.
 
 - **Metadaten lesen:** Linux md (Synology, QNAP und viele andere NAS), LVM, DDF (LSI, Dell), Intel RST, ZFS, Btrfs, Windows-Speicherplätze und dynamische
@@ -265,6 +265,7 @@ Am einfachsten über den [MatLauncher](https://github.com/Real-TTX/MatLauncher/r
 - **Windows:** `ThixRescueSetup.exe` installiert ThixRescue ohne Administratorrechte für dein Benutzerkonto nach `%LocalAppData%\Programs\ThixRescue`. Die Exe
   ist zugleich ihr eigenes Setup.
 - **macOS:** `ThixRescue-macOS-arm64.dmg` (Apple Silicon) oder `ThixRescue-macOS-x64.dmg` (Intel) öffnen und ThixRescue in „Programme“ ziehen.
+- **Linux** (x64): `ThixRescue-linux-x64.tar.gz` entpacken und `./install.sh` starten – ohne Root-Rechte; `./install.sh --remove` entfernt es wieder. Einbinden als Laufwerk gibt es hier nicht.
 
 Ohne Fenster: `ThixRescueSetup.exe --quiet [--autostart=yes] [--minimize-to-tray=yes]`, `--update`, `ThixRescue.exe --uninstall [--quiet]`.
 
