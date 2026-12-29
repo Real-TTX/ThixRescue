@@ -59,9 +59,10 @@ public static class LabelSheet
     public static void Write(IReadOnlyList<DiskLabel> labels, Stream stream)
     {
         using var document = SKDocument.CreatePdf(stream, new SKDocumentPdfMetadata { Title = T("Plattenkarte", "Disk labels"), Creator = "ThixRescue" });
-        using var regular = SKTypeface.FromFamilyName(OperatingSystem.IsMacOS() ? "Helvetica" : "Segoe UI");
-        using var bold = SKTypeface.FromFamilyName(OperatingSystem.IsMacOS() ? "Helvetica" : "Segoe UI", SKFontStyle.Bold);
-        using var mono = SKTypeface.FromFamilyName(OperatingSystem.IsMacOS() ? "Menlo" : "Consolas");
+        var (sansName, monoName) = Reports.PaperPages.Fonts;
+        using var regular = SKTypeface.FromFamilyName(sansName);
+        using var bold = SKTypeface.FromFamilyName(sansName, SKFontStyle.Bold);
+        using var mono = SKTypeface.FromFamilyName(monoName);
         for (var first = 0; first < Math.Max(1, labels.Count); first += Columns * Rows)
         {
             var canvas = document.BeginPage(PageWidth * PointsPerMillimetre, PageHeight * PointsPerMillimetre);

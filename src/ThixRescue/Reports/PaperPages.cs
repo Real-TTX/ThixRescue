@@ -40,9 +40,13 @@ public sealed class PaperPages : IDisposable
     private readonly SKPaint _line = new() { Color = SKColors.LightGray, IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = 0.6f };
     private float _y = Top;
 
+    /// <summary>The fonts of what is printed: the text and what needs a fixed width.</summary>
+    internal static (string Sans, string Mono) Fonts =>
+        OperatingSystem.IsMacOS() ? ("Helvetica", "Menlo") : OperatingSystem.IsLinux() ? (MatDesktop.MatFonts.Sans, MatDesktop.MatFonts.Mono) : ("Segoe UI", "Consolas");
+
     public PaperPages()
     {
-        var (sans, mono) = OperatingSystem.IsMacOS() ? ("Helvetica", "Menlo") : ("Segoe UI", "Consolas");
+        var (sans, mono) = Fonts;
         SKPaint Paint(string family, float size, bool isBold = false, bool isMuted = false) =>
             new() { Color = isMuted ? SKColors.DimGray : SKColors.Black, IsAntialias = true, TextSize = size, Typeface = SKTypeface.FromFamilyName(family, isBold ? SKFontStyle.Bold : SKFontStyle.Normal) };
         _paints = new Dictionary<PaperStyle, SKPaint>
