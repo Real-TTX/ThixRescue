@@ -71,7 +71,7 @@ internal static class FileSystemActions
             return !File.Exists(path) && !Directory.Exists(path);
         }
 
-        if (useTrash && OperatingSystem.IsMacOS() && MacTrash.MoveToTrash(path))
+        if (useTrash && ((OperatingSystem.IsMacOS() && MacTrash.MoveToTrash(path)) || (OperatingSystem.IsLinux() && ThixRescue.Core.Business.LinuxApp.MoveToTrash(path))))
         {
             return true;
         }

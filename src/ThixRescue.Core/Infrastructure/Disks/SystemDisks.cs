@@ -13,11 +13,11 @@ internal static partial class SystemDisks
             return WindowsDisks.List();
         }
 
-        return OperatingSystem.IsMacOS() ? MacDisks.List() : [];
+        return OperatingSystem.IsMacOS() ? MacDisks.List() : OperatingSystem.IsLinux() ? LinuxReading.List() : [];
     }
 
     /// <summary>A device of the system; anything else is an image file.</summary>
-    public static bool IsDeviceId(string id) => WindowsDevice().IsMatch(id) || MacDevice().IsMatch(id);
+    public static bool IsDeviceId(string id) => WindowsDevice().IsMatch(id) || MacDevice().IsMatch(id) || LinuxDisks.IsDevice(id);
 
     /// <summary>Opens a disk for reading – never with the right to write.</summary>
     public static DeviceSource Open(string id)
@@ -37,6 +37,11 @@ internal static partial class SystemDisks
             return MacDisks.Open(id);
         }
 
+        if (OperatingSystem.IsLinux())
+        {
+            return LinuxReading.Open(id);
+        }
+
         throw new PlatformNotSupportedException();
     }
 
@@ -53,7 +58,7 @@ internal static partial class SystemDisks
             return WindowsDisks.OpenForTable(id);
         }
 
-        return OperatingSystem.IsMacOS() ? MacDisks.OpenForTable(id) : throw new PlatformNotSupportedException();
+        return OperatingSystem.IsMacOS() ? MacDisks.OpenForTable(id) : OperatingSystem.IsLinux() ? LinuxReading.OpenForTable(id) : throw new PlatformNotSupportedException();
     }
 
     /// <summary>The SMART values of a disk; asking needs no rights and reads nothing of its contents.</summary>
@@ -64,7 +69,7 @@ internal static partial class SystemDisks
             return WindowsHealth.Read(id);
         }
 
-        return OperatingSystem.IsMacOS() ? MacDisks.ReadHealth(id) : new HealthReport();
+        return OperatingSystem.IsMacOS() ? MacDisks.ReadHealth(id) : OperatingSystem.IsLinux() ? LinuxReading.ReadHealth(id) : new HealthReport();
     }
 
     [GeneratedRegex(@"^\\\\\.\\PhysicalDrive\d{1,3}$", RegexOptions.IgnoreCase)]

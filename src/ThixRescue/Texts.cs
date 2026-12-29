@@ -50,7 +50,7 @@ internal static class Texts
     };
 
     /// <summary>"Platte 3": the number the system gives the disk today (Disk Management shows the same).</summary>
-    public static string Number(DiskDevice device) => F("Platte {0}", "Disk {0}", device.Number);
+    public static string Number(DiskDevice device) => OperatingSystem.IsLinux() && device.Id.StartsWith("/dev/", StringComparison.Ordinal) ? device.Id[5..] : F("Platte {0}", "Disk {0}", device.Number);
 
     /// <summary>"Platte 3" for a disk at hand, the image, or since when it is away.</summary>
     public static string Number(DiskEntry entry) => entry.Device is { IsFile: false } device ? Number(device) : entry.Device is not null || entry.Image is not null ? "Image" : T("Nicht da", "Not here");
@@ -66,7 +66,7 @@ internal static class Texts
         : F("Steckplatz {0}", "Slot {0}", DiskService.Connected.Where(other => other.Slot is not null).Select(other => other.Port!.Controller).Distinct().Count() > 1 ? $"{device.Port!.Controller}:{slot}" : slot);
 
     /// <summary>What the two numbers mean.</summary>
-    public static string NumberHint(DiskDevice device) => OperatingSystem.IsMacOS() ? F("Im Terminal heißt sie /dev/disk{0}. Die Nummer kann sich beim nächsten Anstecken ändern.", "In the Terminal it is /dev/disk{0}. The number may change the next time it is plugged in.", device.Number) : F("Platte {0} heißt sie auch in der Datenträgerverwaltung. Die Nummer kann sich beim nächsten Anstecken ändern.", "It is called disk {0} in Disk Management, too. The number may change the next time it is plugged in.", device.Number)
+    public static string NumberHint(DiskDevice device) => OperatingSystem.IsLinux() ? F("Im Terminal heißt sie {0}. Der Name kann sich beim nächsten Anstecken ändern.", "In the terminal it is {0}. The name may change the next time it is plugged in.", device.Id) : OperatingSystem.IsMacOS() ? F("Im Terminal heißt sie /dev/disk{0}. Die Nummer kann sich beim nächsten Anstecken ändern.", "In the Terminal it is /dev/disk{0}. The number may change the next time it is plugged in.", device.Number) : F("Platte {0} heißt sie auch in der Datenträgerverwaltung. Die Nummer kann sich beim nächsten Anstecken ändern.", "It is called disk {0} in Disk Management, too. The number may change the next time it is plugged in.", device.Number)
         + (device is { Slot: { } slot, Port: { } port } ? "\n" + F("Steckplatz {0} am Controller {1}, so wie der Controller zählt. Am Gehäuse kann eine andere Nummer stehen.", "Slot {0} at controller {1}, as the controller counts. The case may show another number.", slot, port.Controller) : "");
 
     /// <summary>"HDD, SATA", "SSD, NVMe", "Image".</summary>

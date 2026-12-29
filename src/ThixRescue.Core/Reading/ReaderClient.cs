@@ -275,7 +275,7 @@ internal static class DiskAccess
     internal static string WithoutRights => T("Ohne Administratorrechte kann ThixRescue keine Platten lesen. Es wurde nichts untersucht.",
         "Without administrator rights ThixRescue cannot read disks. Nothing was examined.");
 
-    /// <summary>This program once more with administrator rights: Windows asks (UAC), macOS wants the password. Throws Win32Exception 1223 when declined.</summary>
+    /// <summary>This program once more with administrator rights: Windows asks (UAC), macOS and Linux want the password. Throws Win32Exception 1223 when declined.</summary>
     internal static Process? StartElevated(string prompt, params string[] arguments)
     {
         var program = Environment.ProcessPath ?? throw new InvalidOperationException("The program path is unknown.");
@@ -294,6 +294,11 @@ internal static class DiskAccess
             }
 
             return Process.Start(start);
+        }
+
+        if (OperatingSystem.IsLinux())
+        {
+            return LinuxDisks.StartAsRoot(arguments);
         }
 
         var command = $"{ShellQuote(program)} {string.Join(' ', arguments.Select(ShellQuote))} >/dev/null 2>&1";

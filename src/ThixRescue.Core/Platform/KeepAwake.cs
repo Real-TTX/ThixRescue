@@ -6,7 +6,7 @@ namespace ThixRescue.Core.Platform;
 
 /// <summary>
 /// Keeps the computer from going to sleep while an image is made – that takes hours. The screen may still turn off. Windows: a state of this process that ends
-/// with it; macOS: "caffeinate", which watches this process and ends with it, too.
+/// with it; macOS: "caffeinate", Linux: "systemd-inhibit"; both watch this process and end with it, too.
 /// </summary>
 internal static class KeepAwake
 {
@@ -40,15 +40,17 @@ internal static class KeepAwake
             var release = _release = new ManualResetEventSlim();
             new Thread(() => HoldWindows(release)) { IsBackground = true, Name = "ThixRescue keep awake" }.Start();
         }
-        else if (OperatingSystem.IsMacOS())
+        else
         {
             try
             {
-                _caffeinate = Process.Start(new ProcessStartInfo("/usr/bin/caffeinate", $"-i -s -w {Environment.ProcessId}") { UseShellExecute = false });
+                // systemd holds the sleep back as long as the program it starts runs: that is "tail", which waits for this process
+                _caffeinate = Process.Start(OperatingSystem.IsMacOS() ? new ProcessStartInfo("/usr/bin/caffeinate", $"-i -s -w {Environment.ProcessId}") { UseShellExecute = false }
+                    : new ProcessStartInfo("systemd-inhibit", ["--what=sleep:idle", "--who=ThixRescue", "--why=A disk is being copied", "tail", $"--pid={Environment.ProcessId}", "-f", "/dev/null"]) { UseShellExecute = false });
             }
             catch (System.ComponentModel.Win32Exception exception)
             {
-                Infrastructure.Log.Warning($"caffeinate did not start: {exception.Message}");
+                Infrastructure.Log.Warning($"{(OperatingSystem.IsMacOS() ? "caffeinate" : "systemd-inhibit")} did not start: {exception.Message}");
             }
         }
     }
@@ -59,7 +61,7 @@ internal static class KeepAwake
         _release = null;
         try
         {
-            _caffeinate?.Kill();
+            _caffeinate?.Kill(entireProcessTree: true);
         }
         catch (InvalidOperationException)
         {

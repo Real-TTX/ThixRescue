@@ -89,6 +89,12 @@ internal static class SmartHost
 
     private static HealthReport Ask(DiskDevice device)
     {
+        if (OperatingSystem.IsLinux())
+        {
+            using var linux = LinuxSmartPort.Open(device.Id);
+            return linux is null ? new HealthReport() : SmartReader.ReadDirectly(linux, device.Bus);
+        }
+
         if (!OperatingSystem.IsWindows() || WindowsSmartPort.Open(device.Id) is not { } port)
         {
             return new HealthReport();
@@ -114,7 +120,7 @@ internal static class SmartAccess
     internal static Func<bool>? DeclineForTests { get; set; }
 
     /// <summary>macOS has no such questions for a program.</summary>
-    public static bool IsSupported => OperatingSystem.IsWindows() || ConnectForTests is not null;
+    public static bool IsSupported => OperatingSystem.IsWindows() || OperatingSystem.IsLinux() || ConnectForTests is not null;
 
     public static bool IsRunning => _client is { IsClosed: false };
 

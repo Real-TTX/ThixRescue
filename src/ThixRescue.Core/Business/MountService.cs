@@ -45,7 +45,8 @@ public static class MountService
         AccessPolicy.EnsureReadingAllowed();
         if (!IsSupported)
         {
-            throw new BusinessException(T("Das geht erst ab Windows 11, Version 24H2. Kopiere die Dateien mit „Speichern nach …“.", "This needs Windows 11, version 24H2, or later. Copy the files with “Save to …”."));
+            throw new BusinessException(OperatingSystem.IsLinux() ? T("Unter Linux geht das noch nicht. Kopiere die Dateien mit „Speichern nach …“.", "This does not work on Linux yet. Copy the files with “Save to …”.")
+                : T("Das geht erst ab Windows 11, Version 24H2. Kopiere die Dateien mit „Speichern nach …“.", "This needs Windows 11, version 24H2, or later. Copy the files with “Save to …”."));
         }
 
         if (RescueService.Current?.Volumes.Contains(volume) != true || !CanMount(volume))
