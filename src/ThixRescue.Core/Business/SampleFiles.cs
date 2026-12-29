@@ -163,7 +163,7 @@ internal sealed class SampleFiles : IFileTree
     private static string Trip => $"{Photos}/2019/{Norway}";
 
     /// <summary>The volume is being saved, a third is done.</summary>
-    public static CopyJob Saving(OpenedSource opened) => new(opened.Volumes[0], [], OperatingSystem.IsMacOS() ? "/Volumes/Rettung" : @"R:\Rettung", opened)
+    public static CopyJob Saving(OpenedSource opened) => new(opened.Volumes[0], [], OperatingSystem.IsMacOS() ? "/Volumes/Rettung" : OperatingSystem.IsLinux() ? "/media/anna/Rettung" : @"R:\Rettung", opened)
     {
         Progress = new CopyProgress(16_204, 48_210, 1_310_000_000_000, 3_940_000_000_000, $"{Trip}/IMG_4475.jpg", 148_000_000, false),
     };

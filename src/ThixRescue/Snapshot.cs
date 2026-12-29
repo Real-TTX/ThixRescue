@@ -287,7 +287,7 @@ internal static class Snapshot
                      {
                          ImagingService.ShowSample(null);
                          window.ShowImages(SampleData.Connected[^1].Id);
-                         window.ImagesPage.Form.PathBox.Text = OperatingSystem.IsMacOS() ? "/Volumes/Rettung/WDC-WD20EZRZ.img" : @"R:\Rettung\WDC-WD20EZRZ.img";
+                         window.ImagesPage.Form.PathBox.Text = OperatingSystem.IsMacOS() ? "/Volumes/Rettung/WDC-WD20EZRZ.img" : OperatingSystem.IsLinux() ? "/media/anna/Rettung/WDC-WD20EZRZ.img" : @"R:\Rettung\WDC-WD20EZRZ.img";
                      }),
                      ("report", window.ShowReport),
                      ("settings", () => window.ShowSettings(Pages.SettingsPage.GeneralTab)),
