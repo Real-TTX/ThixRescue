@@ -33,6 +33,15 @@ public sealed class PaperPages : IDisposable
     private const float Gap = 10;
     private const float Inner = Width - 2 * Side;
 
+    /// <summary>What the widths of two fonts are compared with: words, capitals and digits as they stand on these pages.</summary>
+    private const string Sample = "Festplatte ST4000NM0035, Seriennummer ZC1B4547, 30.11.2026, 14:08";
+
+    /// <summary>The sizes in which the pages were measured; what is drawn is <see cref="ScaleOf"/> of them.</summary>
+    private static readonly Dictionary<PaperStyle, float> Sizes = new()
+    {
+        [PaperStyle.Title] = 21, [PaperStyle.Heading] = 13, [PaperStyle.Strong] = 9.5f, [PaperStyle.Body] = 9.5f, [PaperStyle.Small] = 8.5f, [PaperStyle.Mono] = 8.8f,
+    };
+
     private readonly List<List<Action<SKCanvas>>> _pages = [[]];
     private readonly Dictionary<PaperStyle, SKPaint> _paints;
     private readonly Dictionary<int, SKTypeface?> _others = [];
@@ -47,23 +56,39 @@ public sealed class PaperPages : IDisposable
     public PaperPages()
     {
         var (sans, mono) = Fonts;
-        SKPaint Paint(string family, float size, bool isBold = false, bool isMuted = false) =>
-            new() { Color = isMuted ? SKColors.DimGray : SKColors.Black, IsAntialias = true, TextSize = size, Typeface = SKTypeface.FromFamilyName(family, isBold ? SKFontStyle.Bold : SKFontStyle.Normal) };
+        var (body, bold, code) = (SKTypeface.FromFamilyName(sans, SKFontStyle.Normal), SKTypeface.FromFamilyName(sans, SKFontStyle.Bold), SKTypeface.FromFamilyName(mono, SKFontStyle.Normal));
+        var (bodyScale, boldScale, codeScale) = (ScaleOf(body, 31.4f), ScaleOf(bold, 33.8f), ScaleOf(code, 35.8f));
+        SKPaint Paint(PaperStyle style, SKTypeface face, float scale, bool isMuted = false) =>
+            new() { Color = isMuted ? SKColors.DimGray : SKColors.Black, IsAntialias = true, TextSize = Sizes[style] * scale, Typeface = face };
         _paints = new Dictionary<PaperStyle, SKPaint>
         {
-            [PaperStyle.Title] = Paint(sans, 21, isBold: true),
-            [PaperStyle.Heading] = Paint(sans, 13, isBold: true),
-            [PaperStyle.Strong] = Paint(sans, 9.5f, isBold: true),
-            [PaperStyle.Body] = Paint(sans, 9.5f),
-            [PaperStyle.Small] = Paint(sans, 8.5f, isMuted: true),
-            [PaperStyle.Mono] = Paint(mono, 8.8f),
+            [PaperStyle.Title] = Paint(PaperStyle.Title, bold, boldScale),
+            [PaperStyle.Heading] = Paint(PaperStyle.Heading, bold, boldScale),
+            [PaperStyle.Strong] = Paint(PaperStyle.Strong, bold, boldScale),
+            [PaperStyle.Body] = Paint(PaperStyle.Body, body, bodyScale),
+            [PaperStyle.Small] = Paint(PaperStyle.Small, body, bodyScale, isMuted: true),
+            [PaperStyle.Mono] = Paint(PaperStyle.Mono, code, codeScale),
         };
+    }
+
+    /// <summary>
+    /// How much smaller a font is set, so that a line holds what it holds on Windows, where the pages were measured: DejaVu Sans, the usual one of Ubuntu, is a sixth wider than Segoe UI, its bold face a
+    /// fifth, the fonts of a fixed width of macOS and Linux a tenth: long serial numbers were torn apart at the end of their column. Never larger.
+    /// </summary>
+    /// <param name="usual">The width of <see cref="Sample"/> in the font of Windows at a size of one.</param>
+    private static float ScaleOf(SKTypeface face, float usual)
+    {
+        using var paint = new SKPaint { Typeface = face, TextSize = 100 };
+        return Math.Min(1, usual * 100 / paint.MeasureText(Sample));
     }
 
     public int Count => _pages.Count;
 
     /// <summary>Every text that was set, in its order (tests).</summary>
     public List<string> Texts { get; } = [];
+
+    /// <summary>The cells of the tables, line by line as they stand on the page (tests).</summary>
+    public List<string> CellLines { get; } = [];
 
     public void Dispose()
     {
@@ -121,6 +146,7 @@ public sealed class PaperPages : IDisposable
         {
             Texts.AddRange(row);
             var cells = row.Select((cell, index) => Wrap(cell, columns[index].Style, widths[index]).ToList()).ToList();
+            cells.ForEach(CellLines.AddRange);
             var height = cells.Select((lines, index) => lines.Count * LineOf(columns[index].Style)).DefaultIfEmpty().Max() + 7;
             if (_y + height > Height - Bottom && _y > Top)
             {
@@ -190,7 +216,7 @@ public sealed class PaperPages : IDisposable
             var at = x;
             foreach (var (text, ink) in parts)
             {
-                canvas.DrawText(text, at, y + paint.TextSize * 1.05f, ink);
+                canvas.DrawText(text, at, y + Sizes[style] * 1.05f, ink);
                 at += ink.MeasureText(text);
             }
         });
@@ -198,7 +224,7 @@ public sealed class PaperPages : IDisposable
 
     // ---- Measuring ----------------------------------------------------------------------------------------------------------------------
 
-    private float LineOf(PaperStyle style) => _paints[style].TextSize * 1.4f;
+    private static float LineOf(PaperStyle style) => Sizes[style] * 1.4f;
 
     private float Measure(string text, PaperStyle style) => Parts(text, _paints[style]).Sum(part => part.Paint.MeasureText(part.Text));
 

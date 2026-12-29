@@ -555,6 +555,13 @@ public sealed class UiTests
             Assert.Contains(disk.Serial, pages.Texts);
         }
 
+        // whatever font this system has: a serial number of twenty characters stays in one piece, and so does a date
+        var known = DiskService.Known[0];
+        using (var long20 = Reports.ReportSheet.Create(ReportService.Create() with { Disks = [known with { Serial = "WD-WMC7K1AB23CDEF456" }] }))
+        {
+            Assert.Contains("WD-WMC7K1AB23CDEF456", long20.CellLines);
+        }
+
         Assert.Contains("NAS von Familie Berger, Auftrag 17", pages.Texts);
         Assert.Contains(pages.Texts, text => text.StartsWith("Platte 3 klackert.", StringComparison.Ordinal));
         Assert.DoesNotContain("fehlt", pages.Texts);
