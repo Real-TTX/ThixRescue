@@ -63,8 +63,8 @@ public sealed class DiskPage : UserControl, IRescuePage
         _open.Click += (_, _) => (Ui.WindowOf(this) as MainWindow)?.ShowRescue(_id.ToString("D"));
         _undo.Click += async (_, _) => await UndoAsync();
         _readAgain.Click += async (_, _) => await ReadSmartAsync();
-        ToolTip.SetTip(_readAgain, T("Fragt die Platte noch einmal. Hält sie über Windows etwas zurück, fragt ThixRescue sie selbst, mit Administratorrechten; gelesen werden nur SMART-Werte.",
-            "Asks the disk again. When it keeps something back through Windows, ThixRescue asks it itself, with administrator rights; only SMART values are read."));
+        ToolTip.SetTip(_readAgain, T("Fragt die Platte noch einmal. Hält sie etwas zurück, fragt ThixRescue sie selbst, mit Administratorrechten; gelesen werden nur SMART-Werte.",
+            "Asks the disk again. When it keeps something back, ThixRescue asks it itself, with administrator rights; only SMART values are read."));
         var back = PageLayout.Back();
         back.Click += (_, _) => (Ui.WindowOf(this) as MainWindow)?.ShowDisks();
         _assignTab = PageLayout.Tab(T("Zuordnung", "Assignment"), FormFields.Column(

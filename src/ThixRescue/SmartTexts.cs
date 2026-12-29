@@ -215,13 +215,16 @@ internal static class SmartTexts
         {
             var why = device.Bus switch
             {
+                _ when OperatingSystem.IsLinux() => T("Ohne Administratorrechte verrät diese Platte keine SMART-Werte.", "Without administrator rights this disk tells no SMART values."),
                 DiskBus.Usb => T("Über ein USB-Dock meldet Windows keine SMART-Werte.", "Windows reports no SMART values through a USB dock."),
                 DiskBus.Sas => T("Über einen SAS-Controller meldet Windows keine SMART-Werte.", "Windows reports no SMART values through a SAS controller."),
                 DiskBus.Raid => T("Über einen RAID-Controller meldet Windows keine SMART-Werte; direkt gefragt nur, wenn er die Platten einzeln durchreicht.",
                     "Windows reports no SMART values through a RAID controller; asked directly only when it passes the disks on one by one."),
                 _ => T("Windows meldet für diese Platte keine SMART-Werte.", "Windows reports no SMART values for this disk."),
             };
-            return why + " " + (SmartService.IsAskingWithRights ? T("ThixRescue fragt die Platte gleich selbst, Windows will dafür Administratorrechte …", "ThixRescue is about to ask the disk itself; Windows wants administrator rights for it …")
+            return why + " " + (SmartService.IsAskingWithRights ? (OperatingSystem.IsLinux()
+                    ? T("ThixRescue fragt sie gleich mit Rechten …", "ThixRescue is about to ask it with rights …")
+                    : T("ThixRescue fragt die Platte gleich selbst, Windows will dafür Administratorrechte …", "ThixRescue is about to ask the disk itself; Windows wants administrator rights for it …"))
                 : SmartService.IsDeclined ? T("„SMART neu lesen“ fragt die Platte selbst, mit Administratorrechten.", "“Read SMART again” asks the disk itself, with administrator rights.")
                 : SmartService.IsBusyReading ? T("ThixRescue fragt die Platte selbst, sobald es nicht mehr von Platten liest.", "ThixRescue asks the disk itself as soon as it no longer reads from disks.")
                 : T("„SMART neu lesen“ fragt die Platte selbst.", "“Read SMART again” asks the disk itself."));
