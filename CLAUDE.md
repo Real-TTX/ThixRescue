@@ -66,7 +66,7 @@ to MatCloud yet (planned app id `rescue`).
 - **Linux** (x86-64): `scripts/package-linux.sh` builds `ThixRescue-linux-x64.tar.gz` with its `install.sh` (no root,
   `~/.local/opt/ThixRescue`; the app's own values in `scripts/linux-app.conf`), `scripts/smoke-linux.sh` installs and starts it on
   an empty desktop in the CI job `linux`. `LinuxReading` reads disks with the rights of `pkexec`. Mounting a result is not there.
-  The three scripts and `LinuxApp.cs`, `LinuxDisks.cs` are COPIES from MatLauncher (`tools/linux`; package, places and limits: its
+  The three scripts and `LinuxApp.cs`, `LinuxDisks.cs`, `LinuxFiles.cs` (temporary files belong to one user; files and mails handed to other programs: one from the Snap Store sees neither /tmp nor a hidden folder) are COPIES from MatLauncher (`tools/linux`; package, places and limits: its
   docs/LINUX.md): never edit them here, change them there and run `node tools/linux/copy.mjs ../ThixRescue`.
 - `THIXRESCUE_DATA_DIR=<folder>` runs an instance of its own. Icons: `node tools/render-icon.mjs` (needs ../Matthix.Apps).
 - MatDesktop (`src/ThixRescue/MatDesktop`) is a COPY from MatDesign: never edit it here (`UiTests.The_copy_of_MatDesktop_is_unchanged`).

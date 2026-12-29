@@ -56,11 +56,15 @@ internal static class Ui
 
         try
         {
+            if (OperatingSystem.IsLinux())
+            {
+                ThixRescue.Core.Business.LinuxFiles.Open(pathOrUrl);
+                return;
+            }
+
             var startInfo = OperatingSystem.IsMacOS()
                 ? new System.Diagnostics.ProcessStartInfo("open") { ArgumentList = { pathOrUrl }, UseShellExecute = false }
-                : OperatingSystem.IsLinux()
-                    ? new System.Diagnostics.ProcessStartInfo("xdg-open") { ArgumentList = { pathOrUrl }, UseShellExecute = false }
-                    : new System.Diagnostics.ProcessStartInfo(pathOrUrl) { UseShellExecute = true };
+                : new System.Diagnostics.ProcessStartInfo(pathOrUrl) { UseShellExecute = true };
             System.Diagnostics.Process.Start(startInfo)?.Dispose();
         }
         catch (Exception exception) when (exception is System.ComponentModel.Win32Exception or InvalidOperationException)

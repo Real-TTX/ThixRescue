@@ -196,12 +196,46 @@ internal static partial class LinuxDisks
 
         try
         {
-            return Process.Start(start)!;
+            return StartAndStay(start);
         }
         catch (Win32Exception exception)
         {
             throw new Win32Exception(1223, $"pkexec is missing: {exception.Message}");
         }
+    }
+
+    /// <summary>
+    /// Until the password is there, pkexec ends together with the thread that started it (PR_SET_PDEATHSIG), and a thread of the pool ends after 20 idle seconds: this one stays as long as the program.
+    /// </summary>
+    internal static Process StartAndStay(ProcessStartInfo start)
+    {
+        var started = new TaskCompletionSource<Process>();
+        new Thread(() =>
+        {
+            int id;
+            try
+            {
+                var process = Process.Start(start)!;
+                id = process.Id;
+                started.SetResult(process);
+            }
+            catch (Exception exception)
+            {
+                started.SetException(exception);
+                return;
+            }
+
+            try
+            {
+                using var same = Process.GetProcessById(id); // the caller may have thrown its own object away
+                same.WaitForExit();
+            }
+            catch (Exception exception) when (exception is ArgumentException or InvalidOperationException or Win32Exception)
+            {
+                // it has ended already
+            }
+        }) { IsBackground = true, Name = start.FileName }.Start();
+        return started.Task.GetAwaiter().GetResult();
     }
 
     /// <summary>

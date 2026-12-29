@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using ThixRescue.Core.Infrastructure.Disks;
 
 namespace ThixRescue.Tests;
@@ -54,4 +55,26 @@ public sealed class LinuxDisksTests
     [InlineData("/dev/sda; rm", false)]
     [InlineData("/etc/passwd", false)]
     public void Only_a_whole_disk_is_a_disk(string id, bool isDisk) => Assert.Equal(isDisk, LinuxDisks.IsDevice(id));
+
+    /// <summary>pkexec asks the system to end it together with the thread that started it; setpriv does the same without asking for a password.</summary>
+    [Fact]
+    public void The_password_question_stays_when_the_thread_behind_it_ends()
+    {
+        if (!OperatingSystem.IsLinux())
+        {
+            return;
+        }
+
+        var start = new ProcessStartInfo("setpriv", ["--pdeathsig", "TERM", "sh", "-c", "sleep 1; echo done"]) { UseShellExecute = false, RedirectStandardOutput = true };
+        Process? process = null;
+        var thread = new Thread(() => process = LinuxDisks.StartAndStay(start));
+        thread.Start();
+        thread.Join();
+        using (process)
+        {
+            Assert.Equal("done", process!.StandardOutput.ReadToEnd().Trim());
+            process.WaitForExit();
+            Assert.Equal(0, process.ExitCode);
+        }
+    }
 }
