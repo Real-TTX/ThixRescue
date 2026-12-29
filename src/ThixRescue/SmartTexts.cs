@@ -223,7 +223,7 @@ internal static class SmartTexts
                 _ => T("Windows meldet für diese Platte keine SMART-Werte.", "Windows reports no SMART values for this disk."),
             };
             return why + " " + (SmartService.IsAskingWithRights ? (OperatingSystem.IsLinux()
-                    ? T("ThixRescue fragt sie gleich mit Rechten …", "ThixRescue is about to ask it with rights …")
+                    ? T("ThixRescue fragt die Platte gleich selbst, mit Administratorrechten …", "ThixRescue is about to ask the disk itself, with administrator rights …")
                     : T("ThixRescue fragt die Platte gleich selbst, Windows will dafür Administratorrechte …", "ThixRescue is about to ask the disk itself; Windows wants administrator rights for it …"))
                 : SmartService.IsDeclined ? T("„SMART neu lesen“ fragt die Platte selbst, mit Administratorrechten.", "“Read SMART again” asks the disk itself, with administrator rights.")
                 : SmartService.IsBusyReading ? T("ThixRescue fragt die Platte selbst, sobald es nicht mehr von Platten liest.", "ThixRescue asks the disk itself as soon as it no longer reads from disks.")

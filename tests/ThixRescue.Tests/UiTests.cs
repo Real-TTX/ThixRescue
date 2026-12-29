@@ -142,7 +142,8 @@ public sealed class UiTests
         WaitUntil(window, () => SmartService.IsDeclined);
         page.Refresh();
         Settle(window);
-        Assert.Contains(TextsOf(window), text => text.StartsWith("Über ein USB-Dock meldet Windows keine SMART-Werte. „SMART neu lesen“ fragt die Platte selbst", StringComparison.Ordinal));
+        var silent = OperatingSystem.IsLinux() ? "Ohne Administratorrechte verrät diese Platte keine SMART-Werte." : "Über ein USB-Dock meldet Windows keine SMART-Werte.";
+        Assert.Contains(TextsOf(window), text => text.StartsWith(silent + " „SMART neu lesen“ fragt die Platte selbst", StringComparison.Ordinal));
         Save(window, "smart-silent");
 
         // "SMART neu lesen" asks the disk in the dock directly, and it tells its values
