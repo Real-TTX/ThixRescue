@@ -53,7 +53,7 @@ internal static class LinuxReading
         try
         {
             using var handle = LinuxDisks.Open(id, write: false, isExclusive: false);
-            return LinuxDisks.ReadNvmeLog(handle) is { } log ? SmartReader.ParseNvme(log).Judge() : new HealthReport();
+            return (LinuxDisks.ReadNvmeLog(handle) is { } log ? SmartReader.ParseNvme(log)?.Judge() : null) ?? new HealthReport();
         }
         catch (IOException)
         {
