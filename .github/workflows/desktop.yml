@@ -368,3 +368,4 @@ jobs:
           for arch in arm64 x64; do cp "ThixRescue-macOS-${arch}.dmg" "ThixRescue-${version}-macOS-${arch}.dmg"; done
           gh release create "v${version}" --target "$GITHUB_SHA" --title "ThixRescue ${version}" --generate-notes \
             "ThixRescueSetup-${version}.exe" "ThixRescue-${version}-macOS-arm64.dmg" "ThixRescue-${version}-macOS-x64.dmg"
+          gh release upload "v${version}" *-linux-x64.tar.gz
