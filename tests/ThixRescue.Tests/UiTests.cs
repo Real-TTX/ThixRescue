@@ -641,7 +641,11 @@ public sealed class UiTests
         page.Table.Select([page.Table.Items.OfType<DiskEntry>().Single()]);
         Settle(window);
         Assert.True(page.GuardButton.IsEnabled);
-        Assert.Contains("Schreibschutz aufheben …", TextsOf(window));
+        if (!OperatingSystem.IsLinux()) // with a wider font the button shows only its symbol
+        {
+            Assert.Contains("Schreibschutz aufheben …", TextsOf(window));
+        }
+
         Wait(window, page.SetGuardAsync([held], isHeldBack: false));
         Assert.Equal([(held.Id, false)], data.Guarded);
         Assert.StartsWith("Schreibschutz von 1 Platte aufgehoben", page.Message.Text, StringComparison.Ordinal);
