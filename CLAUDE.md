@@ -49,6 +49,11 @@ to MatCloud yet (planned app id `rescue`).
   write them, lost and damaged ones, the diffuser of Windows 7), `MountTests` (the server with a small client of its own, scrambled messages, the way of a person), `DamageTests` (file systems with random damage, the same in every run), `ServiceTests`
   (examining one after the other, recognising disks, letters, assigning by hand, the pipe to the reader, labels), `SmartTests` (what the answers of a disk mean, when a disk is asked, what stays of it), `DirectSmartTests` (asking past docks and controllers: that only reading commands exist, the process, the service), `UiTests`, `LanguageTests` (English without a German
   word), `PlatformTests`, `UpdateChannelTests`. `THIXRESCUE_SCREENSHOTS=<folder>` keeps the screenshots, `THIXRESCUE_TEST_SYSTEM_CULTURE=en-US` plays an English CI runner.
+- **UI tests** (`[AvaloniaFact]`) run on the UI thread, so the app goes on only when the test lets it: through `Settle`, `WaitUntil` and `RunFor` of `UiLoop`
+  (`using static ThixRescue.Tests.UiLoop;`), never through a pump of their own. `Dispatcher.RunJobs` looks at the timers only after a job it ran: in a window
+  at rest no `DispatcherTimer` fired. `TestData` begins and ends every test: it waits until the app of the UI test before is gone, and closes the windows a
+  test left (`UiTestApp`; `UiTestAppTests` holds both). Every step that runs tests has `timeout-minutes` and `--blame-hang-timeout` (`WorkflowTests`): a test
+  that hangs is named and ends the job.
 - **Fixtures:** `.github/workflows/fixtures.yml` (by hand, one set at a time: data, volumes, large, layouts, deleted, zfs, search, windows, formatted, apfs, crypt, bitlocker) runs `tests/fixtures/build-fixtures.sh` on a Linux runner of GitHub (real mdadm, LVM,
   ZFS, file systems on loop devices) – `build-windows.ps1` on a Windows runner for the sets windows, formatted and bitlocker (the last one on
   `windows-11-arm`: a server has no BitLocker without a restart), `build-mac.sh` on a Mac of GitHub for apfs; `build-types.sh` writes one file of every kind – and uploads the images; `node tests/fixtures/pack.mjs <folder> <set>` packs them into `tests/fixtures/<set>`. `large` has disks of terabytes of which

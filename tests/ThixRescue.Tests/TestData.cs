@@ -51,6 +51,7 @@ internal sealed class TestData : IDisposable
 
     public TestData()
     {
+        UiTestApp.BeginTest();
         Folder = Path.Combine(Path.GetTempPath(), "thixrescue-tests", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(Folder);
         RescueStore.Close();
@@ -129,6 +130,18 @@ internal sealed class TestData : IDisposable
     }
 
     public void Dispose()
+    {
+        try
+        {
+            UiTestApp.CloseWindows();
+        }
+        finally
+        {
+            Restore();
+        }
+    }
+
+    private void Restore()
     {
         BeforeRead = null;
         SmartService.Reset();
