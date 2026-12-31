@@ -28,4 +28,5 @@ jobs:
       - name: The system reads the files
         env:
           THIXRESCUE_MOUNT_CHECK: "true"
-        run: dotnet test tests/ThixRescue.Tests --no-build --nologo --filter "FullyQualifiedName~The_system_itself_reads_the_files" --logger "console;verbosity=detailed"
+        timeout-minutes: 15
+        run: dotnet test tests/ThixRescue.Tests --no-build --nologo --filter "FullyQualifiedName~The_system_itself_reads_the_files" --logger "console;verbosity=detailed" --blame-hang-timeout 8m

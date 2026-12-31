@@ -28,6 +28,7 @@ jobs:
       - run: dotnet build tests/ThixRescue.Tests -v q
       - name: Ask every disk
         shell: pwsh
+        timeout-minutes: 15
         run: |
           $ErrorActionPreference = 'Stop'
           $file = "$env:RUNNER_TEMP\disk.vhdx"
@@ -38,5 +39,5 @@ jobs:
           Set-Disk -Number $number -IsOffline $true # nothing but the test touches it
           Get-Disk | Format-Table Number, FriendlyName, BusType, Size, OperationalStatus | Out-String | Write-Host
           $env:THIXRESCUE_SMART_DISK = "\\.\PhysicalDrive$number"
-          dotnet test tests/ThixRescue.Tests --no-build --nologo --filter "FullyQualifiedName~RealSmartTests" --logger "console;verbosity=detailed"
+          dotnet test tests/ThixRescue.Tests --no-build --nologo --filter "FullyQualifiedName~RealSmartTests" --logger "console;verbosity=detailed" --blame-hang-timeout 8m
           if ($LASTEXITCODE -ne 0) { throw 'The questions failed.' }

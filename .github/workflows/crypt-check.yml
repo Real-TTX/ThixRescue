@@ -27,9 +27,10 @@ jobs:
         run: ./tests/fixtures/build-windows.ps1 large bitlocker-large
       - name: Read them
         shell: pwsh
+        timeout-minutes: 15
         run: |
           $env:THIXRESCUE_LARGE_FIXTURES = "$PWD\large"
-          dotnet test tests/ThixRescue.Tests --no-build --nologo --filter "FullyQualifiedName~Large_encrypted_disks" --logger "console;verbosity=detailed"
+          dotnet test tests/ThixRescue.Tests --no-build --nologo --filter "FullyQualifiedName~Large_encrypted_disks" --logger "console;verbosity=detailed" --blame-hang-timeout 8m
 
   linux:
     runs-on: ubuntu-latest
@@ -47,4 +48,5 @@ jobs:
           tar -xJf "$RUNNER_TEMP/cryptsetup/tests/bitlk-images.tar.xz" -C "$RUNNER_TEMP/bitlk"
           find "$RUNNER_TEMP/bitlk" -type f | xargs ls -l
       - name: Read them
-        run: THIXRESCUE_BITLK_IMAGES="$RUNNER_TEMP/bitlk" dotnet test tests/ThixRescue.Tests --no-build --nologo --filter "FullyQualifiedName~Images_of_cryptsetup" --logger "console;verbosity=detailed"
+        timeout-minutes: 15
+        run: THIXRESCUE_BITLK_IMAGES="$RUNNER_TEMP/bitlk" dotnet test tests/ThixRescue.Tests --no-build --nologo --filter "FullyQualifiedName~Images_of_cryptsetup" --logger "console;verbosity=detailed" --blame-hang-timeout 8m

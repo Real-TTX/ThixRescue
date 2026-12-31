@@ -23,6 +23,7 @@ jobs:
       - run: dotnet build tests/ThixRescue.Tests -v q
       - name: GPT with one deleted partition, then a disk that was cleaned
         shell: pwsh
+        timeout-minutes: 20
         run: |
           $ErrorActionPreference = 'Stop'
           function Invoke-Diskpart([string[]]$Lines) {
@@ -33,7 +34,7 @@ jobs:
           function Invoke-Writer([string]$Step) {
             $env:THIXRESCUE_VIRTUAL_DISK = "\\.\PhysicalDrive$number"
             $env:THIXRESCUE_VIRTUAL_DISK_STEP = $Step
-            dotnet test tests/ThixRescue.Tests --no-build --nologo --filter "FullyQualifiedName~VirtualDiskTests" --logger "console;verbosity=detailed" | Where-Object { $_ -match 'partitions|found|guard:|Passed|Failed|Error|Expected|Actual|copy' } | Write-Host
+            dotnet test tests/ThixRescue.Tests --no-build --nologo --filter "FullyQualifiedName~VirtualDiskTests" --logger "console;verbosity=detailed" --blame-hang-timeout 8m | Where-Object { $_ -match 'partitions|found|guard:|Passed|Failed|Error|Expected|Actual|copy' } | Write-Host
             if ($LASTEXITCODE -ne 0) { throw "The writer failed ($Step)." }
             Start-Sleep 3
           }
@@ -98,15 +99,16 @@ jobs:
           dotnet-version: 10.0.x
       - run: dotnet build tests/ThixRescue.Tests -v q
       - name: MBR with one deleted partition
+        timeout-minutes: 20
         run: |
           set -euo pipefail
-          run() { dotnet test tests/ThixRescue.Tests --no-build --nologo --filter "FullyQualifiedName~VirtualDiskTests" --logger "console;verbosity=detailed"; }
+          run() { dotnet test tests/ThixRescue.Tests --no-build --nologo --filter "FullyQualifiedName~VirtualDiskTests" --logger "console;verbosity=detailed" --blame-hang-timeout 8m; }
           THIXRESCUE_UNPACK="$RUNNER_TEMP/disk.img" run >/dev/null
           disk=$(hdiutil attach -nomount -imagekey diskimage-class=CRawDiskImage "$RUNNER_TEMP/disk.img" | head -1 | awk '{print $1}')
           diskutil list "$disk"
           step() {
             sudo env PATH="$PATH" HOME="$HOME" GITHUB_ACTIONS=true RUNNER_TEMP="$RUNNER_TEMP" THIXRESCUE_VIRTUAL_DISK="$disk" THIXRESCUE_VIRTUAL_DISK_STEP="$1" DOTNET_ROOT="${DOTNET_ROOT:-}" \
-              dotnet test tests/ThixRescue.Tests --no-build --nologo --filter "FullyQualifiedName~VirtualDiskTests" --logger "console;verbosity=detailed"
+              dotnet test tests/ThixRescue.Tests --no-build --nologo --filter "FullyQualifiedName~VirtualDiskTests" --logger "console;verbosity=detailed" --blame-hang-timeout 8m
             sleep 3
             diskutil list "$disk"
           }

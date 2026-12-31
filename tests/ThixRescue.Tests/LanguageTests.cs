@@ -2,15 +2,14 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using Avalonia.Automation;
 using Avalonia.Controls;
-using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.LogicalTree;
-using Avalonia.Threading;
 using Avalonia.VisualTree;
 using MatDesktop;
 using ThixRescue.Core.Business;
 using ThixRescue.Core.Models;
 using ThixRescue.Pages;
+using static ThixRescue.Tests.UiLoop;
 
 namespace ThixRescue.Tests;
 
@@ -254,19 +253,6 @@ public sealed partial class LanguageTests : IDisposable
         var row = page.FindControl<MatLanguageRow>("LanguageRow")!;
         Assert.Equal(["Deutsch", "English"], row.Choice.Items.OfType<MatLanguageChoice>().Skip(1).Select(choice => choice.Label));
         Assert.StartsWith("Like the system", row.Choice.Items.OfType<MatLanguageChoice>().First().Label, StringComparison.Ordinal);
-    }
-
-    private static void Settle(TopLevel top, bool longer)
-    {
-        for (var round = 0; round < (longer ? 30 : 8); round++)
-        {
-            Dispatcher.UIThread.RunJobs();
-            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-            Thread.Sleep(longer ? 30 : 15);
-        }
-
-        Dispatcher.UIThread.RunJobs();
-        top.UpdateLayout();
     }
 
     /// <summary>What a person reads or hears in a window, as it is drawn now.</summary>
